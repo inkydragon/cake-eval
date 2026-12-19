@@ -70,16 +70,6 @@ fn badge(key : String) -> String {
 }
 
 ///|
-fn totals(packages : Array[Package]) -> Map[String, Int32] {
-  let counts = Map([])
-  for p in packages {
-    let key = category(p.outcome)
-    counts[key] = counts.get(key).unwrap_or(0) + 1
-  }
-  counts
-}
-
-///|
 fn pad(n : Int32) -> String {
   if n < 10 {
     "0\{n}"
@@ -318,8 +308,79 @@ fn budget_note(run : Run) -> String {
 }
 
 ///|
+priv struct Overview {
+  counts : Map[String, Int32]
+  context : String
+  headline : String
+}
+
+///|
+/// Each input contributes once to the outcome counts. Test counts are a
+/// different unit and must not mix fixture assertions with real module tests.
+fn summarize(run : Run) -> Overview {
+  let counts = Map([])
+  let mut real = 0
+  let mut synthetic = 0
+  let mut real_failed = 0
+  let mut passed = 0
+  let mut failed = 0
+  let mut skipped = 0
+  let mut missing = 0
+  for p in run.packages {
+    let key = category(p.outcome)
+    counts[key] = counts.get(key).unwrap_or(0) + 1
+    match origin(p, run.source) {
+      "community" => {
+        real += 1
+        if key == "failed" {
+          real_failed += 1
+        }
+        if p.tests is Some(c) {
+          passed += c.passed
+          failed += c.failed
+          skipped += c.skipped
+        } else {
+          missing += 1
+        }
+      }
+      "synthetic" => synthetic += 1
+      _ => ()
+    }
+  }
+  let context = if real + synthetic != run.packages.length() {
+    "部分来源未验证"
+  } else if real == 0 {
+    "受控样例实测"
+  } else {
+    "\{real} 个真实模块 · \{synthetic} 个合成样例"
+  }
+  let headline = if real == 0 {
+    "本次 \{counts.get("failed").unwrap_or(0)} 个失败。"
+  } else {
+    let tests = if missing == 0 {
+      "真实模块共 \{passed+failed+skipped} 条测试，\{passed} 通过、\{failed} 失败、\{skipped} 跳过。"
+    } else {
+      "\{missing} 个真实模块缺少测试计数。"
+    }
+    let issue = if real_failed > 0 {
+      "\{real_failed} 个真实模块评测失败。"
+    } else {
+      ""
+    }
+    let note = if synthetic > 0 {
+      "合成样例包含预设故障。"
+    } else {
+      ""
+    }
+    issue + tests + note
+  }
+  { counts, context, headline, }
+}
+
+///|
 fn render(run : Run, base : String) -> String {
-  let counts = totals(run.packages)
+  let overview = summarize(run)
+  let counts = overview.counts
   let total = run.packages.length()
   let mut stats = "<div>评测目标<b>\{total}</b></div>"
   let mut bar = ""
@@ -333,52 +394,8 @@ fn render(run : Run, base : String) -> String {
     options += "<option value=\"\{key}\">\{label(key)}</option>"
   }
   let rows = []
-  let mut real = 0
-  let mut synthetic = 0
-  let mut real_failed = 0
-  let mut passed = 0
-  let mut failed = 0
-  let mut skipped = 0
-  let mut measured = 0
   for i, p in run.packages {
-    match origin(p, run.source) {
-      "community" => {
-        real += 1
-        if p.tests is Some(c) {
-          measured += 1
-          passed += c.passed
-          failed += c.failed
-          skipped += c.skipped
-        }
-        if category(p.outcome) == "failed" {
-          real_failed += 1
-        }
-      }
-      "synthetic" => synthetic += 1
-      _ => ()
-    }
     rows.push(row(p, i, run.source, base))
-  }
-  let context = if real + synthetic != total {
-    "部分来源未验证"
-  } else if real == 0 {
-    "受控样例实测"
-  } else {
-    "\{real} 个真实模块 · \{synthetic} 个合成样例"
-  }
-  let note = if synthetic > 0 && real > 0 {
-    "合成样例包含预设故障。"
-  } else {
-    ""
-  }
-  let headline = if real > 0 {
-    if measured == real {
-      "真实模块测试 · \{passed} 通过 / \{failed} 失败 / \{skipped} 跳过。"
-    } else {
-      "真实模块中 \{real_failed} 个失败，\{real - measured} 个缺少测试计数。"
-    }
-  } else {
-    "本次 \{counts.get("failed").unwrap_or(0)} 个失败。"
   }
   let elapsed = match run.elapsed_ms {
     Some(ms) => "评测 \{ms} ms"
@@ -407,10 +424,10 @@ fn render(run : Run, base : String) -> String {
     $|<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     $|<title>CakeEval · 评测报告</title><style>\{styles}</style></head><body>
     $|<header><div><strong><i></i>CakeEval</strong><span>MoonBit　/　\{html(run.backend)}</span><time>\{utc(run.started_ms)}</time></div></header>
-    $|<main><article class="intro"><div><h1>评测报告</h1><p>\{context}</p></div>
+    $|<main><article class="intro"><div><h1>评测报告</h1><p>\{overview.context}</p></div>
     $|<details class="tool"><summary>\{html(run.toolchain.split("\n").collect()[0].to_owned())}</summary><pre>\{html(run.toolchain)}\{timings}</pre></details></article>
     $|<div class="panel"><aside>\{stats}</aside><div class="bar" aria-hidden="true">\{bar}</div></div>
-    $|<div class="note"><span>\{headline}\{note}</span><span>\{elapsed}　\{real_time}　\{prep}</span></div>
+    $|<div class="note"><span>\{overview.headline}</span><span>\{elapsed}　\{real_time}　\{prep}</span></div>
     $|\{budget_note(run)}
     $|<details class="legend"><summary>状态说明</summary><p>通过要求至少实际运行一项测试且没有失败。无测试表示总数为 0，全部跳过表示有测试但均未运行。未判定表示证据不足，未运行表示该阶段未执行。测试数中的 — 表示未知。</p></details>
     $|<h2>本次失败 <small>\{counts.get("failed").unwrap_or(0)}</small></h2><article class="panel failures">\{failures(run)}</article>

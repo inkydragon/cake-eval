@@ -150,7 +150,8 @@ async fn verify(root : String, browser : String?) -> Unit {
   for
     stat in [
       "评测目标<b>13", "通过<b>5", "失败<b>6", "无测试<b>1", "全部跳过<b>1",
-      "未判定<b>0", "4 != 5", "Invalid zip header",
+      "未判定<b>0", "1927 条测试，1926 通过、0 失败、1 跳过", "4 != 5",
+      "Invalid zip header",
     ] {
     assert_true(page.contains(stat))
   }

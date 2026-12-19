@@ -85,7 +85,7 @@ test "round trip null fields, count packages and escape text" {
   let text = @json.ToJson::to_json(run).stringify()
   assert_true(text.contains("\"exit_code\":null"))
   let saved = decode(text)
-  let counts = totals(saved.packages)
+  let counts = summarize(saved).counts
   assert_eq(counts["failed"], 3)
   for key in ["passed", "skipped", "no_tests", "unknown"] {
     assert_eq(counts[key], 1)
@@ -263,5 +263,28 @@ test "budget hints keep cache states and failure causes separate" {
   assert_eq(budget_note({ ..run, cache_state: Some("cold"), }), "")
   assert_eq(budget_note({ ..run, cache_state: Some("partial"), }), "")
   assert_eq(budget_note({ ..run, cache_state: None, }), "")
-  assert_eq(totals(run.packages)["passed"], 1)
+  assert_eq(summarize(run).counts["passed"], 1)
+}
+
+///|
+test "summaries distinguish module failures from test counts and exclude fixtures" {
+  let run = decode(
+    (
+      #|{"source":"mixed","backend":"wasm-gc","started_ms":"0","toolchain":"moon","packages":[
+      #|{"synthetic":false,"name":"a","path":"a","outcome":"execution_error","stages":[],"tests":{"total":3,"passed":2,"skipped":1,"failed":0}},
+      #|{"synthetic":true,"name":"b","path":"b","outcome":"test_failure","stages":[],"tests":{"total":1,"passed":0,"skipped":0,"failed":1}}]}
+    ),
+  )
+  let summary = summarize(run)
+  assert_eq(summary.counts["failed"], 2)
+  assert_true(summary.headline.contains("1 个真实模块评测失败"))
+  assert_true(
+    summary.headline.contains("3 条测试，2 通过、0 失败、1 跳过"),
+  )
+  let partial = summarize({
+    ..run,
+    packages: [{ ..run.packages[0], tests: None, }],
+  })
+  assert_true(partial.headline.contains("缺少测试计数"))
+  assert_false(partial.headline.contains("0 条测试"))
 }
