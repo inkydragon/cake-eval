@@ -4,12 +4,13 @@ pub(all) enum Input {
   Single(String)
   ListFile(String)
   Controlled
+  Mvp(String)
 }
 
 ///|
 async fn inputs(input : Input) -> Array[String] {
   let (base, entries) : (String, Array[String]) = match input {
-    Controlled => return inputs(ListFile("examples/extended.json"))
+    Controlled | Mvp(_) => return inputs(ListFile("examples/extended.json"))
     Single(path) => (".", [path])
     ListFile(path) =>
       (
@@ -41,7 +42,7 @@ async fn inputs(input : Input) -> Array[String] {
 }
 
 ///|
-/// Evaluate the bundled single-package modules and save logs and results.json.
+/// Evaluate a fixed suite or a list of bundled examples and save logs and results.json.
 pub async fn run(
   toolchain~ : String,
   input~ : Input,
@@ -55,7 +56,22 @@ pub async fn run(
   @fs.mkdir(out + "/logs", recursive=true, allow_existing=true)
   let start = @env.now()
   let packages = []
-  if input is Controlled {
+  let mut preparation_ms = None
+  let mut archive_ms = None
+  let mut community_ms = None
+  if input is Mvp(cache) {
+    let (state, targets) = community_targets(moon, toolchain, cache)
+    preparation_ms = Some(state.preparation_ms)
+    archive_ms = Some(state.archive_ms)
+    let begin = @env.now()
+    for target in targets {
+      let pkg = evaluate(moon, target, out, packages.length())
+      packages.push(pkg)
+      on_package(pkg)
+    }
+    community_ms = Some((@env.now() - begin).to_int())
+  }
+  if input is Controlled || input is Mvp(_) {
     for scenario in ["fetch", "dependency", "install"] {
       let pkg = registry_probe(moon, scenario, out, packages.length())
       packages.push(pkg)
@@ -68,12 +84,18 @@ pub async fn run(
     on_package(pkg)
   }
   let run : Run = {
-    source: "controlled",
+    source: if input is Mvp(_) {
+      "mixed"
+    } else {
+      "controlled"
+    },
     toolchain,
     backend: "wasm-gc",
     started_ms: start.to_string(),
     elapsed_ms: Some((@env.now() - start).to_int()),
-    preparation_ms: None,
+    preparation_ms,
+    archive_ms,
+    community_ms,
     packages,
   }
   @fs.write_text(

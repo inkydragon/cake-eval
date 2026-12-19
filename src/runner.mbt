@@ -82,6 +82,7 @@ async fn timed(
     "/usr/bin/timeout",
     ["--verbose", "--kill-after=1s", duration, ..command],
     cwd~,
+    stdin=Empty,
     extra_env=env,
     stdout=Collect,
     stderr=Collect,

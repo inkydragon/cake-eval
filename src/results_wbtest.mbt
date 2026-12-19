@@ -52,6 +52,8 @@ test "round trip null fields, count packages and escape text" {
     source: "controlled",
     elapsed_ms: None,
     preparation_ms: None,
+    archive_ms: None,
+    community_ms: None,
     toolchain: "<fake>",
     backend: "wasm-gc",
     started_ms: "0",

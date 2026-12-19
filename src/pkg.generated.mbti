@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit
+
 pub async fn report(String, out~ : String) -> Unit
 
 pub async fn run(toolchain~ : String, input~ : Input, out~ : String, on_package? : (Package) -> Unit) -> Run
@@ -25,6 +27,7 @@ pub(all) enum Input {
   Single(String)
   ListFile(String)
   Controlled
+  Mvp(String)
 }
 
 #derive(@json.FromJson)
@@ -47,6 +50,8 @@ pub struct Run {
   started_ms : String
   elapsed_ms : Int32?
   preparation_ms : Int32?
+  archive_ms : Int32?
+  community_ms : Int32?
   packages : Array[Package]
 }
 

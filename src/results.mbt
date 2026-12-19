@@ -135,6 +135,8 @@ pub struct Run {
   started_ms : String
   elapsed_ms : Int32?
   preparation_ms : Int32?
+  archive_ms : Int32?
+  community_ms : Int32?
   packages : Array[Package]
 }
 
