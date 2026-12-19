@@ -118,11 +118,8 @@ async fn verify(archive : Archive, path : String) -> Unit {
 }
 
 ///|
-async fn ensure_archive(archive : Archive, cache : String) -> Unit {
+async fn fetch_archive(archive : Archive, cache : String) -> Unit {
   let path = cache + "/" + archive.file()
-  if @fs.exists(path) {
-    return verify(archive, path)
-  }
   let data = download(archive)
   let tmp = path + ".part-\{@env.now()}"
   @fs.write_binary(tmp, data, create_mode=CreateNew)
@@ -159,11 +156,22 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
   let generation = start.to_string()
   let root = cache + "/work-" + generation
   let archives = [..community, ..bootstrap]
+  // Refuse a corrupt cache before starting any network activity. Only
+  // acquisition overlaps. Build/test timing still uses one target at a time.
+  let pending : Array[async () -> Unit] = []
   for archive in archives {
-    ensure_archive(archive, cache)
+    let path = cache + "/" + archive.file()
+    if @fs.exists(path) {
+      verify(archive, path)
+    } else {
+      pending.push(() => fetch_archive(archive, cache))
+    }
   }
+  ignore(@async.all(pending, max_concurrency=3))
   let archive_ms = (@env.now() - start).to_int()
   @fs.mkdir(root, allow_existing=false)
+  let mut published = false
+  defer (if !published { @fs.remove(root, recursive=true, allow_missing=true) })
   let unpack_start = @env.now()
   let unpacked = timed(
     [
@@ -220,7 +228,9 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
     @json.ToJson::to_json(state).stringify(indent=2),
     create_mode=CreateNew,
   )
+  defer @fs.remove(tmp, allow_missing=true)
   @fs.rename(tmp, cache + "/ready.json", replace=true)
+  published = true
 }
 
 ///|
