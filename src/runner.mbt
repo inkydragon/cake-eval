@@ -1,4 +1,11 @@
 ///|
+/// Durations and remaining budgets must survive host wall-clock adjustments.
+/// The core benchmark clock returns microseconds.
+fn elapsed_ms(start : @bench.Timestamp) -> Int32 {
+  (@bench.monotonic_clock_end(start) / 1000.0).to_int()
+}
+
+///|
 async fn version(moon : String) -> String {
   let result = timed([moon, "version", "--all"], ".", 5000, env=moon_env(moon))
   guard result.exit_code == 0 else { fail(result.stderr_text()) }
@@ -133,7 +140,7 @@ async fn evaluate(
   let stages = []
   let mut outcome = "unknown"
   let mut tests = None
-  let began = @env.now()
+  let began = @bench.monotonic_clock_start()
   let (program, prefix, env, synthetic) = match target.execution {
     Bundled => (moon, [], moon_env(moon), true)
     Sandboxed(args) => ("/moon/bin/moon", args, { "LC_ALL": "C" }, false)
@@ -148,8 +155,8 @@ async fn evaluate(
       args.push("--test-failure-json")
     }
     let command = [program, ..args]
-    let start = @env.now()
-    let remaining = budget_ms - (start - began).to_int()
+    let start = @bench.monotonic_clock_start()
+    let remaining = budget_ms - elapsed_ms(began)
     if remaining <= 0 {
       outcome = "timeout"
       stages.push({
@@ -160,7 +167,7 @@ async fn evaluate(
       break
     }
     let result = timed([..prefix, ..command], target.cwd, remaining, env~)
-    let elapsed = (@env.now() - start).to_int()
+    let elapsed = elapsed_ms(start)
     let wrapper = if synthetic {
       ""
     } else {

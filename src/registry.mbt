@@ -69,7 +69,7 @@ async fn registry_probe(
   } else {
     [moon, "build", "--target", "wasm-gc"]
   }
-  let start = @env.now()
+  let start = @bench.monotonic_clock_start()
   let mut response = None
   @async.with_task_group() <| group => {
     let server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
@@ -130,7 +130,7 @@ async fn registry_probe(
     )
   }
   guard response is Some(result) else { fail("No registry response") }
-  let elapsed = (@env.now() - start).to_int()
+  let elapsed = elapsed_ms(start)
   let evidence = save_evidence(
     out,
     index,

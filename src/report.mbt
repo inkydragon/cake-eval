@@ -209,13 +209,9 @@ fn stage_details(stage : Stage, base : String) -> String {
 
 ///|
 fn row(p : Package, i : Int32, source : String, base : String) -> String {
-  let mut elapsed = None
   let mut flow = ""
   let mut details = ""
   for stage in p.stages {
-    if stage.elapsed_ms is Some(n) {
-      elapsed = Some(elapsed.unwrap_or(0) + n)
-    }
     // Older runs used "unknown" for skipped and empty test suites.
     let status = if stage.name == "test" &&
       (p.outcome == "no_tests" || p.outcome == "skipped") {
@@ -227,7 +223,7 @@ fn row(p : Package, i : Int32, source : String, base : String) -> String {
     flow += "<span class=\"step \{color}\" title=\"\{label(status)}\">\{label(stage.name)} <small>\{label(status)}</small></span>"
     details += stage_details({ ..stage, status, }, base)
   }
-  let ms = match elapsed {
+  let ms = match p.elapsed() {
     Some(n) => "\{n} ms"
     None => "—"
   }
@@ -289,6 +285,36 @@ fn failures(run : Run) -> String {
     )
   })
   .join("\n")
+}
+
+///|
+fn budget_note(run : Run) -> String {
+  let over = match (budget_limit(run.cache_state), run.community_ms) {
+    (Some(limit), Some(actual)) if actual > limit => true
+    _ => false
+  }
+  let mut slowest = 0
+  let mut description = ""
+  for p in run.packages {
+    if p.synthetic != Some(false) || (!over && p.elapsed().unwrap_or(0) <= 3000) {
+      continue
+    }
+    for stage in p.stages {
+      if stage.elapsed_ms is Some(ms) && ms > slowest {
+        slowest = ms
+        description = "\{html(p.name)} · \{label(stage.name)} \{ms} ms"
+      }
+    }
+  }
+  if description == "" {
+    return ""
+  }
+  let reason = if over {
+    "真实模块总耗时超过预算"
+  } else {
+    "单模块耗时超过 3 秒"
+  }
+  "<p class=\"unknown\">\{reason}，最耗时阶段为 \{description}。</p>"
 }
 
 ///|
@@ -358,8 +384,14 @@ fn render(run : Run, base : String) -> String {
     Some(ms) => "评测 \{ms} ms"
     None => ""
   }
+  let cache = match run.cache_state {
+    Some("cold") => "冷缓存"
+    Some("warm") => "热缓存"
+    Some("partial") => "部分缓存"
+    _ => ""
+  }
   let real_time = match run.community_ms {
-    Some(ms) => "真实模块 \{ms} ms"
+    Some(ms) => "真实模块\{cache} \{ms} ms"
     None => ""
   }
   let timings = match (run.archive_ms, run.unpack_ms, run.bootstrap_ms) {
@@ -379,6 +411,7 @@ fn render(run : Run, base : String) -> String {
     $|<details class="tool"><summary>\{html(run.toolchain.split("\n").collect()[0].to_owned())}</summary><pre>\{html(run.toolchain)}\{timings}</pre></details></article>
     $|<div class="panel"><aside>\{stats}</aside><div class="bar" aria-hidden="true">\{bar}</div></div>
     $|<div class="note"><span>\{headline}\{note}</span><span>\{elapsed}　\{real_time}　\{prep}</span></div>
+    $|\{budget_note(run)}
     $|<details class="legend"><summary>状态说明</summary><p>通过要求至少实际运行一项测试且没有失败。无测试表示总数为 0，全部跳过表示有测试但均未运行。未判定表示证据不足，未运行表示该阶段未执行。测试数中的 — 表示未知。</p></details>
     $|<h2>本次失败 <small>\{counts.get("failed").unwrap_or(0)}</small></h2><article class="panel failures">\{failures(run)}</article>
     $|<h2>全部结果</h2><form hidden><input type="search" aria-label="搜索名称" placeholder="搜索模块或包名…" autocomplete="off">

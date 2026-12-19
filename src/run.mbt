@@ -54,7 +54,8 @@ pub async fn run(
   let moon = @fs.realpath(toolchain)
   let toolchain = version(moon)
   @fs.mkdir(out + "/logs", recursive=true, allow_existing=true)
-  let start = @env.now()
+  let started_ms = @env.now().to_string()
+  let start = @bench.monotonic_clock_start()
   let packages = []
   fn record(pkg : Package) {
     packages.push(pkg)
@@ -62,14 +63,16 @@ pub async fn run(
   }
   let mut prepared : Prepared? = None
   let mut community_ms = None
+  let mut cache_state = None
   if input is Mvp(cache) {
-    let (state, targets) = community_targets(moon, toolchain, cache)
+    let (state, targets, cache_kind) = community_targets(moon, toolchain, cache)
     prepared = Some(state)
-    let begin = @env.now()
+    cache_state = Some(cache_kind)
+    let begin = @bench.monotonic_clock_start()
     for target in targets {
       record(evaluate(moon, target, out, packages.length()))
     }
-    community_ms = Some((@env.now() - begin).to_int())
+    community_ms = Some(elapsed_ms(begin))
   }
   if input is Controlled || input is Mvp(_) {
     for scenario in ["fetch", "dependency", "install"] {
@@ -87,13 +90,14 @@ pub async fn run(
     },
     toolchain,
     backend: "wasm-gc",
-    started_ms: start.to_string(),
-    elapsed_ms: Some((@env.now() - start).to_int()),
+    started_ms,
+    elapsed_ms: Some(elapsed_ms(start)),
     preparation_ms: prepared.map(s => s.preparation_ms),
     archive_ms: prepared.map(s => s.archive_ms),
     unpack_ms: prepared.map(s => s.unpack_ms),
     bootstrap_ms: prepared.map(s => s.bootstrap_ms),
     community_ms,
+    cache_state,
     packages,
   }
   @fs.write_text(

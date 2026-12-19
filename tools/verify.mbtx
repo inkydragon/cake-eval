@@ -19,11 +19,18 @@ async fn verify(root : String, browser : String?) -> Unit {
       "backend": "wasm-gc",
       "packages": Array(rows),
       "community_ms": Number(time, ..),
+      "elapsed_ms": Number(run_time, ..),
       "preparation_ms": Number(prep, ..),
       ..
     } else {
     fail("Expected an MVP report")
   }
+  guard prep >= 0 && time >= 0 && run_time >= time else {
+    fail(
+      "Inconsistent elapsed times for preparation, evaluation or real modules",
+    )
+  }
+  let mut observed_ms = 0.0
   let modules = [
     ("moonbit-community/prettyprinter", "0.4.12", 7, 0),
     ("Milky2018/xml", "0.6.1", 1821, 1),
@@ -108,11 +115,20 @@ async fn verify(root : String, browser : String?) -> Unit {
       guard stage
         is {
           "log": String(path),
-          "elapsed_ms": Number(_, ..),
+          "elapsed_ms": Number(duration, ..),
           "exit_code": Number(_, ..),
           ..
         } else {
         fail("Missing stage log")
+      }
+      guard duration >= 0 else { fail("Negative duration for " + name) }
+      if i < modules.length() {
+        observed_ms += duration
+      }
+      if stage is { "prebuild_ms": Number(generator, ..), .. } {
+        guard generator >= 0 && generator <= duration + 10 else {
+          fail("Invalid prebuild time for " + name)
+        }
       }
       assert_true(path.has_prefix("logs/") && !path.contains(".."))
       assert_true(page.contains("href=\"./" + path + "\""))
@@ -127,6 +143,9 @@ async fn verify(root : String, browser : String?) -> Unit {
         )
       }
     }
+  }
+  guard time >= observed_ms else {
+    fail("Stage timings exceed the serial module time")
   }
   for
     stat in [

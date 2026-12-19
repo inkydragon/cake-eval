@@ -56,6 +56,7 @@ test "round trip null fields, count packages and escape text" {
     unpack_ms: None,
     bootstrap_ms: None,
     community_ms: None,
+    cache_state: None,
     toolchain: "<fake>",
     backend: "wasm-gc",
     started_ms: "0",
@@ -244,4 +245,23 @@ test "unknown and omitted stage statuses are not successes" {
 test "relative log paths encode fragment and query delimiters" {
   assert_eq(log_base("."), "")
   assert_eq(log_base("../run #1?100%"), "../run%20%231%3F100%25/")
+}
+
+///|
+test "budget hints keep cache states and failure causes separate" {
+  let run = decode(
+    (
+      #|{"source":"mixed","backend":"wasm-gc","started_ms":"0","toolchain":"moon","community_ms":11000,"cache_state":"warm",
+      #| "packages":[{"synthetic":false,"name":"lib<a>","path":"src","outcome":"passed",
+      #| "stages":[{"name":"build","status":"passed","command":[],"diagnosis":"","elapsed_ms":500},
+      #| {"name":"test","status":"passed","command":[],"diagnosis":"","elapsed_ms":2000}]}]}
+    ),
+  )
+  assert_eq(run.packages[0].elapsed(), Some(2500))
+  let note = budget_note(run)
+  assert_true(note.contains("lib&lt;a&gt; · 测试 2000 ms"))
+  assert_eq(budget_note({ ..run, cache_state: Some("cold"), }), "")
+  assert_eq(budget_note({ ..run, cache_state: Some("partial"), }), "")
+  assert_eq(budget_note({ ..run, cache_state: None, }), "")
+  assert_eq(totals(run.packages)["passed"], 1)
 }

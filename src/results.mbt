@@ -153,6 +153,7 @@ pub struct Run {
   unpack_ms : Int32?
   bootstrap_ms : Int32?
   community_ms : Int32?
+  cache_state : String?
   packages : Array[Package]
 }
 
@@ -275,4 +276,25 @@ fn assess(
     _ => message
   }
   { outcome, diagnosis, tests: if compiler_error { None } else { counts }, }
+}
+
+///|
+/// Advisory budgets are independent from process timeouts and test outcomes.
+fn budget_limit(cache : String?) -> Int32? {
+  match cache {
+    Some("cold") => Some(30000)
+    Some("warm") => Some(10000)
+    _ => None
+  }
+}
+
+///|
+fn Package::elapsed(self : Package) -> Int32? {
+  let mut total = None
+  for stage in self.stages {
+    if stage.elapsed_ms is Some(n) {
+      total = Some(total.unwrap_or(0) + n)
+    }
+  }
+  total
 }

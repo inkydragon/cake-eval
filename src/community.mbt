@@ -144,7 +144,7 @@ priv struct Prepared {
 /// Materialize a fresh generation. Publish the pointer only after a successful
 /// bootstrap so a failed preparation cannot invalidate a working offline run.
 pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
-  let start = @env.now()
+  let start = @bench.monotonic_clock_start()
   let moon = @fs.realpath(toolchain)
   guard @path.Path(moon).basename() == "moon" else {
     fail("Expected the toolchain bin/moon executable")
@@ -153,7 +153,7 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
   guard !cache.trim().is_empty() else { fail("Empty cache path") }
   @fs.mkdir(cache, recursive=true, allow_existing=true)
   let cache = @fs.realpath(cache)
-  let generation = start.to_string()
+  let generation = @env.now().to_string()
   let root = cache + "/work-" + generation
   let archives = [..community, ..bootstrap]
   // Refuse a corrupt cache before starting any network activity. Only
@@ -168,11 +168,11 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
     }
   }
   ignore(@async.all(pending, max_concurrency=3))
-  let archive_ms = (@env.now() - start).to_int()
+  let archive_ms = elapsed_ms(start)
   @fs.mkdir(root, allow_existing=false)
   let mut published = false
   defer (if !published { @fs.remove(root, recursive=true, allow_missing=true) })
-  let unpack_start = @env.now()
+  let unpack_start = @bench.monotonic_clock_start()
   let unpacked = timed(
     [
       ..isolation(),
@@ -194,8 +194,8 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
     15000,
   )
   check_success(unpacked, "Unpack isolated module tree")
-  let unpack_ms = (@env.now() - unpack_start).to_int()
-  let bootstrap_start = @env.now()
+  let unpack_ms = elapsed_ms(unpack_start)
+  let bootstrap_start = @bench.monotonic_clock_start()
   let built = timed(
     [
       ..sandbox(moon),
@@ -212,7 +212,7 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
     60000,
   )
   check_success(built, "Build offline generator")
-  let bootstrap_ms = (@env.now() - bootstrap_start).to_int()
+  let bootstrap_ms = elapsed_ms(bootstrap_start)
   let state : Prepared = {
     generation,
     toolchain,
@@ -220,7 +220,7 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
     unpack_ms,
     bootstrap_ms,
     archives: archives.map(a => a.checksum),
-    preparation_ms: (@env.now() - start).to_int(),
+    preparation_ms: elapsed_ms(start),
   }
   let tmp = cache + "/ready-" + generation + ".json"
   @fs.write_text(
@@ -238,7 +238,7 @@ async fn community_targets(
   moon : String,
   toolchain : String,
   cache : String,
-) -> (Prepared, Array[Target]) {
+) -> (Prepared, Array[Target], String) {
   guard @fs.exists(cache + "/ready.json") else {
     fail("Run cake-eval prepare --suite mvp first")
   }
@@ -253,6 +253,7 @@ async fn community_targets(
   }
   let root = cache + "/work-" + state.generation
   let targets = []
+  let mut cached = 0
   let tools = root + "/bin"
   guard @fs.realpath(tools) == tools && @fs.exists(tools + "/stage") else {
     fail("Missing tools. Repeat prepare --suite mvp.")
@@ -260,6 +261,10 @@ async fn community_targets(
   for archive in community {
     let dir = root + "/" + archive.short()
     guard @fs.realpath(dir) == dir else { fail("Invalid module directory") }
+    // Record prior build directories, never infer a cache hit from elapsed time.
+    if @fs.exists(dir + "/_build") {
+      cached += 1
+    }
     let workspace = archive.short() == "moon_config"
     let prefix = [
       ..sandbox(moon),
@@ -293,7 +298,14 @@ async fn community_targets(
   }
   let probe = timed([..sandbox(moon), "--", "/bin/true"], ".", 5000)
   check_success(probe, "Bubblewrap unavailable")
-  (state, targets)
+  let cache_state = if cached == 0 {
+    "cold"
+  } else if cached == targets.length() {
+    "warm"
+  } else {
+    "partial"
+  }
+  (state, targets, cache_state)
 }
 
 ///|

@@ -58,14 +58,15 @@ let build_generator =
   #|moon build . --target wasm --frozen
   #|cp ../_build/wasm/debug/build/moonbitlang/yacc/yacc.wasm /output/
   #|cat >/output/moonx <<'SH'
-  #|#!/bin/sh
+  #|#!/bin/bash
   #|set -eu
   #|[ "$1" = moonbitlang/yacc@0.7.26 ] || exit 2
   #|shift
-  #|begin=$(date +%s%3N)
+  #|read -r begin _ </proc/uptime
   #|status=0
   #|moonrun /tools/yacc.wasm -- "$@" || status=$?
-  #|echo "$(($(date +%s%3N)-begin))" >>/tmp/yacc.ms
+  #|read -r end _ </proc/uptime
+  #|echo "$(( (10#${end/./} - 10#${begin/./}) * 10 ))" >>/tmp/yacc.ms
   #|exit "$status"
   #|SH
   #|cat >/output/stage <<'SH'

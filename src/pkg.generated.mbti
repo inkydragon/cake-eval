@@ -54,6 +54,7 @@ pub struct Run {
   unpack_ms : Int32?
   bootstrap_ms : Int32?
   community_ms : Int32?
+  cache_state : String?
   packages : Array[Package]
 }
 
