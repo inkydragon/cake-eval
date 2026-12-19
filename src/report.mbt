@@ -54,26 +54,6 @@ fn label(key : String) -> String {
 }
 
 ///|
-fn category(key : String) -> String {
-  match key {
-    "passed" => "passed"
-    "no_tests" | "skipped" | "not_run" => key
-    "failed"
-    | "fetch_error"
-    | "dependency_error"
-    | "install_error"
-    | "acquire_error"
-    | "compile_error"
-    | "test_compile_error"
-    | "test_failure"
-    | "execution_error"
-    | "timeout"
-    | "build_error" => "failed"
-    _ => "unknown"
-  }
-}
-
-///|
 fn badge(key : String) -> String {
   "<span class=\"tag \{category(key)}\">\{label(key)}</span>"
 }
@@ -230,7 +210,8 @@ fn row(p : Package, i : Int32, source : String, base : String) -> String {
     } else {
       stage.status
     }
-    flow += "<span class=\"step \{category(status)}\" title=\"\{label(status)}\">\{label(stage.name)} <small>\{label(status)}</small></span>"
+    let color = if status == "not_run" { "not_run" } else { category(status) }
+    flow += "<span class=\"step \{color}\" title=\"\{label(status)}\">\{label(stage.name)} <small>\{label(status)}</small></span>"
     details += stage_details({ ..stage, status, }, base)
   }
   let counts = match p.tests {

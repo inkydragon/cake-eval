@@ -78,14 +78,25 @@ fn summary(stdout : String) -> Counts? {
 }
 
 ///|
+/// Prefer a location-bearing compiler error, then an assertion, then a
+/// tool error. A leading warning or progress line alone is poor evidence.
 fn diagnostic(output : String) -> (Bool, String) {
   let mut first = ""
-  for line in output.split("\n") {
-    if line.trim().is_empty() {
+  let mut assertion = None
+  let mut error = None
+  for raw in output.split("\n") {
+    let line = raw.trim()
+    if line.is_empty() {
       continue
     }
     if first == "" {
       first = line.to_owned()
+    }
+    if line.has_prefix("Error:") && error is None {
+      error = Some(line.to_owned())
+    }
+    if !line.has_prefix("{") {
+      continue
     }
     let item = @json.parse(line) catch { _ => continue }
     match item {
@@ -96,12 +107,14 @@ fn diagnostic(output : String) -> (Bool, String) {
         "message": String(msg),
         ..
       } => return (true, "\{@path.Path(file).basename()}:\{loc} \{msg}")
-      { "test_name": String(name), "message": String(msg), .. } =>
-        return (false, "\{name} · \{msg}")
+      { "test_name": String(name), "message": String(msg), .. } if assertion
+        is None => assertion = Some("\{name} · \{msg}")
+      { "level": "error", "message": String(msg), .. } if error is None =>
+        error = Some(msg)
       _ => ()
     }
   }
-  (false, first)
+  (false, assertion.unwrap_or(error.unwrap_or(first)))
 }
 
 ///|
@@ -204,4 +217,62 @@ fn generator_time(stderr : String) -> Int32? {
     }
   }
   total
+}
+
+///|
+fn category(key : String) -> String {
+  match key {
+    "passed" | "built" => "passed"
+    "no_tests" | "skipped" => key
+    "failed"
+    | "fetch_error"
+    | "dependency_error"
+    | "install_error"
+    | "acquire_error"
+    | "compile_error"
+    | "test_compile_error"
+    | "test_failure"
+    | "execution_error"
+    | "timeout"
+    | "build_error" => "failed"
+    _ => "unknown"
+  }
+}
+
+///|
+priv struct Assessment {
+  outcome : String
+  diagnosis : String
+  tests : Counts?
+}
+
+///|
+/// The exit code can contradict the test summary. Keep observed counts but
+/// classify the command independently. A timed-out summary is incomplete.
+fn assess(
+  name : String,
+  code : Int32,
+  stdout : String,
+  stderr : String,
+  timeout : Bool,
+  budget_ms : Int32,
+) -> Assessment {
+  if timeout {
+    return {
+      outcome: "timeout",
+      diagnosis: "Exceeded \{budget_ms} ms build and test budget",
+      tests: None,
+    }
+  }
+  let counts = if name == "test" { summary(stdout) } else { None }
+  let (compiler_error, message) = diagnostic(stdout + "\n" + stderr)
+  let outcome = classify(name, code, compiler_error, counts)
+  let diagnosis = match outcome {
+    "built" | "passed" => ""
+    "unknown" =>
+      "未找到有效的测试统计，无法判定测试是否通过。"
+    _ if message == "" => "命令退出码 \{code}，没有可用诊断。"
+    _ => message
+  }
+  { outcome, diagnosis, tests: if compiler_error { None } else { counts }, }
 }

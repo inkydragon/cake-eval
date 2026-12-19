@@ -162,11 +162,7 @@ async fn registry_probe(
     } else {
       diagnosis
     },
-    status: if outcome == "unknown" {
-      "unknown"
-    } else {
-      "failed"
-    },
+    status: category(outcome),
   }
   let stages = [stage]
   if outcome != "unknown" {

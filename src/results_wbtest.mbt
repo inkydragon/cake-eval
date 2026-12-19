@@ -189,3 +189,52 @@ async test "a timed out target retains logs, skips tests and permits the next ta
   assert_eq(next.stages[0].status, "passed")
   assert_eq(next.outcome, "unknown")
 }
+
+///|
+test "tool error wins over leading warnings and progress" {
+  let result = assess(
+    "build",
+    1,
+    (
+      #|{"level":"warning","message":"deprecated"}
+    ),
+    "progress\nError: failed to run script\n",
+    false,
+    15000,
+  )
+  assert_eq(result.outcome, "build_error")
+  assert_eq(result.diagnosis, "Error: failed to run script")
+  assert_eq(category(result.outcome), "failed")
+}
+
+///|
+test "avoid counting partial evidence following interrupted or failed compilation" {
+  let out = "Total tests: 1, passed: 1, failed: 0."
+  let interrupted = assess("test", 124, out, "", true, 15000)
+  assert_eq(interrupted.outcome, "timeout")
+  assert_true(interrupted.tests is None)
+  let compile = assess(
+    "test",
+    1,
+    out,
+    (
+      #|{"level":"error","path":"foo/bar.mbt","loc":"1:2","message":"bad type"}
+    ),
+    false,
+    15000,
+  )
+  assert_eq(compile.outcome, "test_compile_error")
+  assert_true(compile.tests is None)
+  let other = assess("test", 1, out, "Error: execution failed", false, 15000)
+  assert_eq(other.outcome, "execution_error")
+  assert_true(other.tests is Some({ passed: 1, .. }))
+}
+
+///|
+test "unknown and omitted stage statuses are not successes" {
+  assert_eq(category("not_run"), "unknown")
+  assert_eq(category("new_outcome"), "unknown")
+  let empty = assess("test", 0, "", "", false, 15000)
+  assert_eq(empty.outcome, "unknown")
+  assert_false(empty.diagnosis.is_empty())
+}

@@ -167,36 +167,28 @@ async fn evaluate(
       "[sandbox]\n" + prefix.join(" ") + "\n"
     }
     let evidence = save_evidence(out, index, name, result, wrapper)
-    let stdout = evidence.stdout
-    let stderr = evidence.stderr
-    let timeout = expired(result)
-    if name == "test" && !timeout {
-      tests = summary(stdout)
-    }
-    let (compiler_error, message) = diagnostic(stdout + "\n" + stderr)
-    outcome = if timeout {
-      "timeout"
-    } else {
-      classify(name, result.exit_code, compiler_error, tests)
-    }
-    let (status, diagnosis) = match outcome {
-      "passed" | "built" => ("passed", "")
-      "no_tests" | "skipped" | "unknown" => (outcome, message)
-      "timeout" => ("failed", "Exceeded \{budget_ms} ms build and test budget")
-      _ => ("failed", message)
-    }
+    let assessment = assess(
+      name,
+      result.exit_code,
+      evidence.stdout,
+      evidence.stderr,
+      expired(result),
+      budget_ms,
+    )
+    tests = assessment.tests
+    outcome = assessment.outcome
     stages.push({
       name,
-      status,
+      status: category(outcome),
       command,
       elapsed_ms: Some(elapsed),
       exit_code: Some(result.exit_code),
       prebuild_ms: if synthetic {
         None
       } else {
-        generator_time(stderr)
+        generator_time(evidence.stderr)
       },
-      diagnosis,
+      diagnosis: assessment.diagnosis,
       log: Some(evidence.log),
     })
   }
