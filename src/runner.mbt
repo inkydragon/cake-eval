@@ -33,53 +33,136 @@ async fn version(moon : String) -> String {
 }
 
 ///|
+priv struct Target {
+  name : String
+  path : String
+  cwd : String
+  version : String?
+  synthetic : Bool
+  prefix : Array[String]
+  options : Array[String]
+}
+
+///|
+fn local_target(path : String) -> Target {
+  {
+    name: @path.Path(path).basename().to_owned(),
+    path,
+    cwd: path,
+    version: None,
+    synthetic: true,
+    prefix: [],
+    options: [],
+  }
+}
+
+///|
+fn not_run(name : String) -> Stage {
+  {
+    name,
+    status: "not_run",
+    command: [],
+    elapsed_ms: None,
+    exit_code: None,
+    diagnosis: "",
+    log: None,
+  }
+}
+
+///|
+/// Keep the wrapper outside the child process group so timeout can stop its descendants.
+async fn timed(
+  command : Array[String],
+  cwd : String,
+  ms : Int32,
+  env~ : Map[String, String] = {},
+) -> @process.ProcessResult {
+  let duration = (ms.to_double() / 1000.0).to_string() + "s"
+  @process.run(
+    "/usr/bin/timeout",
+    ["--verbose", "--kill-after=1s", duration, ..command],
+    cwd~,
+    extra_env=env,
+    stdout=Collect,
+    stderr=Collect,
+    accepted_exit_code=_ => true,
+  )
+}
+
+///|
+fn expired(result : @process.ProcessResult) -> Bool raise {
+  (result.exit_code == 124 || result.exit_code == 137 || result.exit_code < 0) &&
+  result.stderr_text().contains("timeout: sending signal")
+}
+
+///|
 async fn evaluate(
   moon : String,
-  path : String,
+  target : Target,
   out : String,
   index : Int32,
+  budget_ms~ : Int32 = 15000,
 ) -> Package {
   let stages = []
   let mut outcome = "unknown"
   let mut tests = None
+  let began = @env.now()
+  let bin = @path.Path(moon).dirname().to_string()
   for name in ["build", "test"] {
     if name == "test" && outcome != "built" {
-      stages.push(Stage::{
-        name,
-        status: "not_run",
-        command: [],
-        elapsed_ms: None,
-        exit_code: None,
-        diagnosis: "",
-        log: None,
-      })
+      stages.push(not_run(name))
       break
     }
-    let args = [name, "--target", "wasm-gc", "--output-json"]
+    let args = [name, ..target.options, "--target", "wasm-gc", "--output-json"]
     if name == "test" {
       args.push("--test-failure-json")
     }
+    let command = if target.synthetic {
+      [moon, ..args]
+    } else {
+      [..target.prefix, "/moon/bin/moon", ..args]
+    }
     let start = @env.now()
-    let result = invoke(moon, args, path)
+    let remaining = budget_ms - (start - began).to_int()
+    if remaining <= 0 {
+      outcome = "timeout"
+      stages.push({
+        ..not_run(name),
+        status: "failed",
+        diagnosis: "Time budget exhausted before " + name,
+      })
+      break
+    }
+    let result = timed(command, target.cwd, remaining, env={
+      "PATH": bin + ":" + @env.get_env_var("PATH").unwrap_or(""),
+      "LC_ALL": "C",
+      "NO_COLOR": "1",
+    })
     let elapsed = (@env.now() - start).to_int()
     let stdout = result.stdout_text()
     let stderr = result.stderr_text()
     let log = "logs/\{index}-\{name}.log"
     @fs.write_text("\{out}/\{log}", "[stdout]\n\{stdout}\n[stderr]\n\{stderr}")
-    if name == "test" {
+    let timeout = expired(result)
+    if name == "test" && !timeout {
       tests = summary(stdout)
     }
     let (compiler_error, message) = diagnostic(stdout + "\n" + stderr)
-    outcome = classify(name, result.exit_code, compiler_error, tests)
+    outcome = if timeout {
+      "timeout"
+    } else {
+      classify(name, result.exit_code, compiler_error, tests)
+    }
     let (status, diagnosis) = match outcome {
       "passed" | "built" => ("passed", "")
-      "no_tests" | "skipped" | "unknown" => ("unknown", message)
+      "no_tests" | "skipped" | "unknown" => (outcome, message)
+      "timeout" => ("failed", "Exceeded \{budget_ms} ms build and test budget")
       _ => ("failed", message)
     }
     stages.push({
       name,
       status,
-      command: [moon, ..args],
+      command,
       elapsed_ms: Some(elapsed),
       exit_code: Some(result.exit_code),
       diagnosis,
@@ -87,8 +170,11 @@ async fn evaluate(
     })
   }
   {
-    name: @path.Path(path).basename().to_owned(),
-    path,
+    name: target.name,
+    path: target.path,
+    version: target.version,
+    synthetic: Some(target.synthetic),
+    scope: Some(if target.synthetic { "package" } else { "module" }),
     outcome,
     stages,
     tests,

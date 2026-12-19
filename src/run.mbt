@@ -51,17 +51,21 @@ pub async fn run(
   let moon = @fs.realpath(toolchain)
   let toolchain = version(moon)
   @fs.mkdir(out + "/logs", recursive=true, allow_existing=true)
+  let start = @env.now()
+  let packages = []
+  for i, path in paths {
+    let pkg = evaluate(moon, local_target(path), out, i)
+    packages.push(pkg)
+    on_package(pkg)
+  }
   let run : Run = {
     source: "controlled",
     toolchain,
     backend: "wasm-gc",
-    started_ms: @env.now().to_string(),
-    packages: [],
-  }
-  for i, path in paths {
-    let pkg = evaluate(moon, path, out, i)
-    run.packages.push(pkg)
-    on_package(pkg)
+    started_ms: start.to_string(),
+    elapsed_ms: Some((@env.now() - start).to_int()),
+    preparation_ms: None,
+    packages,
   }
   @fs.write_text(
     out + "/results.json",

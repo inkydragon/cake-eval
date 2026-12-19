@@ -22,6 +22,10 @@ pub struct Stage {
 ///|
 #derive(@json.FromJson)
 pub struct Package {
+  // Older results did not record provenance or evaluation scope per row.
+  synthetic : Bool?
+  scope : String?
+  version : String?
   name : String
   path : String
   outcome : String
@@ -129,6 +133,8 @@ pub struct Run {
   toolchain : String
   backend : String
   started_ms : String
+  elapsed_ms : Int32?
+  preparation_ms : Int32?
   packages : Array[Package]
 }
 
@@ -150,6 +156,9 @@ impl @json.ToJson for Stage with fn to_json(s) {
 ///|
 impl @json.ToJson for Package with fn to_json(p) {
   {
+    "synthetic": nullable(p.synthetic),
+    "scope": nullable(p.scope),
+    "version": nullable(p.version),
     "name": p.name,
     "path": p.path,
     "outcome": p.outcome,

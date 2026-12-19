@@ -34,6 +34,7 @@ fn label(key : String) -> String {
     "test_failure" => "断言失败"
     "test_compile_error" => "测试编译失败"
     "execution_error" => "执行异常"
+    "timeout" => "超时"
     "build_error" => "构建异常"
     "no_tests" => "无测试"
     "skipped" => "全部跳过"
@@ -54,6 +55,7 @@ fn category(key : String) -> String {
     | "test_compile_error"
     | "test_failure"
     | "execution_error"
+    | "timeout"
     | "build_error" => "failed"
     _ => "unknown"
   }

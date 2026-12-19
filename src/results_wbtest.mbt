@@ -50,11 +50,16 @@ test "round trip null fields, count packages and escape text" {
   ]
   let run : Run = {
     source: "controlled",
+    elapsed_ms: None,
+    preparation_ms: None,
     toolchain: "<fake>",
     backend: "wasm-gc",
     started_ms: "0",
     packages: cases.map(outcome => Package::{
       name: "<script>&",
+      synthetic: Some(true),
+      scope: Some("package"),
+      version: None,
       path: "\"dir\"",
       outcome,
       tests: None,
@@ -92,4 +97,25 @@ test "report timestamp is UTC including leap days" {
   assert_eq(utc("0"), "1970-01-01  00:00:00 UTC")
   assert_eq(utc("951782400000"), "2000-02-29  00:00:00 UTC")
   assert_eq(utc("invalid"), "—")
+}
+
+///|
+test "decode legacy run without target metadata" {
+  let run = decode(
+    (
+      #|{"source":"controlled","toolchain":"moon","backend":"wasm-gc","started_ms":"0","packages":[{"name":"ok","path":"ok","outcome":"passed","stages":[],"tests":null}]}
+    ),
+  )
+  assert_true(run.packages[0].synthetic is None && run.elapsed_ms is None)
+}
+
+///|
+async test "timeout keeps partial output and frees the runner" {
+  let slow = timed(["/bin/sh", "-c", "echo started; sleep 5"], ".", 100, env={
+    "LC_ALL": "C",
+  })
+  assert_true(expired(slow))
+  assert_true(slow.stdout_text().contains("started"))
+  let next = timed(["/bin/true"], ".", 1000)
+  assert_eq(next.exit_code, 0)
 }
