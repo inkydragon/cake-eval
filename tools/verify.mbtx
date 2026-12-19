@@ -1,0 +1,234 @@
+---
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/json",
+  "moonbitlang/core/env",
+}
+---
+
+// Validate a completed MVP run. Baseline expectations live here, outside the evaluator.
+
+///|
+async fn verify(root : String, browser : String?) -> Unit {
+  let page = @fs.read_text(root + "/index.html")
+  let report = @json.parse(@fs.read_text(root + "/results.json"))
+  guard report
+    is {
+      "source": "mixed",
+      "backend": "wasm-gc",
+      "packages": Array(rows),
+      "community_ms": Number(time, ..),
+      "preparation_ms": Number(prep, ..),
+      ..
+    } else {
+    fail("Expected an MVP report")
+  }
+  let modules = [
+    ("moonbit-community/prettyprinter", "0.4.12", 7, 0),
+    ("Milky2018/xml", "0.6.1", 1821, 1),
+    ("moonbitlang/lexer", "0.4.5", 30, 0),
+    ("moonbitlang/moon_config", "0.4.6", 68, 0),
+  ]
+  let fixtures = [
+    ("fetch-error", "fetch_error"),
+    ("dependency-error", "dependency_error"),
+    ("install-error", "install_error"),
+    ("compile-error", "compile_error"),
+    ("ok", "passed"),
+    ("test-failure", "test_failure"),
+    ("no-tests", "no_tests"),
+    ("skipped", "skipped"),
+    ("test-compile-error", "test_compile_error"),
+  ]
+  assert_eq(rows.length(), modules.length() + fixtures.length())
+  for i, row in rows {
+    guard row
+      is {
+        "name": String(name),
+        "outcome": String(outcome),
+        "synthetic": synthetic,
+        "stages": Array(stages),
+        ..
+      } else {
+      fail("Missing target metadata")
+    }
+    assert_true(page.contains("data-name=\"\{name}\""))
+    if i < modules.length() {
+      let (expected, version, passed, skipped) = modules[i]
+      assert_eq(name, expected)
+      assert_eq(outcome, "passed")
+      assert_true(synthetic is False)
+      guard row
+        is {
+          "version": String(v),
+          "scope": "module",
+          "tests": {
+            "total": Number(n, ..),
+            "failed": 0,
+            "passed": Number(ok, ..),
+            "skipped": Number(skip, ..),
+            ..
+          },
+          ..
+        } else {
+        fail("Unexpected module counts for " + name)
+      }
+      assert_eq(version, v)
+      assert_eq(n, (passed + skipped).to_double())
+      assert_eq(ok, passed.to_double())
+      assert_eq(skip, skipped.to_double())
+      assert_true(page.contains("v" + v))
+      assert_true(page.contains("\{passed} / 0 / \{skipped}"))
+      assert_true(
+        stages
+        is [
+          { "status": "passed", "name": "build", .. },
+          { "status": "passed", "name": "test", .. },
+        ],
+      )
+    } else {
+      let (expected, status) = fixtures[i - modules.length()]
+      assert_eq(name, expected)
+      assert_eq(outcome, status)
+      assert_true(synthetic is True)
+      assert_true(page.contains("合成</span>" + name))
+    }
+    for stage in stages {
+      if stage
+        is {
+          "status": "not_run",
+          "log": Null,
+          "elapsed_ms": Null,
+          "exit_code": Null,
+          ..
+        } {
+        continue
+      }
+      guard stage
+        is {
+          "log": String(path),
+          "elapsed_ms": Number(_, ..),
+          "exit_code": Number(_, ..),
+          ..
+        } else {
+        fail("Missing stage log")
+      }
+      assert_true(path.has_prefix("logs/") && !path.contains(".."))
+      assert_true(page.contains("href=\"./" + path + "\""))
+      let text = @fs.read_text(root + "/" + path)
+      assert_true(text.contains("[stdout]") && text.contains("[stderr]"))
+      if i < modules.length() && stage is { "name": "test", .. } {
+        let (_, _, passed, skipped) = modules[i]
+        assert_true(
+          text.contains(
+            "Total tests: \{passed+skipped}, passed: \{passed}, failed: 0",
+          ),
+        )
+      }
+    }
+  }
+  for
+    stat in [
+      "评测目标<b>13", "通过<b>5", "失败<b>6", "无测试<b>1", "全部跳过<b>1",
+      "未判定<b>0", "4 != 5", "Invalid zip header",
+    ] {
+    assert_true(page.contains(stat))
+  }
+  if browser is Some(bin) {
+    check_browser(root, page, bin)
+  }
+  println(
+    "13 targets verified · community 1926 passed / 1 skipped · \{time} ms · preparation \{prep} ms",
+  )
+}
+
+///|
+/// Exercise the same static page in a local tab. No driver or JS runtime is installed.
+async fn check_browser(root : String, page : String, bin : String) -> Unit {
+  let probe = root + "/browser-\{@env.now()}.html"
+  @fs.write_text(
+    probe,
+    page.replace_all(old="</body>", new=checks + "</body>"),
+    create_mode=CreateNew,
+  )
+  defer @fs.remove(probe)
+  for size in ["1280,960", "390,844"] {
+    let r = @process.run(
+      bin,
+      [
+        "--headless",
+        "--disable-background-networking",
+        "--host-resolver-rules=MAP * ~NOTFOUND",
+        "--window-size=" + size,
+        "--virtual-time-budget=1000",
+        "--dump-dom",
+        "file://" + probe,
+      ],
+      stdout=Collect,
+      stderr=Collect,
+    )
+    guard r.exit_code == 0 &&
+      r.stdout_text().contains("<body data-check=\"passed\">") else {
+      fail("Browser validation failed at " + size + "\n" + r.stderr_text())
+    }
+    println("Offline interactions passed at " + size)
+  }
+}
+
+///|
+let checks =
+  #|<script>
+  #|(async () => {
+  #|  const assert = (ok, key) => { if (!ok) throw Error(key); };
+  #|  const $ = sel => document.querySelector(sel);
+  #|  const visible = () => document.querySelectorAll('tbody:not([hidden])').length;
+  #|  const change = (el, value) => {
+  #|    el.value = value;
+  #|    el.dispatchEvent(new Event('input', { bubbles:true }));
+  #|  };
+  #|  assert(location.protocol === 'file:' && !matchMedia('(prefers-color-scheme: dark)').matches, 'light system');
+  #|  assert(getComputedStyle(document.body).colorScheme === 'dark', 'dark page');
+  #|  assert(visible() === 13 && !document.querySelector('script[src],link[rel=stylesheet]'), 'offline');
+  #|  change($('select'), 'community');
+  #|  assert(visible() === 4, 'real');
+  #|  change($('select'), 'synthetic');
+  #|  assert(visible() === 9, 'synthetic');
+  #|  change($('select:last-of-type'), 'failed');
+  #|  assert(visible() === 6, 'failed');
+  #|  change($('input'), 'TEST-FAILURE');
+  #|  assert(visible() === 1 && $('aside b').textContent === '13', 'combined');
+  #|  change($('input'), 'no-such-name');
+  #|  assert(visible() === 0 && !$('#empty').hidden, 'empty');
+  #|  const row = $('tbody[data-name="test-failure"]');
+  #|  document.querySelector('a[href="#' + row.id + '"]').click();
+  #|  await Promise.resolve();
+  #|  assert(visible() === 13 && !row.querySelector('.evidence').hidden, 'jump');
+  #|  assert(row.innerText.includes('4 != 5') && row.querySelector('a').protocol === 'file:', 'evidence');
+  #|  row.querySelector('button').click();
+  #|  assert(row.querySelector('.evidence').hidden, 'collapse');
+  #|  change($('input'), 'xml');
+  #|  $('button[type=reset]').click();
+  #|  await Promise.resolve();
+  #|  assert(visible() === 13, 'reset');
+  #|  document.querySelectorAll('tbody button').forEach(b => b.click());
+  #|  assert(document.documentElement.scrollWidth <= innerWidth, 'viewport');
+  #|  document.body.dataset.check = 'passed';
+  #|})();
+  #|</script>
+
+///|
+async fn main {
+  let args = @env.args()
+  guard args.length() == 2 || args.length() == 3 else {
+    fail("Usage: verify.mbtx -- REPORT_DIR [CHROMIUM]")
+  }
+  verify(
+    @fs.realpath(args[1]),
+    if args.length() == 3 {
+      Some(args[2])
+    } else {
+      None
+    },
+  )
+}
