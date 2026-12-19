@@ -55,6 +55,14 @@ async fn main {
     assert_eq(outcome, expected)
     let text = @fs.read_text(out + "/" + path)
     assert_true(text.contains("/api/v0/registry/modules/demo/"))
+    if i == 1 {
+      assert_true(
+        text.contains("200 /api/v0/registry/modules/demo/lib?version=0.0.9"),
+      )
+      assert_true(
+        text.contains("404 /api/v0/registry/modules/demo/lib?version=0.1.0"),
+      )
+    }
     if i == 2 {
       assert_true(text.contains(".zip") && text.contains("Invalid zip header"))
     }

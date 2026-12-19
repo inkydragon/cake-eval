@@ -23,6 +23,7 @@ fn registry_failure(
     return ("install", "install_error", msg + "\n" + cause)
   }
   if text.contains("Failed to read registry dependency") &&
+    text.contains("demo/lib@0.1.0") &&
     !requests.any(p => p.has_suffix(".zip")) {
     return (
       "resolve",
@@ -62,6 +63,7 @@ async fn registry_probe(
   @fs.write_text(dir + "/moon.pkg", "")
   @fs.write_text(dir + "/app.mbt", "pub fn one() -> Int { 1 }\n")
   let requests = []
+  let mut control = ""
   let command = if kind == "fetch" {
     [moon, "fetch", "demo/missing@0.1.0", "--no-update"]
   } else {
@@ -73,15 +75,20 @@ async fn registry_probe(
     let server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
     group.spawn_bg(no_wait=true) <| () => {
       server.run_forever() <| ((req, conn) => {
-        requests.push(req.path)
         let available = kind == "install" ||
-          (kind == "dependency" && req.path.has_suffix("version=0.1.1"))
+          (kind == "dependency" && req.path.has_suffix("version=0.0.9"))
+        let entry = (if available { "200 " } else { "404 " }) + req.path
+        if kind == "dependency" && available {
+          control = "[control]\n" + entry + "\n"
+        } else {
+          requests.push(entry)
+        }
         if !available {
           conn.send_response(404, "Not Found")
         } else {
           conn.send_response(200, "OK")
           if req.path.has_prefix("/api/") {
-            let version = if kind == "install" { "0.1.0" } else { "0.1.1" }
+            let version = if kind == "install" { "0.1.0" } else { "0.0.9" }
             // SHA-256 of the six bytes served in place of a zip archive.
             conn.text.write(
               (
@@ -94,13 +101,25 @@ async fn registry_probe(
         }
       })
     }
+    let base = "http://127.0.0.1:\{server.local_addr().port}"
+    if kind == "dependency" {
+      // A separate positive control proves the module has metadata for an
+      // older version. Do not count our own request as evidence from moon.
+      let (header, body) = @http.get(
+        base + "/api/v0/registry/modules/demo/lib?version=0.0.9",
+      )
+      guard header.code == 200 &&
+        body.json() is { "module": "demo/lib", "version": "0.0.9", .. } else {
+        fail("Missing dependency control metadata")
+      }
+    }
     response = Some(
       timed(command, dir, 15000, env={
         "PATH": @path.Path(moon).dirname().to_string() + ":/usr/bin",
         "HOME": dir,
         "MOON_HOME": dir + "/home",
         "MOON_REGISTRY_API": "1",
-        "MOONCAKES_REGISTRY": "http://127.0.0.1:\{server.local_addr().port}",
+        "MOONCAKES_REGISTRY": base,
         "MOON_DEP_CACHE": dir + "/dep",
         "MOON_REGISTRY_CACHE": dir + "/reg",
         "NO_PROXY": "127.0.0.1",
@@ -117,7 +136,7 @@ async fn registry_probe(
     index,
     "registry",
     result,
-    "[requests]\n\{requests.join("\n")}\n",
+    "\{control}[requests]\n\{requests.join("\n")}\n",
   )
   let (name, outcome, diagnosis) = if expired(result) {
     ("acquire", "timeout", "包源命令超时")
@@ -135,7 +154,14 @@ async fn registry_probe(
     exit_code: Some(result.exit_code),
     prebuild_ms: None,
     log: Some(evidence.log),
-    diagnosis,
+    diagnosis: if outcome == "dependency_error" &&
+      control != "" &&
+      requests.any(p => p.has_prefix("404 ") && p.has_suffix("version=0.1.0")) {
+      diagnosis +
+      "\n包源对照：0.0.9 元数据返回 200，请求的 0.1.0 返回 404。单凭工具链诊断无法区分缺失与权限不足。"
+    } else {
+      diagnosis
+    },
     status: if outcome == "unknown" {
       "unknown"
     } else {
