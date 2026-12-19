@@ -119,3 +119,16 @@ async test "timeout keeps partial output and frees the runner" {
   let next = timed(["/bin/true"], ".", 1000)
   assert_eq(next.exit_code, 0)
 }
+
+///|
+test "registry evidence includes installation context and an archive request" {
+  let cause = "Failed to resolve the module dependency graph\nWhen installing packages\nInvalid zip header"
+  let (_, install, _) = registry_failure(255, cause, ["/user/demo.zip"])
+  let (_, ambiguous, _) = registry_failure(255, cause, ["/api/info"])
+  let (_, offline, _) = registry_failure(255, cause, [])
+  let (_, success, _) = registry_failure(0, cause, ["/user/demo.zip"])
+  assert_eq(install, "install_error")
+  assert_eq(ambiguous, "acquire_error")
+  assert_eq(offline, "execution_error")
+  assert_eq(success, "unknown")
+}

@@ -1,4 +1,7 @@
 import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/socket",
+  "moonbitlang/core/async/http",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
   "moonbitlang/core/env",
@@ -6,7 +9,3 @@ import {
   "moonbitlang/core/json",
   "moonbitlang/core/string",
 }
-
-import {
-  "moonbitlang/core/async",
-} for "wbtest"

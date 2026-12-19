@@ -8,6 +8,7 @@ async fn cli() -> Unit {
     Command("run", options=[
       OptionArg("toolchain", required=true),
       OptionArg("list"),
+      OptionArg("suite"),
       OptionArg("package"),
       OptionArg("out", required=true),
     ]),
@@ -20,10 +21,16 @@ async fn cli() -> Unit {
     options.values["input"][0]
   } else {
     let input : @eval.Input = match
-      (options.values.get("package"), options.values.get("list")) {
-      (Some([path]), None) => Single(path)
-      (None, Some([path])) => ListFile(path)
-      _ => fail("Specify exactly one of --package and --list")
+      (
+        options.values.get("package"),
+        options.values.get("list"),
+        options.values.get("suite"),
+      ) {
+      (Some([path]), None, None) => Single(path)
+      (None, Some([path]), None) => ListFile(path)
+      (None, None, Some(["controlled"])) => Controlled
+      _ =>
+        fail("Specify exactly one of --package, --list or --suite controlled")
     }
     ignore(
       @eval.run(toolchain=options.values["toolchain"][0], input~, out~, on_package=pkg => {

@@ -3,11 +3,13 @@
 pub(all) enum Input {
   Single(String)
   ListFile(String)
+  Controlled
 }
 
 ///|
 async fn inputs(input : Input) -> Array[String] {
   let (base, entries) : (String, Array[String]) = match input {
+    Controlled => return inputs(ListFile("examples/extended.json"))
     Single(path) => (".", [path])
     ListFile(path) =>
       (
@@ -53,8 +55,15 @@ pub async fn run(
   @fs.mkdir(out + "/logs", recursive=true, allow_existing=true)
   let start = @env.now()
   let packages = []
-  for i, path in paths {
-    let pkg = evaluate(moon, local_target(path), out, i)
+  if input is Controlled {
+    for scenario in ["fetch", "dependency", "install"] {
+      let pkg = registry_probe(moon, scenario, out, packages.length())
+      packages.push(pkg)
+      on_package(pkg)
+    }
+  }
+  for path in paths {
+    let pkg = evaluate(moon, local_target(path), out, packages.length())
     packages.push(pkg)
     on_package(pkg)
   }

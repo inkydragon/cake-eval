@@ -24,6 +24,7 @@ pub struct Counts {
 pub(all) enum Input {
   Single(String)
   ListFile(String)
+  Controlled
 }
 
 #derive(@json.FromJson)
