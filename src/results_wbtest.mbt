@@ -234,7 +234,14 @@ test "avoid counting partial evidence following interrupted or failed compilatio
 test "unknown and omitted stage statuses are not successes" {
   assert_eq(category("not_run"), "unknown")
   assert_eq(category("new_outcome"), "unknown")
+  assert_eq(category("built"), "unknown")
   let empty = assess("test", 0, "", "", false, 15000)
   assert_eq(empty.outcome, "unknown")
   assert_false(empty.diagnosis.is_empty())
+}
+
+///|
+test "relative log paths encode fragment and query delimiters" {
+  assert_eq(log_base("."), "")
+  assert_eq(log_base("../run #1?100%"), "../run%20%231%3F100%25/")
 }

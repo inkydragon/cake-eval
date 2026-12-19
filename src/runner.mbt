@@ -179,7 +179,11 @@ async fn evaluate(
     outcome = assessment.outcome
     stages.push({
       name,
-      status: category(outcome),
+      status: if outcome == "built" {
+        "passed"
+      } else {
+        category(outcome)
+      },
       command,
       elapsed_ms: Some(elapsed),
       exit_code: Some(result.exit_code),

@@ -35,6 +35,18 @@ async fn main {
     [..common, "--package", "examples/ok", "--list", "examples/demo.json"],
     success=false,
   )
+  check_cli(
+    [..common, "--suite", "mvp", "--cache", out + "/empty"],
+    success=false,
+  )
+  check_cli(
+    [..common, "--suite", "mvp", "--package", "examples/ok"],
+    success=false,
+  )
+  check_cli([..common, "--suite", "custom"], success=false)
+  check_cli([..common, "--suite", "controlled", "--cache", out], success=false)
+  @fs.write_text(out + "/empty.json", "[]")
+  check_cli([..common, "--list", out + "/empty.json"], success=false)
   check_cli([..common, "--list", "examples/extended.json"])
   let input = out + "/results.json"
   let report = @json.parse(@fs.read_text(input))
@@ -89,6 +101,16 @@ async fn main {
   @fs.remove(out + "/index.html")
   check_cli(["report", "--input", input, "--out", out])
   assert_eq(@fs.read_text(out + "/index.html"), page)
+  let source = out + "/report #1"
+  @fs.mkdir(source)
+  @fs.write_text(source + "/results.json", report.stringify())
+  let rebuilt = out + "/rebuilt"
+  check_cli(["report", "--input", source + "/results.json", "--out", rebuilt])
+  assert_true(
+    @fs.read_text(rebuilt + "/index.html").contains(
+      "href=\"./../report%20%231/logs/0-build.log\"",
+    ),
+  )
   println(
     "Single package, invalid inputs, six outcomes, logs and offline rebuild passed.",
   )

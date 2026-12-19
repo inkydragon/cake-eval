@@ -4,15 +4,26 @@ pub async fn report(input : String, out~ : String) -> Unit {
   guard !out.trim().is_empty() else { fail("Empty output path") }
   let run = decode(@fs.read_text(input))
   @fs.mkdir(out, recursive=true, allow_existing=true)
-  let base = @path.Path(input)
-    .resolve()
+  let base = @path.Path(@fs.realpath(input))
     .dirname()
-    .relative(base=@path.Path(out).resolve())
+    .relative(base=@path.Path(@fs.realpath(out)))
     .to_string()
-  @fs.write_text(
-    out + "/index.html",
-    render(run, if base == "" { "" } else { base + "/" }),
-  )
+  @fs.write_text(out + "/index.html", render(run, log_base(base)))
+}
+
+///|
+/// Keep relative separators while protecting URL delimiters in folder names.
+fn log_base(path : String) -> String {
+  if path == "" || path == "." {
+    return ""
+  }
+  path
+  .replace_all(old="%", new="%25")
+  .replace_all(old="?", new="%3F")
+  .replace_all(old="#", new="%23")
+  .replace_all(old="\\", new="%5C")
+  .replace_all(old=" ", new="%20") +
+  "/"
 }
 
 ///|
@@ -198,11 +209,13 @@ fn stage_details(stage : Stage, base : String) -> String {
 
 ///|
 fn row(p : Package, i : Int32, source : String, base : String) -> String {
-  let mut ms = 0
+  let mut elapsed = None
   let mut flow = ""
   let mut details = ""
   for stage in p.stages {
-    ms += stage.elapsed_ms.unwrap_or(0)
+    if stage.elapsed_ms is Some(n) {
+      elapsed = Some(elapsed.unwrap_or(0) + n)
+    }
     // Older runs used "unknown" for skipped and empty test suites.
     let status = if stage.name == "test" &&
       (p.outcome == "no_tests" || p.outcome == "skipped") {
@@ -213,6 +226,10 @@ fn row(p : Package, i : Int32, source : String, base : String) -> String {
     let color = if status == "not_run" { "not_run" } else { category(status) }
     flow += "<span class=\"step \{color}\" title=\"\{label(status)}\">\{label(stage.name)} <small>\{label(status)}</small></span>"
     details += stage_details({ ..stage, status, }, base)
+  }
+  let ms = match elapsed {
+    Some(n) => "\{n} ms"
+    None => "—"
   }
   let counts = match p.tests {
     Some(c) => "\{c.passed} / \{c.failed} / \{c.skipped}"
@@ -227,7 +244,7 @@ fn row(p : Package, i : Int32, source : String, base : String) -> String {
     $|<tbody id="target-\{i}" data-name="\{html(p.name)}" data-origin="\{origin(p,source)}" data-status="\{category(p.outcome)}">
     $|<tr><th scope="row"><button type="button" aria-expanded="true" aria-controls="details-\{i}">\{display_name(p,source)}</button>
     $|<small class="meta">\{scope}　\{version}</small></th>
-    $|<td><div class="flow">\{flow}</div></td><td class="num">\{counts}</td><td class="num">\{ms} ms</td><td>\{badge(p.outcome)}</td></tr>
+    $|<td><div class="flow">\{flow}</div></td><td class="num">\{counts}</td><td class="num">\{ms}</td><td>\{badge(p.outcome)}</td></tr>
     $|<tr id="details-\{i}" class="evidence"><td colspan="5"><code>\{html(p.path)}</code>\{details}</td></tr></tbody>
   )
 }

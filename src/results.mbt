@@ -222,7 +222,7 @@ fn generator_time(stderr : String) -> Int32? {
 ///|
 fn category(key : String) -> String {
   match key {
-    "passed" | "built" => "passed"
+    "passed" => "passed"
     "no_tests" | "skipped" => key
     "failed"
     | "fetch_error"
