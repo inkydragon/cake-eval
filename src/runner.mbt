@@ -1,27 +1,6 @@
 ///|
-async fn invoke(
-  moon : String,
-  args : Array[String],
-  cwd : String,
-) -> @process.ProcessResult {
-  let bin = @path.Path(moon).dirname().to_string()
-  @process.run(
-    moon,
-    args,
-    cwd~,
-    extra_env={
-      "PATH": bin + ":" + @env.get_env_var("PATH").unwrap_or(""),
-      "NO_COLOR": "1",
-    },
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
-}
-
-///|
 async fn version(moon : String) -> String {
-  let result = invoke(moon, ["version", "--all"], ".")
+  let result = timed([moon, "version", "--all"], ".", 5000, env=moon_env(moon))
   guard result.exit_code == 0 else { fail(result.stderr_text()) }
   let text = result.stdout_text().trim().to_owned()
   guard text.has_prefix("moon ") &&
@@ -33,13 +12,18 @@ async fn version(moon : String) -> String {
 }
 
 ///|
+priv enum Execution {
+  Bundled
+  Sandboxed(Array[String])
+}
+
+///|
 priv struct Target {
   name : String
   path : String
   cwd : String
   version : String?
-  synthetic : Bool
-  prefix : Array[String]
+  execution : Execution
   options : Array[String]
 }
 
@@ -50,8 +34,7 @@ fn local_target(path : String) -> Target {
     path,
     cwd: path,
     version: None,
-    synthetic: true,
-    prefix: [],
+    execution: Bundled,
     options: [],
   }
 }
@@ -71,7 +54,16 @@ fn not_run(name : String) -> Stage {
 }
 
 ///|
-/// Keep the wrapper outside the child process group so timeout can stop its descendants.
+fn moon_env(moon : String) -> Map[String, String] {
+  let bin = @path.Path(moon).dirname().to_string()
+  {
+    "PATH": bin + ":" + @env.get_env_var("PATH").unwrap_or(""),
+    "NO_COLOR": "1",
+    "LC_ALL": "C",
+  }
+}
+
+///|
 async fn timed(
   command : Array[String],
   cwd : String,
@@ -84,6 +76,7 @@ async fn timed(
     ["--verbose", "--kill-after=1s", duration, ..command],
     cwd~,
     stdin=Empty,
+    inherit_env=false,
     extra_env=env,
     stdout=Collect,
     stderr=Collect,
@@ -92,9 +85,41 @@ async fn timed(
 }
 
 ///|
-fn expired(result : @process.ProcessResult) -> Bool raise {
+fn expired(result : @process.ProcessResult) -> Bool {
   (result.exit_code == 124 || result.exit_code == 137 || result.exit_code < 0) &&
-  result.stderr_text().contains("timeout: sending signal")
+  @utf8.decode_lossy(result.stderr_binary()).contains("timeout: sending signal")
+}
+
+///|
+priv struct Evidence {
+  log : String
+  stdout : String
+  stderr : String
+}
+
+///|
+/// Save the original bytes even when a child prints invalid UTF-8.
+async fn save_evidence(
+  out : String,
+  index : Int32,
+  name : String,
+  result : @process.ProcessResult,
+  context : String,
+) -> Evidence {
+  let log = "logs/\{index}-\{name}.log"
+  let stdout = result.stdout_binary()
+  let stderr = result.stderr_binary()
+  let buf = Buffer()
+  buf.write_bytesview(@utf8.encode(context + "[stdout]\n"))
+  buf.write_bytesview(stdout)
+  buf.write_bytesview(b"\n[stderr]\n")
+  buf.write_bytesview(stderr)
+  @fs.write_binary(out + "/" + log, buf.to_bytes())
+  {
+    log,
+    stdout: @utf8.decode_lossy(stdout),
+    stderr: @utf8.decode_lossy(stderr),
+  }
 }
 
 ///|
@@ -109,7 +134,10 @@ async fn evaluate(
   let mut outcome = "unknown"
   let mut tests = None
   let began = @env.now()
-  let bin = @path.Path(moon).dirname().to_string()
+  let (program, prefix, env, synthetic) = match target.execution {
+    Bundled => (moon, [], moon_env(moon), true)
+    Sandboxed(args) => ("/moon/bin/moon", args, { "LC_ALL": "C" }, false)
+  }
   for name in ["build", "test"] {
     if name == "test" && outcome != "built" {
       stages.push(not_run(name))
@@ -119,7 +147,6 @@ async fn evaluate(
     if name == "test" {
       args.push("--test-failure-json")
     }
-    let program = if target.synthetic { moon } else { "/moon/bin/moon" }
     let command = [program, ..args]
     let start = @env.now()
     let remaining = budget_ms - (start - began).to_int()
@@ -132,24 +159,16 @@ async fn evaluate(
       })
       break
     }
-    let result = timed([..target.prefix, ..command], target.cwd, remaining, env={
-      "PATH": bin + ":" + @env.get_env_var("PATH").unwrap_or(""),
-      "LC_ALL": "C",
-      "NO_COLOR": "1",
-    })
+    let result = timed([..prefix, ..command], target.cwd, remaining, env~)
     let elapsed = (@env.now() - start).to_int()
-    let stdout = result.stdout_text()
-    let stderr = result.stderr_text()
-    let log = "logs/\{index}-\{name}.log"
-    let wrapper = if target.synthetic {
+    let wrapper = if synthetic {
       ""
     } else {
-      "[sandbox]\n" + target.prefix.join(" ") + "\n"
+      "[sandbox]\n" + prefix.join(" ") + "\n"
     }
-    @fs.write_text(
-      "\{out}/\{log}",
-      "\{wrapper}[stdout]\n\{stdout}\n[stderr]\n\{stderr}",
-    )
+    let evidence = save_evidence(out, index, name, result, wrapper)
+    let stdout = evidence.stdout
+    let stderr = evidence.stderr
     let timeout = expired(result)
     if name == "test" && !timeout {
       tests = summary(stdout)
@@ -172,21 +191,21 @@ async fn evaluate(
       command,
       elapsed_ms: Some(elapsed),
       exit_code: Some(result.exit_code),
-      prebuild_ms: if target.synthetic {
+      prebuild_ms: if synthetic {
         None
       } else {
         generator_time(stderr)
       },
       diagnosis,
-      log: Some(log),
+      log: Some(evidence.log),
     })
   }
   {
     name: target.name,
     path: target.path,
     version: target.version,
-    synthetic: Some(target.synthetic),
-    scope: Some(if target.synthetic { "package" } else { "module" }),
+    synthetic: Some(synthetic),
+    scope: Some(if synthetic { "package" } else { "module" }),
     outcome,
     stages,
     tests,

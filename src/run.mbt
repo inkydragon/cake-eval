@@ -56,32 +56,28 @@ pub async fn run(
   @fs.mkdir(out + "/logs", recursive=true, allow_existing=true)
   let start = @env.now()
   let packages = []
-  let mut preparation_ms = None
-  let mut archive_ms = None
+  fn record(pkg : Package) {
+    packages.push(pkg)
+    on_package(pkg)
+  }
+  let mut prepared : Prepared? = None
   let mut community_ms = None
   if input is Mvp(cache) {
     let (state, targets) = community_targets(moon, toolchain, cache)
-    preparation_ms = Some(state.preparation_ms)
-    archive_ms = Some(state.archive_ms)
+    prepared = Some(state)
     let begin = @env.now()
     for target in targets {
-      let pkg = evaluate(moon, target, out, packages.length())
-      packages.push(pkg)
-      on_package(pkg)
+      record(evaluate(moon, target, out, packages.length()))
     }
     community_ms = Some((@env.now() - begin).to_int())
   }
   if input is Controlled || input is Mvp(_) {
     for scenario in ["fetch", "dependency", "install"] {
-      let pkg = registry_probe(moon, scenario, out, packages.length())
-      packages.push(pkg)
-      on_package(pkg)
+      record(registry_probe(moon, scenario, out, packages.length()))
     }
   }
   for path in paths {
-    let pkg = evaluate(moon, local_target(path), out, packages.length())
-    packages.push(pkg)
-    on_package(pkg)
+    record(evaluate(moon, local_target(path), out, packages.length()))
   }
   let run : Run = {
     source: if input is Mvp(_) {
@@ -93,8 +89,8 @@ pub async fn run(
     backend: "wasm-gc",
     started_ms: start.to_string(),
     elapsed_ms: Some((@env.now() - start).to_int()),
-    preparation_ms,
-    archive_ms,
+    preparation_ms: prepared.map(s => s.preparation_ms),
+    archive_ms: prepared.map(s => s.archive_ms),
     community_ms,
     packages,
   }

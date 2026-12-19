@@ -1,5 +1,5 @@
 ///|
-/// The last two archives bootstrap the offline code generator only.
+/// A fixed Mooncakes release and its verified ZIP digest.
 priv struct Archive {
   name : String
   version : String
@@ -245,9 +245,8 @@ async fn community_targets(
       name: archive.name,
       path: archive.name + "@" + archive.version,
       version: Some(archive.version),
-      synthetic: false,
+      execution: Sandboxed(prefix),
       cwd: ".",
-      prefix,
       options: if workspace {
         [".", "--frozen"]
       } else {

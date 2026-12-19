@@ -96,6 +96,8 @@ async fn registry_probe(
     }
     response = Some(
       timed(command, dir, 15000, env={
+        "PATH": @path.Path(moon).dirname().to_string() + ":/usr/bin",
+        "HOME": dir,
         "MOON_HOME": dir + "/home",
         "MOON_REGISTRY_API": "1",
         "MOONCAKES_REGISTRY": "http://127.0.0.1:\{server.local_addr().port}",
@@ -110,17 +112,21 @@ async fn registry_probe(
   }
   guard response is Some(result) else { fail("No registry response") }
   let elapsed = (@env.now() - start).to_int()
-  let stdout = result.stdout_text()
-  let stderr = result.stderr_text()
-  let log = "logs/\{index}-registry.log"
-  @fs.write_text(
-    out + "/" + log,
-    "[requests]\n\{requests.join("\n")}\n[stdout]\n\{stdout}\n[stderr]\n\{stderr}",
+  let evidence = save_evidence(
+    out,
+    index,
+    "registry",
+    result,
+    "[requests]\n\{requests.join("\n")}\n",
   )
   let (name, outcome, diagnosis) = if expired(result) {
     ("acquire", "timeout", "包源命令超时")
   } else {
-    registry_failure(result.exit_code, stdout + "\n" + stderr, requests)
+    registry_failure(
+      result.exit_code,
+      evidence.stdout + "\n" + evidence.stderr,
+      requests,
+    )
   }
   let stage : Stage = {
     name,
@@ -128,7 +134,7 @@ async fn registry_probe(
     elapsed_ms: Some(elapsed),
     exit_code: Some(result.exit_code),
     prebuild_ms: None,
-    log: Some(log),
+    log: Some(evidence.log),
     diagnosis,
     status: if outcome == "unknown" {
       "unknown"
