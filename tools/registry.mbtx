@@ -1,0 +1,97 @@
+---
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/socket",
+  "moonbitlang/core/async/http",
+  "moonbitlang/core/env",
+}
+---
+
+///|
+async fn probe(kind : String, root : String) -> Unit {
+  let dir = root + "/" + kind
+  @fs.mkdir(dir)
+  @fs.write_text(
+    dir + "/moon.mod",
+    "name = \"demo/app\"\nimport { \"demo/lib@0.1.0\" }\n",
+  )
+  @fs.write_text(dir + "/moon.pkg", "")
+  @fs.write_text(dir + "/app.mbt", "pub fn one() -> Int { 1 }\n")
+  let requests = []
+  @async.with_task_group() <| group => {
+    let server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+    group.spawn_bg(no_wait=true) <| () => {
+      server.run_forever() <| ((req, conn) => {
+        requests.push(req.path)
+        if kind != "install" {
+          conn.send_response(404, "Not Found")
+        } else {
+          conn.send_response(200, "OK")
+          if req.path.has_prefix("/api/") {
+            // Checksum of the exact six bytes served below.
+            conn.text.write(
+              (
+                #|{"module":"demo/lib","visibility":"PUBLIC","version":"0.1.0","checksum":"f526795c95399cea27c055c842c3d6ab018ed0fa4f66f701c28ab22dec28237b"}
+              ),
+            )
+          } else {
+            conn.text.write("broken")
+          }
+        }
+      })
+    }
+    let args = if kind == "fetch" {
+      ["fetch", "demo/missing@0.1.0", "--no-update"]
+    } else {
+      ["build", "--target", "wasm-gc"]
+    }
+    let result = @process.run(
+      "moon",
+      args,
+      cwd=dir,
+      extra_env={
+        "MOON_HOME": dir + "/home",
+        "MOON_REGISTRY_API": "1",
+        "MOONCAKES_REGISTRY": "http://127.0.0.1:\{server.local_addr().port}",
+        "MOON_DEP_CACHE": dir + "/dep",
+        "MOON_REGISTRY_CACHE": dir + "/reg",
+        "NO_PROXY": "127.0.0.1",
+        "no_proxy": "127.0.0.1",
+      },
+      stdout=Collect,
+      stderr=DuplicateStdout,
+    )
+    let text = result.stdout_text()
+    println(
+      "\{kind} · exit \{result.exit_code}\n\{requests.join("\n")}\n\{text}",
+    )
+    let matched = match kind {
+      "fetch" =>
+        text.contains("demo/missing") &&
+        text.contains("not found or access denied")
+      "resolve" =>
+        text.contains("Failed to read registry dependency") &&
+        text.contains("demo/lib@0.1.0") &&
+        text.contains("not found or access denied")
+      _ =>
+        text.contains("When installing packages") &&
+        text.contains("invalid Zip archive") &&
+        requests.any(p => p.has_suffix(".zip"))
+    }
+    guard result.exit_code != 0 && !requests.is_empty() && matched else {
+      fail("Unexpected evidence for " + kind)
+    }
+  }
+}
+
+///|
+async fn main {
+  let root = @fs.realpath(".") + "/_build/registry-\{@env.now()}"
+  @fs.mkdir(root, recursive=true, allow_existing=false)
+  defer @fs.remove(root, recursive=true)
+  for kind in ["fetch", "resolve", "install"] {
+    probe(kind, root)
+  }
+}
