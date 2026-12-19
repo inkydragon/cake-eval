@@ -34,16 +34,21 @@ fn sandbox(moon : String) -> Array[String] {
 }
 
 ///|
-/// Only the pinned generator uses its published, already generated sources.
-/// The lexer itself still runs its actual dev_build rule, via the offline shim.
-let setup =
+let unpack =
   #|set -eu
-  #|mkdir -p /tmp/bootstrap bin
+  #|mkdir bin
   #|for m in prettyprinter lexer xml; do unzip -q "/input/$m.zip" -d "$m"; done
   #|mkdir moon_config
   #|unzip -q /input/moon_config.zip -d moon_config/app
   #|cp -r lexer moon_config/lexer
   #|echo 'members = ["app","lexer"]' >moon_config/moon.work
+
+///|
+/// Only the pinned generator uses its published, already generated sources.
+/// The lexer itself still runs its actual dev_build rule, via the offline shim.
+let build_generator =
+  #|set -eu
+  #|mkdir /tmp/bootstrap
   #|cd /tmp/bootstrap
   #|unzip -q /input/yacc.zip -d yacc
   #|unzip -q /input/async.zip -d async
@@ -51,8 +56,8 @@ let setup =
   #|find yacc -name moon.pkg -exec sed -i -e '/^dev_build(.*)$/d' -e '/^dev_build($/,/^)/d' {} +
   #|cd yacc
   #|moon build . --target wasm --frozen
-  #|cp ../_build/wasm/debug/build/moonbitlang/yacc/yacc.wasm /work/bin/
-  #|cat >/work/bin/moonx <<'SH'
+  #|cp ../_build/wasm/debug/build/moonbitlang/yacc/yacc.wasm /output/
+  #|cat >/output/moonx <<'SH'
   #|#!/bin/sh
   #|set -eu
   #|[ "$1" = moonbitlang/yacc@0.7.26 ] || exit 2
@@ -63,7 +68,7 @@ let setup =
   #|echo "$(($(date +%s%3N)-begin))" >>/tmp/yacc.ms
   #|exit "$status"
   #|SH
-  #|cat >/work/bin/stage <<'SH'
+  #|cat >/output/stage <<'SH'
   #|#!/bin/sh
   #|status=0
   #|"$@" || status=$?
@@ -72,4 +77,4 @@ let setup =
   #|fi
   #|exit "$status"
   #|SH
-  #|chmod +x /work/bin/moonx /work/bin/stage
+  #|chmod +x /output/moonx /output/stage

@@ -91,6 +91,8 @@ pub async fn run(
     elapsed_ms: Some((@env.now() - start).to_int()),
     preparation_ms: prepared.map(s => s.preparation_ms),
     archive_ms: prepared.map(s => s.archive_ms),
+    unpack_ms: prepared.map(s => s.unpack_ms),
+    bootstrap_ms: prepared.map(s => s.bootstrap_ms),
     community_ms,
     packages,
   }

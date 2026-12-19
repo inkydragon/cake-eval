@@ -312,10 +312,20 @@ fn render(run : Run, base : String) -> String {
   let mut real = 0
   let mut synthetic = 0
   let mut real_failed = 0
+  let mut passed = 0
+  let mut failed = 0
+  let mut skipped = 0
+  let mut measured = 0
   for i, p in run.packages {
     match origin(p, run.source) {
       "community" => {
         real += 1
+        if p.tests is Some(c) {
+          measured += 1
+          passed += c.passed
+          failed += c.failed
+          skipped += c.skipped
+        }
         if category(p.outcome) == "failed" {
           real_failed += 1
         }
@@ -332,13 +342,17 @@ fn render(run : Run, base : String) -> String {
   } else {
     "\{real} 个真实模块 · \{synthetic} 个合成样例"
   }
-  let note = if synthetic > 0 {
-    "合成样例包含预设故障，统计仅限本次输入。"
+  let note = if synthetic > 0 && real > 0 {
+    "合成样例包含预设故障。"
   } else {
     ""
   }
   let headline = if real > 0 {
-    "真实模块中 \{real_failed} 个失败。"
+    if measured == real {
+      "真实模块测试 · \{passed} 通过 / \{failed} 失败 / \{skipped} 跳过。"
+    } else {
+      "真实模块中 \{real_failed} 个失败，\{real - measured} 个缺少测试计数。"
+    }
   } else {
     "本次 \{counts.get("failed").unwrap_or(0)} 个失败。"
   }
@@ -350,6 +364,11 @@ fn render(run : Run, base : String) -> String {
     Some(ms) => "真实模块 \{ms} ms"
     None => ""
   }
+  let timings = match (run.archive_ms, run.unpack_ms, run.bootstrap_ms) {
+    (Some(a), Some(u), Some(b)) =>
+      "\n归档与校验 \{a} ms · 解压 \{u} ms · 构建工具 \{b} ms"
+    _ => ""
+  }
   let prep = match run.preparation_ms {
     Some(ms) => "准备 \{ms} ms"
     None => ""
@@ -359,7 +378,7 @@ fn render(run : Run, base : String) -> String {
     $|<title>CakeEval · 评测报告</title><style>\{styles}</style></head><body>
     $|<header><div><strong><i></i>CakeEval</strong><span>MoonBit　/　\{html(run.backend)}</span><time>\{utc(run.started_ms)}</time></div></header>
     $|<main><article class="intro"><div><h1>评测报告</h1><p>\{context}</p></div>
-    $|<details class="tool"><summary>\{html(run.toolchain.split("\n").collect()[0].to_owned())}</summary><pre>\{html(run.toolchain)}</pre></details></article>
+    $|<details class="tool"><summary>\{html(run.toolchain.split("\n").collect()[0].to_owned())}</summary><pre>\{html(run.toolchain)}\{timings}</pre></details></article>
     $|<div class="panel"><aside>\{stats}</aside><div class="bar" aria-hidden="true">\{bar}</div></div>
     $|<div class="note"><span>\{headline}\{note}</span><span>\{elapsed}　\{real_time}　\{prep}</span></div>
     $|<details class="legend"><summary>状态说明</summary><p>通过要求至少实际运行一项测试且没有失败。无测试表示总数为 0，全部跳过表示有测试但均未运行。未判定表示证据不足，未运行表示该阶段未执行。测试数中的 — 表示未知。</p></details>
@@ -369,7 +388,7 @@ fn render(run : Run, base : String) -> String {
     $|<select aria-label="结论"><option value="">全部结论</option>\{options}</select><button type="reset">清空</button><output aria-live="polite"></output></form>
     $|<div class="panel table"><table><thead><tr><th>名称 · 点击展开</th><th>执行阶段</th><th>通过 / 失败 / 跳过</th><th>耗时</th><th>结论</th></tr></thead>
     $|\{rows.join("\n")}</table><p id="empty" hidden>没有匹配的目标，请调整筛选条件。</p></div>
-    $|<footer>CakeEval　·　离线报告　/　结果来自本次实际记录，耗时为各阶段命令之和。</footer></main>
+    $|<footer>CakeEval　·　离线报告　/　统计限于本次输入，每行耗时为各阶段命令之和。</footer></main>
     $|<script>\{interactions}</script></body></html>
   )
 }

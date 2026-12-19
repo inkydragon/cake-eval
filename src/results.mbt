@@ -137,6 +137,8 @@ pub struct Run {
   elapsed_ms : Int32?
   preparation_ms : Int32?
   archive_ms : Int32?
+  unpack_ms : Int32?
+  bootstrap_ms : Int32?
   community_ms : Int32?
   packages : Array[Package]
 }

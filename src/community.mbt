@@ -138,6 +138,9 @@ priv struct Prepared {
   toolchain : String
   preparation_ms : Int32
   archive_ms : Int32
+  unpack_ms : Int32
+  bootstrap_ms : Int32
+  archives : Array[String]
 }
 
 ///|
@@ -155,37 +158,60 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
   let cache = @fs.realpath(cache)
   let generation = start.to_string()
   let root = cache + "/work-" + generation
-  let mut mounts = []
-  for archive in [..community, ..bootstrap] {
+  let archives = [..community, ..bootstrap]
+  for archive in archives {
     ensure_archive(archive, cache)
-    mounts = [
-      ..mounts,
-      "--ro-bind",
-      cache + "/" + archive.file(),
-      "/input/" + archive.short() + ".zip",
-    ]
   }
   let archive_ms = (@env.now() - start).to_int()
   @fs.mkdir(root, allow_existing=false)
-  let command = [
-    ..sandbox(moon),
-    ..mounts,
-    "--bind",
-    root,
-    "/work",
-    "--chdir",
-    "/work",
-    "--",
-    "/bin/bash",
-    "-ec",
-    setup,
-  ]
-  let result = timed(command, ".", 60000)
-  check_success(result, "Prepare isolated module tree")
+  let unpack_start = @env.now()
+  let unpacked = timed(
+    [
+      ..isolation(),
+      ..archive_mounts(cache, community),
+      "--bind",
+      root,
+      "/work",
+      "--chdir",
+      "/work",
+      "--setenv",
+      "PATH",
+      "/usr/bin",
+      "--",
+      "/bin/bash",
+      "-ec",
+      unpack,
+    ],
+    ".",
+    15000,
+  )
+  check_success(unpacked, "Unpack isolated module tree")
+  let unpack_ms = (@env.now() - unpack_start).to_int()
+  let bootstrap_start = @env.now()
+  let built = timed(
+    [
+      ..sandbox(moon),
+      ..archive_mounts(cache, bootstrap),
+      "--bind",
+      root + "/bin",
+      "/output",
+      "--",
+      "/bin/bash",
+      "-ec",
+      build_generator,
+    ],
+    ".",
+    60000,
+  )
+  check_success(built, "Build offline generator")
+  let bootstrap_ms = (@env.now() - bootstrap_start).to_int()
   let state : Prepared = {
     generation,
     toolchain,
     archive_ms,
+    unpack_ms,
+    bootstrap_ms,
+    archives: archives.map(a => a.checksum),
     preparation_ms: (@env.now() - start).to_int(),
   }
   let tmp = cache + "/ready-" + generation + ".json"
@@ -211,6 +237,7 @@ async fn community_targets(
     @json.parse(@fs.read_text(cache + "/ready.json")),
   )
   guard state.toolchain == toolchain &&
+    state.archives == [..community, ..bootstrap].map(a => a.checksum) &&
     state.generation.iter().all(c => c >= '0' && c <= '9') else {
     fail("Cache and toolchain mismatch. Repeat prepare --suite mvp.")
   }
@@ -257,4 +284,15 @@ async fn community_targets(
   let probe = timed([..sandbox(moon), "--", "/bin/true"], ".", 5000)
   check_success(probe, "Bubblewrap unavailable")
   (state, targets)
+}
+
+///|
+fn archive_mounts(cache : String, archives : Array[Archive]) -> Array[String] {
+  let args = []
+  for archive in archives {
+    args.push("--ro-bind")
+    args.push(cache + "/" + archive.file())
+    args.push("/input/" + archive.short() + ".zip")
+  }
+  args
 }
