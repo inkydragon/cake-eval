@@ -1,0 +1,10 @@
+.git/
+_build/
+.mooncakes/
+AGENTS.md
+examples/
+run-*/
+results.json
+index.html
+logs/
+*.log
