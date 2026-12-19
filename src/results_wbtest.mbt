@@ -1,0 +1,95 @@
+///|
+test "parse final text line after JSON diagnostics and tolerate CRLF" {
+  let s = "{\"message\":\"failure\"}\r\nTotal tests: 3, passed: 1, failed: 1, skipped: 1.\r\n"
+  assert_true(
+    summary(s) == Some({ total: 3, passed: 1, failed: 1, skipped: 1, }),
+  )
+  assert_eq(classify("test", 2, false, summary(s)), "test_failure")
+}
+
+///|
+test "reject invalid or incomplete evidence, even on successful exit" {
+  for
+    s in [
+      "", "ok", "Total tests: 1, passed: 0, failed: 0.", "Total tests: 1, passed: 1, failed: 0.\ntruncated",
+      "Total tests: 1, passed: 1, failed: -1.", "Total tests: 0, passed: 0, failed: 0x0.",
+    ] {
+    assert_true(summary(s) is None)
+    assert_eq(classify("test", 0, false, summary(s)), "unknown")
+  }
+}
+
+///|
+test "distinguish skipped, absent and executed tests" {
+  let zero = summary("Total tests: 0, passed: 0, failed: 0.")
+  let skip = summary("Total tests: 1, passed: 0, failed: 0, skipped: 1.")
+  let pass = summary("Total tests: 2, passed: 1, failed: 0, skipped: 1.")
+  assert_eq(classify("test", 0, false, zero), "no_tests")
+  assert_eq(classify("test", 0, false, skip), "skipped")
+  assert_eq(classify("test", 0, false, pass), "passed")
+  assert_eq(classify("test", 1, false, pass), "execution_error")
+}
+
+///|
+test "compiler diagnosis has priority over generic output" {
+  let (compiler, msg) = diagnostic(
+    "warning\n{\"level\":\"error\",\"path\":\"/dir/x.mbt\",\"loc\":\"1:1\",\"message\":\"bad type\"}",
+  )
+  assert_true(compiler)
+  assert_eq(msg, "x.mbt:1:1 bad type")
+  assert_eq(classify("build", 255, compiler, None), "compile_error")
+  assert_eq(classify("test", 1, compiler, None), "test_compile_error")
+  assert_eq(classify("build", 255, false, None), "build_error")
+}
+
+///|
+test "round trip null fields, count packages and escape text" {
+  let cases = [
+    "passed", "compile_error", "test_failure", "test_compile_error", "no_tests",
+    "skipped", "unknown",
+  ]
+  let run : Run = {
+    source: "controlled",
+    toolchain: "<fake>",
+    backend: "wasm-gc",
+    started_ms: "0",
+    packages: cases.map(outcome => Package::{
+      name: "<script>&",
+      path: "\"dir\"",
+      outcome,
+      tests: None,
+      stages: [
+        {
+          name: "test",
+          status: "not_run",
+          command: [],
+          elapsed_ms: None,
+          exit_code: None,
+          diagnosis: "<img src=x>",
+          log: None,
+        },
+      ],
+    }),
+  }
+  let text = @json.ToJson::to_json(run).stringify()
+  assert_true(text.contains("\"exit_code\":null"))
+  let saved = decode(text)
+  let counts = totals(saved.packages)
+  assert_eq(counts["failed"], 3)
+  for key in ["passed", "skipped", "no_tests", "unknown"] {
+    assert_eq(counts[key], 1)
+  }
+  let page = render(saved, "")
+  assert_true(
+    page.contains("&lt;script&gt;&amp;") && page.contains("&lt;img src=x&gt;"),
+  )
+  assert_false(page.contains("<fake>") || page.contains("<script>"))
+  assert_true(page.contains("未运行"))
+}
+
+///|
+test "report timestamp is UTC including leap days" {
+  assert_eq(utc("0"), "1970-01-01  00:00:00 UTC")
+  assert_eq(utc("951782400000"), "2000-02-29  00:00:00 UTC")
+  assert_eq(utc("invalid"), "—")
+}

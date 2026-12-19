@@ -1,1 +1,7 @@
+import {
+  "cyhan/cake-eval" @eval,
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/env",
+}
+
 pkgtype(kind: "executable")

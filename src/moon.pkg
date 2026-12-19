@@ -1,1 +1,8 @@
-
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/path",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+}

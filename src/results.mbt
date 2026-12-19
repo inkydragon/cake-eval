@@ -1,0 +1,176 @@
+///|
+#derive(@json.ToJson, @json.FromJson, Eq)
+pub struct Counts {
+  total : Int32
+  passed : Int32
+  failed : Int32
+  skipped : Int32
+}
+
+///|
+#derive(@json.FromJson)
+pub struct Stage {
+  name : String
+  status : String
+  command : Array[String]
+  elapsed_ms : Int32?
+  exit_code : Int32?
+  diagnosis : String
+  log : String?
+}
+
+///|
+#derive(@json.FromJson)
+pub struct Package {
+  name : String
+  path : String
+  outcome : String
+  stages : Array[Stage]
+  tests : Counts?
+}
+
+///|
+fn count_field(field : StringView, prefix : StringView) -> Int32 raise {
+  guard field.strip_prefix(prefix) is Some(n) else { fail("unexpected label") }
+  guard !n.is_empty() && n.iter().all(c => c >= '0' && c <= '9') else {
+    fail("invalid counter")
+  }
+  let value = @string.parse_int(n)
+  guard value >= 0 else { fail("negative count") }
+  value
+}
+
+///|
+fn parse_counts(line : StringView) -> Counts raise {
+  guard line.strip_suffix(".") is Some(text) else { fail("truncated summary") }
+  let parts = text.split(", ").collect()
+  guard parts.length() == 3 || parts.length() == 4 else {
+    fail("unexpected summary")
+  }
+  let total = count_field(parts[0], "Total tests: ")
+  let passed = count_field(parts[1], "passed: ")
+  let failed = count_field(parts[2], "failed: ")
+  let skipped = if parts.length() == 4 {
+    count_field(parts[3], "skipped: ")
+  } else {
+    0
+  }
+  guard passed <= total &&
+    failed <= total - passed &&
+    total - passed - failed == skipped else {
+    fail("inconsistent counts")
+  }
+  { total, passed, failed, skipped, }
+}
+
+///|
+fn summary(stdout : String) -> Counts? {
+  let lines = stdout.trim().split("\n").collect()
+  guard lines.length() > 0 else { return None }
+  Some(parse_counts(lines[lines.length() - 1].trim())) catch {
+    _ => None
+  }
+}
+
+///|
+fn diagnostic(output : String) -> (Bool, String) {
+  let mut first = ""
+  for line in output.split("\n") {
+    if line.trim().is_empty() {
+      continue
+    }
+    if first == "" {
+      first = line.to_owned()
+    }
+    let item = @json.parse(line) catch { _ => continue }
+    match item {
+      {
+        "level": "error",
+        "path": String(file),
+        "loc": String(loc),
+        "message": String(msg),
+        ..
+      } => return (true, "\{@path.Path(file).basename()}:\{loc} \{msg}")
+      { "test_name": String(name), "message": String(msg), .. } =>
+        return (false, "\{name} · \{msg}")
+      _ => ()
+    }
+  }
+  (false, first)
+}
+
+///|
+fn classify(
+  name : String,
+  code : Int32,
+  compiler_error : Bool,
+  counts : Counts?,
+) -> String {
+  if compiler_error {
+    return if name == "build" { "compile_error" } else { "test_compile_error" }
+  }
+  if name == "build" {
+    return if code == 0 { "built" } else { "build_error" }
+  }
+  match counts {
+    Some({ failed, .. }) if failed > 0 => "test_failure"
+    _ if code != 0 => "execution_error"
+    Some({ total: 0, .. }) => "no_tests"
+    Some({ passed: 0, .. }) => "skipped"
+    Some(_) => "passed"
+    None => "unknown"
+  }
+}
+
+///|
+#derive(@json.ToJson, @json.FromJson)
+pub struct Run {
+  source : String
+  toolchain : String
+  backend : String
+  started_ms : String
+  packages : Array[Package]
+}
+
+// Derived encoders omit None fields. Preserve null in the report contract.
+
+///|
+impl @json.ToJson for Stage with fn to_json(s) {
+  {
+    "name": s.name,
+    "status": s.status,
+    "command": s.command,
+    "elapsed_ms": nullable(s.elapsed_ms),
+    "exit_code": nullable(s.exit_code),
+    "diagnosis": s.diagnosis,
+    "log": nullable(s.log),
+  }
+}
+
+///|
+impl @json.ToJson for Package with fn to_json(p) {
+  {
+    "name": p.name,
+    "path": p.path,
+    "outcome": p.outcome,
+    "stages": p.stages,
+    "tests": nullable(p.tests),
+  }
+}
+
+///|
+fn[T : @json.ToJson] nullable(v : T?) -> Json {
+  match v {
+    Some(value) => @json.ToJson::to_json(value)
+    None => Json::null()
+  }
+}
+
+///|
+fn decode(text : String) -> Run raise {
+  // Derived FromJson expects absent optional fields for None.
+  let data = @json.parse(text).transform(
+    Replacer((_, v) => if v is Null { None } else { Some(v) }),
+  )
+  @json.from_json(data)
+}

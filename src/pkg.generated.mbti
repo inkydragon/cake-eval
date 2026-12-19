@@ -1,11 +1,59 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "cyhan/cake-eval"
 
+import {
+  "moonbitlang/core/json",
+}
+
 // Values
+pub async fn report(String, out~ : String) -> Unit
+
+pub async fn run(toolchain~ : String, input~ : Input, out~ : String, on_package? : (Package) -> Unit) -> Run
 
 // Errors
 
 // Types and methods
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub struct Counts {
+  total : Int32
+  passed : Int32
+  failed : Int32
+  skipped : Int32
+}
+
+pub(all) enum Input {
+  Single(String)
+  ListFile(String)
+}
+
+#derive(@json.FromJson)
+pub struct Package {
+  name : String
+  path : String
+  outcome : String
+  stages : Array[Stage]
+  tests : Counts?
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub struct Run {
+  source : String
+  toolchain : String
+  backend : String
+  started_ms : String
+  packages : Array[Package]
+}
+
+#derive(@json.FromJson)
+pub struct Stage {
+  name : String
+  status : String
+  command : Array[String]
+  elapsed_ms : Int32?
+  exit_code : Int32?
+  diagnosis : String
+  log : String?
+}
 
 // Type aliases
 
