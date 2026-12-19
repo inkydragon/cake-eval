@@ -63,7 +63,7 @@ async fn main {
       fail("invalid package")
     }
     assert_eq(outcome, expected[i])
-    assert_true(page.contains(">\{name}</th>"))
+    assert_true(page.contains(">\{name}</button>"))
     for stage in [build, testing] {
       if stage is { "log": String(path), .. } {
         assert_true(page.contains("href=\"./\{path}\""))

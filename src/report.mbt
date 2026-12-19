@@ -151,78 +151,217 @@ fn utc(stamp : String) -> String {
 }
 
 ///|
-fn row(p : Package, base : String) -> String {
+fn origin(p : Package, source : String) -> String {
+  match p.synthetic {
+    Some(true) => "synthetic"
+    Some(false) => "community"
+    None if source == "controlled" => "synthetic"
+    _ => "unverified"
+  }
+}
+
+///|
+fn display_name(p : Package, source : String) -> String {
+  let tag = match origin(p, source) {
+    "synthetic" => "<span class=\"chip\">合成</span>"
+    "community" => ""
+    _ => "<span class=\"chip\">未验证</span>"
+  }
+  tag + html(p.name)
+}
+
+///|
+fn safe_log(path : String) -> Bool {
+  guard path.strip_prefix("logs/") is Some(file) else { return false }
+  file.has_suffix(".log") &&
+  !file.contains("..") &&
+  file
+  .iter()
+  .all(c => {
+    (c >= '0' && c <= '9') ||
+    (c >= 'a' && c <= 'z') ||
+    (c >= 'A' && c <= 'Z') ||
+    c == '.' ||
+    c == '-' ||
+    c == '_'
+  })
+}
+
+///|
+fn stage_details(stage : Stage, base : String) -> String {
+  let exit = match stage.exit_code {
+    Some(code) => "exit \{code}"
+    None => ""
+  }
+  let ms = match stage.elapsed_ms {
+    Some(n) => "\{n} ms"
+    None => ""
+  }
+  let log = if stage.log is Some(path) && safe_log(path) {
+    "<a href=\"./\{html(base)}\{html(path)}\">查看日志 ↗</a>"
+  } else {
+    ""
+  }
+  let evidence = if stage.command.is_empty() && stage.diagnosis == "" {
+    ""
+  } else {
+    "<pre>\{html(stage.command.join(" "))}\n\{html(stage.diagnosis)}</pre>"
+  }
+  (
+    $|<section><h4>\{label(stage.name)} · \{label(stage.status)} <code>\{exit}　\{ms}</code> \{log}</h4>\{evidence}</section>
+  )
+}
+
+///|
+fn row(p : Package, i : Int32, source : String, base : String) -> String {
   let mut ms = 0
-  let mut issue = ""
-  let mut details = "<code>\{html(p.path)}</code>"
-  let mut build = "unknown"
-  let mut testing = "unknown"
+  let mut flow = ""
+  let mut details = ""
   for stage in p.stages {
     ms += stage.elapsed_ms.unwrap_or(0)
-    if stage.name == "build" {
-      build = stage.status
-    }
-    if stage.name == "test" {
-      testing = stage.status
-    }
-    if issue == "" && stage.diagnosis != "" {
-      issue = stage.diagnosis.split("\n").collect()[0].to_owned()
-    }
-    let stage_label = if stage.name == "test" &&
+    // Older runs used "unknown" for skipped and empty test suites.
+    let status = if stage.name == "test" &&
       (p.outcome == "no_tests" || p.outcome == "skipped") {
-      label(p.outcome)
+      p.outcome
     } else {
-      label(stage.status)
+      stage.status
     }
-    let exit = match stage.exit_code {
-      Some(code) => "exit \{code} · \{stage.elapsed_ms.unwrap_or(0)} ms"
-      None => "—"
-    }
-    details += "<h4>\{label(stage.name)} · \{stage_label}　\{exit}</h4>"
-    if stage.log is Some(path) &&
-      path.has_prefix("logs/") &&
-      !path.contains("..") &&
-      !path.contains("\\") {
-      details += "<a href=\"./\{html(base)}\{html(path)}\">查看日志 ↗</a>"
-    }
-    details += "<pre>\{html(stage.command.join(" "))}\n\{html(stage.diagnosis)}</pre>"
+    flow += "<span class=\"step \{category(status)}\" title=\"\{label(status)}\">\{label(stage.name)} <small>\{label(status)}</small></span>"
+    details += stage_details({ ..stage, status, }, base)
   }
   let counts = match p.tests {
     Some(c) => "\{c.passed} / \{c.failed} / \{c.skipped}"
     None => "—"
   }
-  if p.outcome == "no_tests" || p.outcome == "skipped" {
-    testing = p.outcome
+  let version = match p.version {
+    Some(v) => "v" + html(v)
+    None => ""
   }
+  let scope = if p.scope == Some("module") { "Module" } else { "Package" }
   (
-    $|<tr><th scope="row">\{html(p.name)}</th><td>\{badge(build)}</td><td>\{badge(testing)}</td>
-    $|<td class="mono">\{counts}</td><td class="mono">\{ms} ms</td><td>\{badge(p.outcome)}</td>
-    $|<td><details><summary>\{if issue == "" { "查看详情" } else { html(issue) }}</summary>\{details}</details></td></tr>
+    $|<tbody id="target-\{i}" data-name="\{html(p.name)}" data-origin="\{origin(p,source)}" data-status="\{category(p.outcome)}">
+    $|<tr><th scope="row"><button type="button" aria-expanded="true" aria-controls="details-\{i}">\{display_name(p,source)}</button>
+    $|<small class="meta">\{scope}　\{version}</small></th>
+    $|<td><div class="flow">\{flow}</div></td><td class="num">\{counts}</td><td class="num">\{ms} ms</td><td>\{badge(p.outcome)}</td></tr>
+    $|<tr id="details-\{i}" class="evidence"><td colspan="5"><code>\{html(p.path)}</code>\{details}</td></tr></tbody>
   )
+}
+
+///|
+fn failures(run : Run) -> String {
+  let groups : Map[String, Array[String]] = Map([])
+  let order = []
+  for i, p in run.packages {
+    if category(p.outcome) != "failed" {
+      continue
+    }
+    if !groups.contains(p.outcome) {
+      groups[p.outcome] = []
+      order.push(p.outcome)
+    }
+    let mut stage = "未定位"
+    let mut issue = "详见阶段日志"
+    for s in p.stages {
+      if s.status == "failed" {
+        stage = label(s.name)
+        if s.diagnosis != "" {
+          issue = s.diagnosis.split("\n").collect()[0].to_owned()
+        }
+        break
+      }
+    }
+    groups[p.outcome].push(
+      (
+        $|<a href="#target-\{i}"><b>\{display_name(p,run.source)}</b><span>\{stage}</span><code>\{html(issue)}</code><span>↘</span></a>
+      ),
+    )
+  }
+  if order.is_empty() {
+    return "<p>本次无失败</p>"
+  }
+  order
+  .map(key => {
+    let entries = groups[key]
+    (
+      $|<details open><summary>\{label(key)} <small>\{entries.length()}</small></summary>\{entries.join("\n")}</details>
+    )
+  })
+  .join("\n")
 }
 
 ///|
 fn render(run : Run, base : String) -> String {
   let counts = totals(run.packages)
-  let mut stats = "<div>评测包数<b>\{run.packages.length()}</b></div>"
+  let total = run.packages.length()
+  let mut stats = "<div>评测目标<b>\{total}</b></div>"
+  let mut bar = ""
+  let mut options = ""
   for key in ["passed", "failed", "no_tests", "skipped", "unknown"] {
-    stats += "<div class=\"\{key}\">\{label(key)}<b>\{counts.get(key).unwrap_or(0)}</b></div>"
+    let n = counts.get(key).unwrap_or(0)
+    stats += "<div class=\"\{key}\">\{label(key)}<b>\{n}</b></div>"
+    if n > 0 {
+      bar += "<i class=\"\{key}\" style=\"flex:\{n}\"></i>"
+    }
+    options += "<option value=\"\{key}\">\{label(key)}</option>"
   }
-  let rows = run.packages.map(p => row(p, base)).join("\n")
-  let source = if run.source == "controlled" {
+  let rows = []
+  let mut real = 0
+  let mut synthetic = 0
+  let mut real_failed = 0
+  for i, p in run.packages {
+    match origin(p, run.source) {
+      "community" => {
+        real += 1
+        if category(p.outcome) == "failed" {
+          real_failed += 1
+        }
+      }
+      "synthetic" => synthetic += 1
+      _ => ()
+    }
+    rows.push(row(p, i, run.source, base))
+  }
+  let context = if real + synthetic != total {
+    "部分来源未验证"
+  } else if real == 0 {
     "受控样例实测"
   } else {
-    "来源未验证"
+    "\{real} 个真实模块 · \{synthetic} 个合成样例"
+  }
+  let note = if synthetic > 0 {
+    "合成样例包含预设故障，统计仅限本次输入。"
+  } else {
+    ""
+  }
+  let headline = if real > 0 {
+    "真实模块中 \{real_failed} 个失败。"
+  } else {
+    "本次 \{counts.get("failed").unwrap_or(0)} 个失败。"
+  }
+  let elapsed = match run.elapsed_ms {
+    Some(ms) => "评测 \{ms} ms"
+    None => ""
+  }
+  let prep = match run.preparation_ms {
+    Some(ms) => "离线准备 \{ms} ms"
+    None => ""
   }
   (
-    $|<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    $|<title>CakeEval · 评测报告</title><style>\{styles}</style>
-    $|<header><strong><i></i>CakeEval</strong><span>MoonBit　/　\{html(run.backend)}</span></header>
-    $|<main><section><div><small>\{source}</small><h1>包评测报告</h1><time>\{utc(run.started_ms)}</time></div>
-    $|<pre>\{html(run.toolchain)}</pre></section>
-    $|<aside>\{stats}</aside><h2>逐包结果</h2>
-    $|<article><table><thead><tr><th>样例</th><th>编译</th><th>测试</th><th>通过 / 失败 / 跳过</th><th>耗时</th><th>结论</th><th>诊断与日志</th></tr></thead>
-    $|<tbody>\{rows}</tbody></table></article>
-    $|<footer>统计仅限本次输入。测试计数中的 — 表示没有可用数据。展开诊断可查看命令、退出码与日志。</footer></main></html>
+    $|<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    $|<title>CakeEval · 评测报告</title><style>\{styles}</style></head><body>
+    $|<header><div><strong><i></i>CakeEval</strong><span>MoonBit　/　\{html(run.backend)}</span><time>\{utc(run.started_ms)}</time></div></header>
+    $|<main><article class="intro"><div><h1>评测报告</h1><p>\{context}</p></div>
+    $|<details class="tool"><summary>\{html(run.toolchain.split("\n").collect()[0].to_owned())}</summary><pre>\{html(run.toolchain)}</pre></details></article>
+    $|<div class="panel"><aside>\{stats}</aside><div class="bar" aria-hidden="true">\{bar}</div></div>
+    $|<div class="note"><span>\{headline}\{note}</span><span>\{elapsed}　\{prep}</span></div>
+    $|<details class="legend"><summary>状态说明</summary><p>通过要求至少实际运行一项测试且没有失败。无测试表示总数为 0，全部跳过表示有测试但均未运行。未判定表示证据不足，未运行表示该阶段未执行。测试数中的 — 表示未知。</p></details>
+    $|<h2>本次失败 <small>\{counts.get("failed").unwrap_or(0)}</small></h2><article class="panel failures">\{failures(run)}</article>
+    $|<h2>全部结果</h2><form hidden><input type="search" aria-label="搜索名称" placeholder="搜索模块或包名…" autocomplete="off">
+    $|<select aria-label="来源"><option value="">全部来源</option><option value="community">真实模块</option><option value="synthetic">合成样例</option></select>
+    $|<select aria-label="结论"><option value="">全部结论</option>\{options}</select><button type="reset">清空</button><output aria-live="polite"></output></form>
+    $|<div class="panel table"><table><thead><tr><th>名称 · 点击展开</th><th>执行阶段</th><th>通过 / 失败 / 跳过</th><th>耗时</th><th>结论</th></tr></thead>
+    $|\{rows.join("\n")}</table><p id="empty" hidden>没有匹配的目标，请调整筛选条件。</p></div>
+    $|<footer>CakeEval　·　离线报告　/　结果来自本次实际记录，耗时为各阶段命令之和。</footer></main>
+    $|<script>\{interactions}</script></body></html>
   )
 }

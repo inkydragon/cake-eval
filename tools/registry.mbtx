@@ -8,24 +8,56 @@ import {
 ---
 
 // Exercise the real CLI and its loopback server after a native build.
+
 ///|
 async fn main {
   let out = "_build/probes-\{@env.now()}"
   @fs.mkdir(out, allow_existing=false)
   defer @fs.remove(out, recursive=true)
-  let result = @process.run("_build/native/debug/build/cmd/cake-eval/cake-eval.exe",
-    ["run","--suite","controlled","--toolchain",@env.get_env_var("MOON_HOME").unwrap_or(@env.get_env_var("HOME").unwrap() + "/.moon") + "/bin/moon","--out",out],
-    stdout=Collect, stderr=DuplicateStdout)
+  let result = @process.run(
+    "_build/native/debug/build/cmd/cake-eval/cake-eval.exe",
+    [
+      "run",
+      "--suite",
+      "controlled",
+      "--toolchain",
+      @env.get_env_var("MOON_HOME").unwrap_or(
+        @env.get_env_var("HOME").unwrap() + "/.moon",
+      ) +
+      "/bin/moon",
+      "--out",
+      out,
+    ],
+    stdout=Collect,
+    stderr=DuplicateStdout,
+  )
   guard result.exit_code == 0 else { fail(result.stdout_text()) }
-  guard @json.parse(@fs.read_text(out + "/results.json")) is { "packages": Array(rows), .. } else { fail("Missing targets") }
-  assert_eq(rows.length(),9)
-  for i, expected in ["fetch_error","dependency_error","install_error"] {
-    guard rows[i] is {"outcome":String(outcome),"synthetic":true,"stages":[{"exit_code":Number(code,..),"log":String(path),..},{"status":"not_run",..},{"status":"not_run",..}],..} else { fail("Missing failure evidence") }
+  guard @json.parse(@fs.read_text(out + "/results.json"))
+    is { "packages": Array(rows), .. } else {
+    fail("Missing targets")
+  }
+  assert_eq(rows.length(), 9)
+  for i, expected in ["fetch_error", "dependency_error", "install_error"] {
+    guard rows[i]
+      is {
+        "outcome": String(outcome),
+        "synthetic": true,
+        "stages": [
+          { "exit_code": Number(code, ..), "log": String(path), .. },
+          { "status": "not_run", .. },
+          { "status": "not_run", .. },
+        ],
+        ..
+      } else {
+      fail("Missing failure evidence")
+    }
     assert_true(code != 0)
-    assert_eq(outcome,expected)
+    assert_eq(outcome, expected)
     let text = @fs.read_text(out + "/" + path)
     assert_true(text.contains("/api/v0/registry/modules/demo/"))
-    if i == 2 { assert_true(text.contains(".zip") && text.contains("Invalid zip header")) }
+    if i == 2 {
+      assert_true(text.contains(".zip") && text.contains("Invalid zip header"))
+    }
   }
   println(result.stdout_text())
 }

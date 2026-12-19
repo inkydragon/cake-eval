@@ -88,7 +88,7 @@ test "round trip null fields, count packages and escape text" {
   assert_true(
     page.contains("&lt;script&gt;&amp;") && page.contains("&lt;img src=x&gt;"),
   )
-  assert_false(page.contains("<fake>") || page.contains("<script>"))
+  assert_false(page.contains("<fake>") || page.contains("<script>&"))
   assert_true(page.contains("未运行"))
 }
 
@@ -131,4 +131,16 @@ test "registry evidence includes installation context and an archive request" {
   assert_eq(ambiguous, "acquire_error")
   assert_eq(offline, "execution_error")
   assert_eq(success, "unknown")
+}
+
+///|
+test "log links stay within the logs directory" {
+  assert_true(safe_log("logs/10-registry.log"))
+  for
+    path in [
+      "logs/../private.log", "logs/%2e%2e/secret.log", "//bad", "logs/a\\b.log",
+      "logs/\".log",
+    ] {
+    assert_false(safe_log(path))
+  }
 }
