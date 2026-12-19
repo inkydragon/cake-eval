@@ -61,6 +61,7 @@ pub struct Stage {
   status : String
   command : Array[String]
   elapsed_ms : Int32?
+  prebuild_ms : Int32?
   exit_code : Int32?
   diagnosis : String
   log : String?

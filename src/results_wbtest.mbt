@@ -72,6 +72,7 @@ test "round trip null fields, count packages and escape text" {
           command: [],
           elapsed_ms: None,
           exit_code: None,
+          prebuild_ms: None,
           diagnosis: "<img src=x>",
           log: None,
         },
@@ -145,4 +146,44 @@ test "log links stay within the logs directory" {
     ] {
     assert_false(safe_log(path))
   }
+}
+
+///|
+test "prebuild is optional and measured within one command" {
+  assert_eq(
+    generator_time("warning\ncake-eval:yacc-ms=17\ncake-eval:yacc-ms=34\n"),
+    Some(51),
+  )
+  assert_true(generator_time("no generator") is None)
+  assert_true(generator_time("cake-eval:yacc-ms=bad") is None)
+}
+
+///|
+async test "a timed out target retains logs, skips tests and permits the next target" {
+  let root = @fs.realpath(".") + "/_build/timeout-\{@env.now()}"
+  @fs.mkdir(root, allow_existing=false, recursive=true)
+  defer @fs.remove(root, recursive=true)
+  @fs.mkdir(root + "/logs")
+  let tool = root + "/mock-moon"
+  @fs.write_text(
+    tool,
+    (
+      #|#!/bin/sh
+      #|echo "started $1"
+      #|if [ "$1" = build ]; then sleep 8; fi
+      #|echo 'Total tests: 1, passed: 1, failed: 0.'
+    ),
+    permission=0o755,
+  )
+  let first = evaluate(tool, local_target(root), root, 0, budget_ms=150)
+  assert_eq(first.outcome, "timeout")
+  assert_eq(first.stages[1].status, "not_run")
+  assert_true(first.tests is None)
+  assert_true(
+    @fs.read_text(root + "/logs/0-build.log").contains("started build"),
+  )
+  assert_true(first.stages[0].elapsed_ms.unwrap() < 4000)
+  let next = evaluate("/bin/echo", local_target(root), root, 1)
+  assert_eq(next.stages[0].status, "passed")
+  assert_eq(next.outcome, "unknown")
 }

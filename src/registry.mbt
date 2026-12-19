@@ -127,6 +127,7 @@ async fn registry_probe(
     command,
     elapsed_ms: Some(elapsed),
     exit_code: Some(result.exit_code),
+    prebuild_ms: None,
     log: Some(log),
     diagnosis,
     status: if outcome == "unknown" {

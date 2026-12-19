@@ -14,6 +14,7 @@ pub struct Stage {
   status : String
   command : Array[String]
   elapsed_ms : Int32?
+  prebuild_ms : Int32?
   exit_code : Int32?
   diagnosis : String
   log : String?
@@ -149,6 +150,7 @@ impl @json.ToJson for Stage with fn to_json(s) {
     "status": s.status,
     "command": s.command,
     "elapsed_ms": nullable(s.elapsed_ms),
+    "prebuild_ms": nullable(s.prebuild_ms),
     "exit_code": nullable(s.exit_code),
     "diagnosis": s.diagnosis,
     "log": nullable(s.log),
@@ -184,4 +186,20 @@ fn decode(text : String) -> Run raise {
     Replacer((_, v) => if v is Null { None } else { Some(v) }),
   )
   @json.from_json(data)
+}
+
+///|
+/// Each stage has a fresh /tmp. Generator time is included in wall time.
+fn generator_time(stderr : String) -> Int32? {
+  let mut total = None
+  for line in stderr.split("\n") {
+    if line.strip_prefix("cake-eval:yacc-ms=") is Some(value) {
+      let ms = count_field(value, "") catch { _ => return None }
+      if ms > 15000 {
+        return None
+      }
+      total = Some(total.unwrap_or(0) + ms)
+    }
+  }
+  total
 }

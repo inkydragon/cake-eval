@@ -197,6 +197,10 @@ fn stage_details(stage : Stage, base : String) -> String {
     Some(n) => "\{n} ms"
     None => ""
   }
+  let generator = match stage.prebuild_ms {
+    Some(n) => " · 含预构建 \{n} ms"
+    None => ""
+  }
   let log = if stage.log is Some(path) && safe_log(path) {
     "<a href=\"./\{html(base)}\{html(path)}\">查看日志 ↗</a>"
   } else {
@@ -208,7 +212,7 @@ fn stage_details(stage : Stage, base : String) -> String {
     "<pre>\{html(stage.command.join(" "))}\n\{html(stage.diagnosis)}</pre>"
   }
   (
-    $|<section><h4>\{label(stage.name)} · \{label(stage.status)} <code>\{exit}　\{ms}</code> \{log}</h4>\{evidence}</section>
+    $|<section><h4>\{label(stage.name)} · \{label(stage.status)} <code>\{exit}　\{ms}\{generator}</code> \{log}</h4>\{evidence}</section>
   )
 }
 
@@ -342,8 +346,12 @@ fn render(run : Run, base : String) -> String {
     Some(ms) => "评测 \{ms} ms"
     None => ""
   }
+  let real_time = match run.community_ms {
+    Some(ms) => "真实模块 \{ms} ms"
+    None => ""
+  }
   let prep = match run.preparation_ms {
-    Some(ms) => "离线准备 \{ms} ms"
+    Some(ms) => "准备 \{ms} ms"
     None => ""
   }
   (
@@ -353,7 +361,7 @@ fn render(run : Run, base : String) -> String {
     $|<main><article class="intro"><div><h1>评测报告</h1><p>\{context}</p></div>
     $|<details class="tool"><summary>\{html(run.toolchain.split("\n").collect()[0].to_owned())}</summary><pre>\{html(run.toolchain)}</pre></details></article>
     $|<div class="panel"><aside>\{stats}</aside><div class="bar" aria-hidden="true">\{bar}</div></div>
-    $|<div class="note"><span>\{headline}\{note}</span><span>\{elapsed}　\{prep}</span></div>
+    $|<div class="note"><span>\{headline}\{note}</span><span>\{elapsed}　\{real_time}　\{prep}</span></div>
     $|<details class="legend"><summary>状态说明</summary><p>通过要求至少实际运行一项测试且没有失败。无测试表示总数为 0，全部跳过表示有测试但均未运行。未判定表示证据不足，未运行表示该阶段未执行。测试数中的 — 表示未知。</p></details>
     $|<h2>本次失败 <small>\{counts.get("failed").unwrap_or(0)}</small></h2><article class="panel failures">\{failures(run)}</article>
     $|<h2>全部结果</h2><form hidden><input type="search" aria-label="搜索名称" placeholder="搜索模块或包名…" autocomplete="off">

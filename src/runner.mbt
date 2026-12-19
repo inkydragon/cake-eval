@@ -64,6 +64,7 @@ fn not_run(name : String) -> Stage {
     command: [],
     elapsed_ms: None,
     exit_code: None,
+    prebuild_ms: None,
     diagnosis: "",
     log: None,
   }
@@ -118,11 +119,8 @@ async fn evaluate(
     if name == "test" {
       args.push("--test-failure-json")
     }
-    let command = if target.synthetic {
-      [moon, ..args]
-    } else {
-      [..target.prefix, "/moon/bin/moon", ..args]
-    }
+    let program = if target.synthetic { moon } else { "/moon/bin/moon" }
+    let command = [program, ..args]
     let start = @env.now()
     let remaining = budget_ms - (start - began).to_int()
     if remaining <= 0 {
@@ -134,7 +132,7 @@ async fn evaluate(
       })
       break
     }
-    let result = timed(command, target.cwd, remaining, env={
+    let result = timed([..target.prefix, ..command], target.cwd, remaining, env={
       "PATH": bin + ":" + @env.get_env_var("PATH").unwrap_or(""),
       "LC_ALL": "C",
       "NO_COLOR": "1",
@@ -143,7 +141,15 @@ async fn evaluate(
     let stdout = result.stdout_text()
     let stderr = result.stderr_text()
     let log = "logs/\{index}-\{name}.log"
-    @fs.write_text("\{out}/\{log}", "[stdout]\n\{stdout}\n[stderr]\n\{stderr}")
+    let wrapper = if target.synthetic {
+      ""
+    } else {
+      "[sandbox]\n" + target.prefix.join(" ") + "\n"
+    }
+    @fs.write_text(
+      "\{out}/\{log}",
+      "\{wrapper}[stdout]\n\{stdout}\n[stderr]\n\{stderr}",
+    )
     let timeout = expired(result)
     if name == "test" && !timeout {
       tests = summary(stdout)
@@ -166,6 +172,11 @@ async fn evaluate(
       command,
       elapsed_ms: Some(elapsed),
       exit_code: Some(result.exit_code),
+      prebuild_ms: if target.synthetic {
+        None
+      } else {
+        generator_time(stderr)
+      },
       diagnosis,
       log: Some(log),
     })

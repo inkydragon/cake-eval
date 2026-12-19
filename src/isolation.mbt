@@ -57,6 +57,19 @@ let setup =
   #|set -eu
   #|[ "$1" = moonbitlang/yacc@0.7.26 ] || exit 2
   #|shift
-  #|exec moonrun /tools/yacc.wasm -- "$@"
+  #|begin=$(date +%s%3N)
+  #|status=0
+  #|moonrun /tools/yacc.wasm -- "$@" || status=$?
+  #|echo "$(($(date +%s%3N)-begin))" >>/tmp/yacc.ms
+  #|exit "$status"
   #|SH
-  #|chmod +x /work/bin/moonx
+  #|cat >/work/bin/stage <<'SH'
+  #|#!/bin/sh
+  #|status=0
+  #|"$@" || status=$?
+  #|if [ -f /tmp/yacc.ms ]; then
+  #|  while read -r ms; do printf 'cake-eval:yacc-ms=%s\n' "$ms" >&2; done </tmp/yacc.ms
+  #|fi
+  #|exit "$status"
+  #|SH
+  #|chmod +x /work/bin/moonx /work/bin/stage

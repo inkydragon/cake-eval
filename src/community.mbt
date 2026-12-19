@@ -146,6 +146,9 @@ priv struct Prepared {
 pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
   let start = @env.now()
   let moon = @fs.realpath(toolchain)
+  guard @path.Path(moon).basename() == "moon" else {
+    fail("Expected the toolchain bin/moon executable")
+  }
   let toolchain = version(moon)
   guard !cache.trim().is_empty() else { fail("Empty cache path") }
   @fs.mkdir(cache, recursive=true, allow_existing=true)
@@ -200,10 +203,10 @@ async fn community_targets(
   toolchain : String,
   cache : String,
 ) -> (Prepared, Array[Target]) {
-  let cache = @fs.realpath(cache)
   guard @fs.exists(cache + "/ready.json") else {
     fail("Run cake-eval prepare --suite mvp first")
   }
+  let cache = @fs.realpath(cache)
   let state : Prepared = @json.from_json(
     @json.parse(@fs.read_text(cache + "/ready.json")),
   )
@@ -214,7 +217,9 @@ async fn community_targets(
   let root = cache + "/work-" + state.generation
   let targets = []
   let tools = root + "/bin"
-  guard @fs.realpath(tools) == tools else { fail("Invalid tools directory") }
+  guard @fs.realpath(tools) == tools && @fs.exists(tools + "/stage") else {
+    fail("Missing tools. Repeat prepare --suite mvp.")
+  }
   for archive in community {
     let dir = root + "/" + archive.short()
     guard @fs.realpath(dir) == dir else { fail("Invalid module directory") }
@@ -234,6 +239,7 @@ async fn community_targets(
         "/work"
       },
       "--",
+      "/tools/stage",
     ]
     targets.push(Target::{
       name: archive.name,
