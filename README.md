@@ -1,6 +1,44 @@
 # CakeEval
 
-CakeEval 使用指定的 MoonBit 工具链评测模块和包。一次运行把 **4 个真实模块和 9 个合成样例** 放在同一份离线报告中。名称旁的「合成」标记表示该目标用于复现特定场景。所有结果都来自实际执行。
+CakeEval 使用指定的 MoonBit 工具链评测模块和包。支持自定义真实模块名单，也提供 **4 个真实模块和 9 个合成样例** 的固定演示。一次运行生成一份离线报告。名称旁的「合成」标记表示该目标用于复现特定场景。所有结果都来自实际执行。
+
+## 评测自定义真实模块
+
+使用下方「运行完整演示」中的 Linux/WSL 环境和 Native 构建命令。自定义名单直接运行，无需先执行 `prepare`。在项目根目录将 Mooncakes 公开 Module 写入 JSON 字符串数组，例如 [examples/modules.json](examples/modules.json)。
+
+```json
+[
+  "moonbit-community/prettyprinter",
+  "Milky2018/xml",
+  "moonbitlang/lexer@0.4.5",
+  "moonbitlang/moon_config@0.4.6"
+]
+```
+
+```sh
+export PATH="$HOME/.moon/bin:$PATH"
+moonbin="$(command -v moon)"
+moon build --target native
+cli="$PWD/_build/native/debug/build/cmd/cake-eval/cake-eval.exe"
+
+# 默认仅跑真实模块
+"$cli" run --modules examples/modules.json --toolchain "$moonbin" --out run-community
+
+# 复用精确版本，可选追加九个合成样例，合并生成一份报告
+"$cli" run --modules run-community/modules.lock.json --include-synthetic \
+  --toolchain "$moonbin" --out run-mixed
+
+# 八个指定版本的 Module，包含后端不兼容和无测试的案例
+"$cli" run --modules examples/exploration.json --toolchain "$moonbin" --out run-exploration
+```
+
+打开输出目录中的 `index.html`。每个输入占一行，保留顺序和重复项。使用 `owner/module` 时选择指定工具链 `moon view --json` 默认返回的版本，使用 `owner/module@1.2.3` 时只接受该精确版本。名单不接受版本范围、本地路径或 Git 地址。CLI 的 `--modules` 与 `--package`、`--list`、`--suite` 互斥，只有 `--modules` 支持 `--include-synthetic`。
+
+- **版本和依赖**　联网的隔离环境只查询公开元数据、用合成的导入声明运行 `moon tree --json` 并下载归档。常规注册表依赖由 MoonBit 选择版本。每个目标独立解压并核对工作区身份，多成员工作区通过包图限定目标的 Package，依赖的测试不计入目标。
+- **缓存和锁定**　默认缓存为 `_build/modules`，可通过 `--cache DIR` 改写。按 SHA-256 复用归档，读取时重新校验。每次评测使用新的临时构建目录。首次从普通名单运行需要联网。使用同一缓存和 `modules.lock.json` 复跑时，若归档完整则无需访问外网。缓存缺失或损坏时尝试按锁定版本重新下载。追加合成样例需要本机回环网络。
+- **证据**　`results.json` 的 `path` 保留原始请求，`version` 记录解析版本。锁定文件另存工具链标识、目标、依赖和专用工具的版本及摘要。复跑使用命令指定的工具链，需复现原环境时请核对版本。未解析成功的条目保留原失败原因，要重试解析请重新提供原始名单。锁定文件和缓存应来自可信来源。
+- **执行边界**　只运行 wasm-gc。支持常规注册表依赖，保留 lexer 0.4.5 的离线 yacc 适配。未提供的外部工具、非注册表依赖或不兼容后端可能导致单项失败。不会为此开放构建网络或自动切换后端。元数据查询、归档获取、安装和工作区准备单独计时，构建与测试合计限时 15 秒。单个 ZIP 限 5,000,000 字节，普通命令每个输出流最多保留 1 MiB，超限会标记截断并停止采用不完整结果。
+- **失败处理**　格式错误、工具链或隔离环境不可用、报告写入失败会导致 CLI 返回非零。目标解析、依赖准备、构建或测试失败均记录在报告中，后续目标继续执行。新报告生成完毕后才替换旧文件，复用目录时避免多个进程同时写入。使用独立输出目录保留各次报告。
 
 ## 运行完整演示
 
@@ -55,7 +93,7 @@ moon run --target native tools/verify.mbtx -- run-repeat
 
 真实模块的固定版本和测试基准见 [MVP 计划](CakeEval-MVP.md#21-首批真实模块)。`moonbitlang/lexer` 统计整个模块的三个 Package。`moonbitlang/moon_config` 在独立 Workspace 中通过本地 lexer 解析依赖，仅对自身运行测试。
 
-下载器在独立文件系统中联网。解压、工具构建、预构建和真实模块评测均在断网的 Bubblewrap 环境中执行，只挂载所需的工具、归档或目标工作目录。使用临时 HOME 和资源限制，不挂载用户的 Mooncakes 凭据。缺少隔离条件时停止完整演示。只使用可信的工具链、项目副本及专用缓存目录，勿将该流程用于任意第三方代码。
+元数据客户端和下载器在独立文件系统中联网。解压、工具构建、预构建和真实模块评测均在断网的 Bubblewrap 环境中执行，只挂载所需的工具、归档或目标工作目录。使用临时 HOME 和资源限制，不挂载用户的 Mooncakes 凭据。缺少隔离条件时停止完整演示。只使用可信的工具链、项目副本及专用缓存目录，隔离依赖本机 Linux 内核及挂载配置。
 
 为复现 lexer 的代码生成步骤，准备阶段使用固定的 `moonbitlang/yacc@0.7.26` 和 `moonbitlang/async@0.22.4`。只在临时副本中移除 yacc 自身的开发期生成规则，使用归档内已有的生成源码引导构建。lexer 的生成规则通过离线 `moonx` 入口调用该版本的 yacc。
 
@@ -69,7 +107,7 @@ moon run --target native tools/verify.mbtx -- run-repeat
 
 ## 单包、名单和离线重建
 
-`--package`、`--list` 与 `--suite` 三选一。单包路径相对当前目录，JSON 字符串数组中的路径相对名单所在目录，仅接受项目内预设样例。以下评测不需要准备真实模块。
+单包路径相对当前目录，JSON 字符串数组中的路径相对名单所在目录，仅接受项目内预设样例。以下评测不需要准备真实模块。
 
 ```sh
 "$cli" run --toolchain "$moonbin" --package examples/ok --out run-one
@@ -99,6 +137,8 @@ moon run --target native tools/smoke.mbtx -- "$moonbin"
 moon run --target native tools/registry.mbtx
 moon run --target native tools/verify.mbtx -- run-mvp
 ```
+
+使用同一工具链与默认缓存，可运行 `moon run --target native tools/modules.mbtx -- "$moonbin" run-community`。它读取仅包含真实模块的报告，按锁定名单复跑并追加九个样例，核对版本、计数、阶段状态、日志和 HTML。
 
 可将 Chromium 或 Chrome Headless Shell 的可执行文件路径作为 `verify.mbtx` 的第二个参数，检查浅色系统偏好下的夜间模式、筛选、跳转、展开与窄屏布局。
 
