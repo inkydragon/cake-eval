@@ -66,3 +66,22 @@ async test "disk limit cancels in-flight work and saves a partial report" {
     page.contains("评测已中止") && page.contains("整批空间超限"),
   )
 }
+
+///|
+async test "shared cache growth consumes only batch space" {
+  let root = @fs.tmpdir(prefix="cake-eval-cache-budget")
+  defer @fs.remove(root, recursive=true)
+  let stage = root + "/stage"
+  let work = root + "/target"
+  @fs.mkdir(stage)
+  @fs.mkdir(work)
+  let batch = start_batch(Controlled, stage, root, [], None)
+  let limited = { ..batch, limit: 65536L, }
+  assert_true(limited.check_disk(work, true) is None)
+  @fs.write_binary(stage + "/archive", Bytes::make(131072, 1))
+  assert_true(batch.check_disk(work, true) is None)
+  guard limited.check_disk(work, true) is Some(reason) else {
+    fail("missing batch limit")
+  }
+  assert_true(reason.has_prefix("run_disk_limit"))
+}

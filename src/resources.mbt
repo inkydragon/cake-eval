@@ -84,7 +84,6 @@ async fn Batch::check_disk(
   self : Batch,
   target : String,
   external : Bool,
-  target_base : Int64,
 ) -> String? {
   let (size, capacity) = if external &&
     @env.get_env_var("CAKE_EVAL_SCRATCH") is Some(_) {
@@ -98,16 +97,11 @@ async fn Batch::check_disk(
   if used >= self.limit || (size >= capacity && capacity < @runner.TARGET_BYTES) {
     return Some("run_disk_limit used_bytes=\{used} limit_bytes=\{self.limit}")
   }
-  // Include new cache entries, tool output and logs. Reused trees are
-  // already part of the persistent roots and must not be counted twice.
-  let target_used = if external {
-    size + (persistent - target_base).max(0L)
-  } else {
-    size.max(persistent - target_base)
-  }
-  if target_used >= @runner.TARGET_BYTES {
+  // Cache misses and shared tool preparation must not change a target's
+  // allowance. Their allocation is still charged to the batch above.
+  if size >= @runner.TARGET_BYTES {
     return Some(
-      "target_disk_limit used_bytes=\{target_used} limit_bytes=\{@runner.TARGET_BYTES}",
+      "target_disk_limit used_bytes=\{size} limit_bytes=\{@runner.TARGET_BYTES}",
     )
   }
   None
@@ -197,15 +191,13 @@ async fn Batch::target(
     None
   } else {
     @async.with_timeout_opt(ms, () => {
-      let target_base = @runner.usage(self.roots) -
-        (if external { 0L } else { @runner.usage([dir]) })
-      stopped = self.check_disk(dir, external, target_base)
+      stopped = self.check_disk(dir, external)
       if stopped is None {
         @async.with_task_group() <| group => {
           group.spawn_bg(no_wait=true, () => {
             while true {
               @async.sleep(250)
-              if self.check_disk(dir, external, target_base) is Some(reason) {
+              if self.check_disk(dir, external) is Some(reason) {
                 stopped = Some(reason)
                 group.return_immediately()
                 break
@@ -215,7 +207,7 @@ async fn Batch::target(
           result = Some(action(stages))
         }
         if stopped is None {
-          stopped = self.check_disk(dir, external, target_base)
+          stopped = self.check_disk(dir, external)
         }
       }
     })
