@@ -291,6 +291,8 @@ fn row(p : Package, i : Int32, run : Run, base : String) -> String {
     None => "—"
   }
   let counts = match p.tests {
+    Some({ unsupported: Some(n), .. } as c) if n > 0 =>
+      "\{c.passed} / \{c.failed} / \{c.skipped}<small class=\"meta\">\{n} 不支持</small>"
     Some(c) => "\{c.passed} / \{c.failed} / \{c.skipped}"
     None => "—"
   }
@@ -412,6 +414,7 @@ fn summarize(run : Run) -> Overview {
   let mut passed = 0
   let mut failed = 0
   let mut skipped = 0
+  let mut unsupported = 0
   let mut missing = 0
   for p in run.packages {
     let key = category(p.outcome)
@@ -426,6 +429,7 @@ fn summarize(run : Run) -> Overview {
           passed += c.passed
           failed += c.failed
           skipped += c.skipped
+          unsupported += c.unsupported.unwrap_or(0)
         } else {
           missing += 1
         }
@@ -446,10 +450,11 @@ fn summarize(run : Run) -> Overview {
   let headline = if real == 0 {
     "本次 \{counts.get("failed").unwrap_or(0)} 个失败。"
   } else {
+    let extra = if unsupported > 0 { "、\{unsupported} 不支持" } else { "" }
     let tests = if missing == 0 {
-      "真实模块共 \{passed+failed+skipped} 条测试，\{passed} 通过、\{failed} 失败、\{skipped} 跳过。"
+      "真实模块共 \{passed+failed+skipped+unsupported} 条测试，\{passed} 通过、\{failed} 失败、\{skipped} 跳过\{extra}。"
     } else if missing < real {
-      "已统计 \{real-missing} 个模块，\{passed} 通过、\{failed} 失败、\{skipped} 跳过。另有 \{missing} 个模块缺少测试计数。"
+      "已统计 \{real-missing} 个模块，\{passed} 通过、\{failed} 失败、\{skipped} 跳过\{extra}。另有 \{missing} 个模块缺少测试计数。"
     } else {
       "\{missing} 个真实模块缺少测试计数。"
     }

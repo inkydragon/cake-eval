@@ -21,6 +21,7 @@ pub struct Counts {
   passed : Int32
   failed : Int32
   skipped : Int32
+  unsupported : Int32?
 }
 
 pub(all) enum Input {

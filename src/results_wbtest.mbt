@@ -2,7 +2,8 @@
 test "parse final text line after JSON diagnostics and tolerate CRLF" {
   let s = "{\"message\":\"failure\"}\r\nTotal tests: 3, passed: 1, failed: 1, skipped: 1.\r\n"
   assert_true(
-    summary(s) == Some({ total: 3, passed: 1, failed: 1, skipped: 1, }),
+    summary(s) ==
+    Some({ total: 3, passed: 1, failed: 1, skipped: 1, unsupported: None, }),
   )
   assert_eq(classify("test", 2, false, summary(s)), "test_failure")
 }
@@ -323,4 +324,28 @@ test "only preparation stages participate in the installation summary" {
       flow_step(name, "failed", "失败"),
     )
   }
+}
+
+///|
+test "unsupported test cases do not hide executed tests" {
+  let text = "Total tests: 101, passed: 95, failed: 0, unsupported: 6."
+  assert_eq(classify("test", 0, false, summary(text)), "passed")
+  let both = summary(
+    "Total tests: 3, passed: 0, failed: 0, skipped: 1, unsupported: 2.",
+  )
+  assert_true(both is Some({ skipped: 1, unsupported: Some(2), .. }))
+  let failed = summary(
+    "Total tests: 658, passed: 587, failed: 12, unsupported: 59.",
+  )
+  assert_eq(classify("test", 1, false, failed), "test_failure")
+  assert_eq(classify("test", 0, false, both), "skipped")
+  assert_true(
+    summary(
+      "Total tests: 2, passed: 0, failed: 0, unsupported: 1, unsupported: 1.",
+    )
+    is None,
+  )
+  assert_true(
+    summary("Total tests: 1, passed: 1, failed: 0, unsupported: 1.") is None,
+  )
 }

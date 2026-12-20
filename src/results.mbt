@@ -5,6 +5,7 @@ pub struct Counts {
   passed : Int32
   failed : Int32
   skipped : Int32
+  unsupported : Int32?
 }
 
 ///|
@@ -49,23 +50,31 @@ fn count_field(field : StringView, prefix : StringView) -> Int32 raise {
 fn parse_counts(line : StringView) -> Counts raise {
   guard line.strip_suffix(".") is Some(text) else { fail("truncated summary") }
   let parts = text.split(", ").collect()
-  guard parts.length() == 3 || parts.length() == 4 else {
+  guard parts.length() >= 3 && parts.length() <= 5 else {
     fail("unexpected summary")
   }
   let total = count_field(parts[0], "Total tests: ")
   let passed = count_field(parts[1], "passed: ")
   let failed = count_field(parts[2], "failed: ")
-  let skipped = if parts.length() == 4 {
-    count_field(parts[3], "skipped: ")
-  } else {
-    0
+  let mut skipped = None
+  let mut unsupported = None
+  for field in parts[3:] {
+    if field.has_prefix("skipped: ") && skipped is None {
+      skipped = Some(count_field(field, "skipped: "))
+    } else if field.has_prefix("unsupported: ") && unsupported is None {
+      unsupported = Some(count_field(field, "unsupported: "))
+    } else {
+      fail("unexpected counter")
+    }
   }
+  let skipped = skipped.unwrap_or(0)
   guard passed <= total &&
     failed <= total - passed &&
-    total - passed - failed == skipped else {
+    skipped <= total - passed - failed &&
+    total - passed - failed - skipped == unsupported.unwrap_or(0) else {
     fail("inconsistent counts")
   }
-  { total, passed, failed, skipped, }
+  { total, passed, failed, skipped, unsupported, }
 }
 
 ///|
