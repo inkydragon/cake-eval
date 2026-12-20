@@ -10,7 +10,7 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit
 
 pub async fn report(String, out~ : String) -> Unit
 
-pub async fn run(toolchain~ : String, input~ : Input, out~ : String, on_package? : (Package) -> Unit) -> Run
+pub async fn run(toolchain~ : String, input~ : Input, out~ : String, unlimited? : Bool, on_package? : (Package) -> Unit) -> Run
 
 // Errors
 
@@ -45,6 +45,7 @@ pub struct Package {
 
 #derive(@json.FromJson, @json.ToJson)
 pub struct Run {
+  termination : String?
   source : String
   toolchain : String
   backend : String

@@ -154,6 +154,7 @@ fn classify(
 ///|
 #derive(@json.ToJson, @json.FromJson)
 pub struct Run {
+  termination : String?
   source : String
   toolchain : String
   backend : String
@@ -247,6 +248,10 @@ fn category(key : String) -> String {
     | "test_compile_error"
     | "test_failure"
     | "execution_error"
+    | "target_timeout"
+    | "target_disk_limit"
+    | "run_timeout"
+    | "run_disk_limit"
     | "timeout"
     | "unsupported_backend"
     | "environment_error"

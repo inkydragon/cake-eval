@@ -49,6 +49,7 @@ test "round trip null fields, count packages and escape text" {
     "skipped", "unknown",
   ]
   let run : Run = {
+    termination: None,
     source: "controlled",
     elapsed_ms: None,
     preparation_ms: None,

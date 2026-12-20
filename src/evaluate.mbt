@@ -76,7 +76,7 @@ async fn evaluate(
   target : Target,
   out : String,
   index : Int32,
-  budget_ms~ : Int32 = 15000,
+  budget_ms~ : Int32 = @runner.TARGET_MS,
 ) -> Package {
   let stages = []
   let mut outcome = "unknown"

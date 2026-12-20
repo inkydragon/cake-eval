@@ -52,10 +52,8 @@ async fn registry_probe(
   kind : String,
   out : String,
   index : Int32,
+  dir : String,
 ) -> Package {
-  let dir = @fs.realpath(out) + "/probe-\{index}-\{@env.now()}"
-  @fs.mkdir(dir, allow_existing=false)
-  defer @fs.remove(dir, recursive=true)
   @fs.write_text(
     dir + "/moon.mod",
     "name = \"demo/app\"\nimport { \"demo/lib@0.1.0\" }\n",

@@ -57,6 +57,11 @@ fn label(key : String) -> String {
     "test_failure" => "测试失败"
     "test_compile_error" => "测试编译失败"
     "execution_error" => "执行异常"
+    "target_timeout" => "单包超时"
+    "target_disk_limit" => "单包空间超限"
+    "run_timeout" => "整批超时"
+    "run_disk_limit" => "整批空间超限"
+    "resources" => "资源限制"
     "timeout" => "超时"
     "unsupported_backend" => "后端不支持"
     "environment_error" => "环境异常"
@@ -261,7 +266,11 @@ fn install_step(p : Package, run : Run) -> String {
 ///|
 fn row(p : Package, i : Int32, run : Run, base : String) -> String {
   let source = run.source
-  let mut flow = install_step(p, run)
+  let mut flow = if p.stages is [{ name: "resources", .. }] {
+    flow_step("resources", "failed", label(p.outcome))
+  } else {
+    install_step(p, run)
+  }
   let mut details = ""
   for stage in p.stages {
     // Older runs used "unknown" for skipped and empty test suites.
@@ -460,6 +469,13 @@ fn summarize(run : Run) -> Overview {
 
 ///|
 fn render(run : Run, base : String) -> String {
+  let stop = match run.termination {
+    Some(msg) =>
+      "<p class=failed>评测已中止，仅展示已记录目标 · " +
+      html(msg) +
+      "</p>"
+    None => ""
+  }
   let overview = summarize(run)
   let counts = overview.counts
   let total = run.packages.length()
@@ -510,7 +526,7 @@ fn render(run : Run, base : String) -> String {
     $|<details class="tool"><summary>\{html(run.toolchain.split("\n").collect()[0].to_owned())}</summary><pre>\{html(run.toolchain)}\{timings}</pre></details></article>
     $|<div class="panel"><aside>\{stats}</aside><div class="bar" aria-hidden="true">\{bar}</div></div>
     $|<div class="note"><span>\{overview.headline}</span><span>\{elapsed}　\{real_time}　\{prep}</span></div>
-    $|\{budget_note(run)}
+    $|\{stop}\{budget_note(run)}
     $|<details class="legend"><summary>状态说明</summary><p>通过要求至少实际运行一项测试且没有失败。无测试表示总数为 0，全部跳过表示有测试但均未运行。未判定表示证据不足，未运行表示该阶段未执行。测试数中的 — 表示未知。</p></details>
     $|<h2>本次失败 <small>\{counts.get("failed").unwrap_or(0)}</small></h2><article class="panel failures">\{failures(run)}</article>
     $|<h2>全部结果</h2><form hidden><input type="search" aria-label="搜索名称" placeholder="搜索模块或包名…" autocomplete="off">

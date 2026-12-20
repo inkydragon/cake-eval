@@ -18,6 +18,10 @@ async fn cli() -> Unit {
       about="评测指定目标并生成离线报告",
       flags=[FlagArg("include-synthetic", about="追加九个合成样例")],
       options=[
+        OptionArg(
+          "run-timeout",
+          about="整批限时 1h（默认）或 unlimited",
+        ),
         OptionArg("modules", about="公开 Module 名单或 modules.lock.json"),
         OptionArg(
           "toolchain",
@@ -92,8 +96,21 @@ async fn cli() -> Unit {
           "Specify exactly one of --package, --list, --modules or --suite controlled|mvp",
         )
     }
-    ignore(
-      @eval.run(toolchain=options.values["toolchain"][0], input~, out~, on_package=pkg => {
+    let unlimited = match options.values.get("run-timeout") {
+      None | Some(["1h"]) => false
+      Some(["unlimited"]) => true
+      _ => fail("--run-timeout expects 1h or unlimited")
+    }
+    if modules is Some(_) &&
+      @runner.mount_for_modules(out, cache) is Some(status) {
+      @env.exit(status)
+    }
+    let run = @eval.run(
+      unlimited~,
+      toolchain=options.values["toolchain"][0],
+      input~,
+      out~,
+      on_package=pkg => {
         let tag = if pkg.synthetic == Some(true) { "[合成] " } else { "" }
         let selected = match pkg.version {
           Some(v) => pkg.name + "@" + v
@@ -101,8 +118,13 @@ async fn cli() -> Unit {
           None => pkg.name
         }
         println("\{tag}\{selected}  \{pkg.outcome}")
-      }),
+      },
     )
+    if run.termination is Some(reason) {
+      println(out + "/index.html")
+      println("cake-eval: " + reason)
+      @env.exit(1)
+    }
   }
   println(out + "/index.html")
 }

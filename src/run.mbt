@@ -50,6 +50,7 @@ pub async fn run(
   toolchain~ : String,
   input~ : Input,
   out~ : String,
+  unlimited~ : Bool = false,
   on_package~ : (Package) -> Unit = _ => (),
 ) -> Run {
   guard !out.trim().is_empty() else { fail("Empty output path") }
@@ -57,9 +58,17 @@ pub async fn run(
   let stage = out + "/.cake-eval-\{@env.now()}"
   @fs.mkdir(stage)
   defer @fs.remove(stage, recursive=true, allow_missing=true)
-  let run = execute(toolchain~, input~, out=stage, on_package~)
+  let deadline = if unlimited {
+    None
+  } else {
+    Some(@runner.budget(@runner.RUN_MS))
+  }
+  let paths = inputs(input)
+  let batch = start_batch(input, stage, out, paths, deadline)
+  let run = execute(toolchain~, input~, out=stage, on_package~, batch~, paths~)
   report(stage + "/results.json", out=stage)
   publish(stage, out)
+  batch.write("END recorded=\{run.packages.length()}")
   run
 }
 
@@ -69,8 +78,9 @@ async fn execute(
   input~ : Input,
   out~ : String,
   on_package~ : (Package) -> Unit,
+  batch~ : Batch,
+  paths~ : Array[String],
 ) -> Run {
-  let paths = inputs(input)
   let moon = @fs.realpath(toolchain)
   let toolchain = @runner.version(moon)
   @fs.mkdir(out + "/logs", recursive=true, allow_existing=true)
@@ -86,7 +96,7 @@ async fn execute(
   let mut cache_state = None
   if input is Modules(file, cache, _) {
     let begin = @bench.monotonic_clock_start()
-    run_modules(moon, toolchain, file, cache, out, record)
+    run_modules(moon, toolchain, file, cache, out, record, batch)
     community_ms = Some(@runner.elapsed_ms(begin))
   }
   if input is Mvp(cache) {
@@ -95,19 +105,55 @@ async fn execute(
     cache_state = Some(cache_kind)
     let begin = @bench.monotonic_clock_start()
     for target in targets {
-      record(evaluate(moon, target, out, packages.length()))
+      if batch.stop is Some(_) {
+        break
+      }
+      guard target.execution is Sandboxed(work, _) else {
+        fail("Expected prepared workspace")
+      }
+      record(
+        batch.target(target.name, work.directory(), () => {
+          evaluate(moon, target, out, packages.length())
+        }),
+      )
     }
     community_ms = Some(@runner.elapsed_ms(begin))
   }
   if input is Controlled || input is Mvp(_) || input is Modules(_, _, true) {
     for scenario in ["fetch", "dependency", "install"] {
-      record(registry_probe(moon, scenario, out, packages.length()))
+      if batch.stop is Some(_) {
+        break
+      }
+      let dir = @fs.realpath(out) + "/probe-\{packages.length()}"
+      @fs.mkdir(dir, allow_existing=false)
+      defer @fs.remove(dir, recursive=true)
+      record(
+        batch.target(
+          scenario + "-error",
+          dir,
+          () => registry_probe(moon, scenario, out, packages.length(), dir),
+          synthetic=true,
+        ),
+      )
     }
   }
   for path in paths {
-    record(evaluate(moon, local_target(path), out, packages.length()))
+    if batch.stop is Some(_) {
+      break
+    }
+    let target = local_target(path)
+    record(
+      batch.target(
+        target.name,
+        path,
+        () => evaluate(moon, target, out, packages.length()),
+        synthetic=true,
+        scope="package",
+      ),
+    )
   }
   let run : Run = {
+    termination: batch.stop,
     source: if input is Modules(_, _, false) {
       "community"
     } else if input is Mvp(_) || input is Modules(_, _, true) {

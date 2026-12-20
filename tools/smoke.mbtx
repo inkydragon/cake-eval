@@ -30,6 +30,17 @@ async fn main {
   check_cli([..common, "--package", "examples/ok"])
   let single = @json.parse(@fs.read_text(out + "/results.json"))
   assert_true(single is { "packages": [{ "outcome": "passed", .. }], .. })
+  assert_true(@fs.read_text(out + "/run.log").contains("START run_ms=3600000"))
+  check_cli(
+    [..common, "--package", "examples/ok", "--run-timeout", "unlimited"],
+  )
+  assert_true(
+    @fs.read_text(out + "/run.log").contains("START run_ms=unlimited"),
+  )
+  check_cli(
+    [..common, "--package", "examples/ok", "--run-timeout", "0"],
+    success=false,
+  )
   check_cli([..common, "--package", "."], success=false)
   check_cli(
     [..common, "--package", "examples/ok", "--include-synthetic"],
@@ -42,6 +53,7 @@ async fn main {
     success=false,
   )
   let original = @fs.read_text(out + "/index.html")
+  let single = @json.parse(@fs.read_text(out + "/results.json"))
   let build_log = @fs.read_text(out + "/logs/0-build.log")
   @fs.mkdir(out + "/logs/1-build.log")
   check_cli([..common, "--list", "examples/demo.json"], success=false)

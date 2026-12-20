@@ -128,14 +128,13 @@ async fn Resolution::evaluate_entry(
   row : LockedModule,
   out : String,
   index : Int32,
+  work : @runner.Workspace,
 ) -> (Package, LockedModule) {
   let stages = []
   let (name, _) = module_spec(row.requested)
   let mut item = row
   let mut meta : Metadata? = None
   let mut paths : Array[String] = []
-  let work = @runner.temporary()
-  defer work.close()
   let mut outcome = ""
   for phase in ["resolve", "dependencies", "fetch", "install", "workspace"] {
     if outcome != "" {
@@ -261,6 +260,7 @@ async fn run_modules(
   cache : String,
   out : String,
   record : (Package) -> Unit,
+  batch : Batch,
 ) -> Unit {
   let rows = read_modules(@fs.read_text(file))
   guard @path.Path(moon).basename() == "moon" else {
@@ -269,7 +269,8 @@ async fn run_modules(
   guard !cache.trim().is_empty() else { fail("Empty cache path") }
   check_success(@runner.probe(moon).run(5000), "Sandbox toolchain unavailable")
   @fs.mkdir(cache, recursive=true, allow_existing=true)
-  let bin = @fs.tmpdir(prefix="cake-eval-tools")
+  let bin = @fs.realpath(out) + "/tools"
+  @fs.mkdir(bin)
   defer @fs.remove(bin, recursive=true)
   let resolver : Resolution = {
     moon,
@@ -280,7 +281,25 @@ async fn run_modules(
   }
   let modules = []
   for i, row in rows {
-    let (pkg, entry) = resolver.evaluate_entry(row, out, i)
+    if batch.stop is Some(_) {
+      break
+    }
+    let work = @runner.temporary()
+    defer work.close()
+    let mut entry = row
+    let pkg = batch.target(
+      row.requested,
+      work.directory(),
+      () => {
+        let (pkg, resolved) = resolver.evaluate_entry(row, out, i, work)
+        entry = resolved
+        pkg
+      },
+      external=true,
+    )
+    if entry.selected is None && entry.failure is None {
+      entry = { ..entry, failure: Some("resolve"), error: Some(pkg.outcome), }
+    }
     modules.push(entry)
     record(pkg)
   }
