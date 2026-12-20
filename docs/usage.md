@@ -29,7 +29,7 @@ cli="$PWD/_build/native/debug/build/cmd/cake-eval/cake-eval.exe"
 
 ## 评测真实模块
 
-参考 [混合版本名单](../examples/modules.json) 或 [固定版本名单](../examples/exploration.json)。使用 `owner/module` 时，由指定工具链的 `moon view --json` 选择版本。使用 `owner/module@1.2.3` 时只接受指定版本。名单按输入顺序执行，保留重复项，不接受版本范围、Git 地址或本地路径。
+参考 [混合版本名单](../examples/modules.json)。使用 `owner/module` 时，由指定工具链的 `moon view --json` 选择版本。使用 `owner/module@1.2.3` 时只接受指定版本。名单按输入顺序执行，保留重复项，不接受版本范围、Git 地址或本地路径。
 
 ```sh
 "$cli" run --modules examples/modules.json --toolchain "$moonbin" --out run/community
