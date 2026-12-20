@@ -63,6 +63,10 @@ fn check_success(result : @runner.Capture, action : String) -> Unit raise {
 }
 
 ///|
+/// Keep curl and the in-memory capture in sync for each compressed ZIP (32 MiB).
+const ARCHIVE_BYTES : Int32 = 33_554_432
+
+///|
 async fn download(archive : Archive, trace? : Trace) -> Bytes {
   let command = @runner.downloader([
     "/usr/bin/curl",
@@ -76,10 +80,10 @@ async fn download(archive : Archive, trace? : Trace) -> Bytes {
     "--max-time",
     "30",
     "--max-filesize",
-    "5000000",
+    ARCHIVE_BYTES.to_string(),
     "https://download.mooncakes.io/user/\{archive.name}/\{archive.version}.zip",
   ])
-  let result = command.run(95000, limit=5000000)
+  let result = command.run(95000, limit=ARCHIVE_BYTES)
   if trace is Some(t) {
     let args = command.argv()
     t.command = args
