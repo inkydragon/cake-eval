@@ -224,7 +224,17 @@ fn flow_step(name : String, status : String, hint : String) -> String {
 /// Collapse preparation only in the overview. Never add synthetic evidence
 /// to the expanded stages or the saved result.
 fn install_step(p : Package, run : Run) -> String {
-  let prep = p.stages.filter(s => s.name != "build" && s.name != "test")
+  let prep = p.stages.filter(s => {
+    match s.name {
+      "resolve"
+      | "dependencies"
+      | "fetch"
+      | "install"
+      | "workspace"
+      | "acquire" => true
+      _ => false
+    }
+  })
   for stage in prep {
     if category(stage.status) == "failed" {
       return flow_step(stage.name, "failed", "失败")

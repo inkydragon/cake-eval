@@ -325,3 +325,27 @@ async test "bounded pipes drain both streams and preserve non-timeout exit 124" 
   assert_eq(r.exit_code, 124)
   assert_true(r.stdout.length() < 4200 && r.stderr.length() < 4200)
 }
+
+///|
+test "only preparation stages participate in the installation summary" {
+  let run = decode(
+    (
+      #|{"source":"community","backend":"wasm-gc","started_ms":"0","toolchain":"moon","packages":[
+      #|{"synthetic":false,"name":"a","path":"a","outcome":"failed","stages":[]}]}
+    ),
+  )
+  let installed = { ..not_run("install"), status: "passed", }
+  let cleanup = { ..not_run("cleanup"), status: "failed", }
+  let pkg = { ..run.packages[0], stages: [installed, cleanup], }
+  assert_eq(install_step(pkg, run), flow_step("install", "passed", "通过"))
+  for
+    name in [
+      "resolve", "dependencies", "fetch", "install", "workspace", "acquire",
+    ] {
+    let failure = { ..not_run(name), status: "failed", }
+    assert_eq(
+      install_step({ ..pkg, stages: [cleanup, failure], }, run),
+      flow_step(name, "failed", "失败"),
+    )
+  }
+}
