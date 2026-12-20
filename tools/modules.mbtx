@@ -1,0 +1,109 @@
+---
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/json",
+  "moonbitlang/core/env",
+}
+---
+
+// Re-evaluate an existing module report from its lock using the default
+// archive cache. The synthetic registry requires a working loopback interface.
+
+///|
+fn field_of(item : Json, key : String) -> Json raise {
+  guard item is Object(fields) && fields.get(key) is Some(value) else {
+    fail("Missing field " + key)
+  }
+  value
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, moon, dir] else {
+    fail("Usage: modules.mbtx -- MOON REPORT_DIR")
+  }
+  let lock = @fs.read_text(dir + "/modules.lock.json")
+  guard @json.parse(lock) is { "format": 1, "modules": Array(entries), .. } &&
+    @json.parse(@fs.read_text(dir + "/results.json"))
+    is { "source": "community", "packages": Array(original), .. } &&
+    !entries.is_empty() &&
+    entries.length() == original.length() else {
+    fail("Expected a module-only run and its lock")
+  }
+  let out = @fs.tmpdir(prefix="cake-eval-replay")
+  defer @fs.remove(out, recursive=true)
+  let cli = "_build/native/debug/build/cmd/cake-eval/cake-eval.exe"
+  let r = @process.run(
+    cli,
+    [
+      "run",
+      "--toolchain",
+      moon,
+      "--modules",
+      dir + "/modules.lock.json",
+      "--include-synthetic",
+      "--out",
+      out,
+    ],
+    stdout=Collect,
+    stderr=DuplicateStdout,
+  )
+  guard r.exit_code == 0 else { fail(r.stdout_text()) }
+  assert_eq(@fs.read_text(out + "/modules.lock.json"), lock)
+  let html = @fs.read_text(out + "/index.html")
+  guard @json.parse(@fs.read_text(out + "/results.json"))
+    is { "source": "mixed", "packages": Array(rows), .. } else {
+    fail("Missing mixed run")
+  }
+  assert_eq(rows.length(), original.length() + 9)
+  for i, before in original {
+    guard rows[i]
+      is {
+        "synthetic": false,
+        "scope": "module",
+        "path": String(request),
+        "stages": Array(stages),
+        ..
+      } &&
+      entries[i] is { "requested": String(spec), .. } &&
+      spec == request &&
+      before is { "stages": Array(prior), .. } else {
+      fail("Incorrect provenance or order")
+    }
+    for field in ["name", "version", "path", "tests", "outcome"] {
+      assert_true(field_of(before, field) == field_of(rows[i], field))
+    }
+    assert_true(html.contains(request))
+    assert_eq(stages.length(), prior.length())
+    for j, stage in stages {
+      assert_true(field_of(stage, "name") == field_of(prior[j], "name"))
+      assert_true(field_of(stage, "status") == field_of(prior[j], "status"))
+      if stage is { "status": "not_run", "log": Null, .. } {
+        continue
+      }
+      guard stage is { "log": String(log), .. } &&
+        log.has_prefix("logs/") &&
+        !log.contains("..") else {
+        fail("Missing evidence")
+      }
+      let evidence = @fs.read_text(out + "/" + log)
+      assert_false(evidence.contains("--share-net"))
+      assert_true(html.contains("./" + log))
+    }
+  }
+  for
+    i, status in [
+      "fetch_error", "dependency_error", "install_error", "compile_error", "passed",
+      "test_failure", "no_tests", "skipped", "test_compile_error",
+    ] {
+    assert_true(
+      rows[original.length() + i]
+      is { "synthetic": true, "outcome": String(actual), .. } &&
+      actual == status,
+    )
+  }
+  println(
+    "Verified lock, stages, logs and counts for \{entries.length()} modules plus 9 synthetic targets",
+  )
+}
