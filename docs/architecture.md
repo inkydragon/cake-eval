@@ -39,7 +39,7 @@ flowchart TD
 
 准备阶段失败后，剩余阶段标为 `not_run`。构建失败时跳过测试。单项目标失败通常不影响后续目标。锁定名单保留精确版本、摘要及未解析条目的失败信息，重放时仍要验证归档。缓存缺失时可能需要联网。
 
-固定 MVP 走另一条准备路径。`prepare` 先生成可复用的源码树、工具和 `ready.json`，`run` 校验工具链与归档信息后使用该目录。两条路径最终共用 [evaluate.mbt](../src/evaluate.mbt) 和 [results.mbt](../src/results.mbt)。
+[固定演示](usage.md#复现固定演示)（`--suite mvp`）使用预先准备的缓存。`prepare` 生成可复用的源码树、工具和 `ready.json`，`run` 校验工具链与归档信息后使用该目录。两条路径最终共用 [evaluate.mbt](../src/evaluate.mbt) 和 [results.mbt](../src/results.mbt)。
 
 ## Runner 的边界
 
