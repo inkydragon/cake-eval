@@ -46,19 +46,38 @@ async fn drain(
   reader : @process.ReadFromProcess,
   limit : Int32,
 ) -> (Bytes, Bool) {
+  guard limit > 0 else { fail("Invalid capture limit") }
   let buf = Buffer()
-  let mut truncated = false
+  let mut tail = Buffer()
+  let size = (limit / 2).max(1).min(limit).min(8192)
   while reader.read() is Some(chunk) {
     let keep = (limit - buf.length()).min(chunk.length())
     buf.write_bytesview(chunk[:keep])
     if keep < chunk.length() {
-      truncated = true
+      if tail.length() == 0 {
+        tail.write_bytesview(buf.to_bytes()[limit - size:])
+      }
+      tail.write_bytesview(chunk[keep:])
+      if tail.length() > size * 2 {
+        let bytes = tail.to_bytes()
+        tail = Buffer()
+        tail.write_bytesview(bytes[bytes.length() - size:])
+      }
     }
   }
-  if truncated {
-    buf.write_bytesview(b"\n[CakeEval: output truncated]\n")
+  if tail.length() > 0 {
+    // Keep the final summary and timeout diagnostics. Never manufacture a
+    // line boundary at the start of a potentially incomplete suffix.
+    let head = buf.to_bytes()
+    let end = tail.to_bytes()
+    let n = end.length().min(size)
+    let result = Buffer()
+    result.write_bytesview(head[:limit - size])
+    result.write_bytesview(b"\n[CakeEval: output truncated] ")
+    result.write_bytesview(end[end.length() - n:])
+    return (result.to_bytes(), true)
   }
-  (buf.to_bytes(), truncated)
+  (buf.to_bytes(), false)
 }
 
 ///|

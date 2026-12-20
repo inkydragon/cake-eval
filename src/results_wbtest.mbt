@@ -349,3 +349,25 @@ test "unsupported test cases do not hide executed tests" {
     summary("Total tests: 1, passed: 1, failed: 0, unsupported: 1.") is None,
   )
 }
+
+///|
+async test "large diagnostics retain the actual final test summary" {
+  let root = @fs.tmpdir(prefix="cake-eval-tail")
+  defer @fs.remove(root, recursive=true)
+  @fs.mkdir(root + "/logs")
+  let tool = root + "/moon"
+  @fs.write_text(
+    tool,
+    (
+      #|#!/bin/sh
+      #|head -c 1100000 /dev/zero
+      #|echo
+      #|if [ "$1" = test ]; then echo 'Total tests: 1, passed: 1, failed: 0.'; fi
+    ),
+    permission=0o755,
+  )
+  let item = evaluate(tool, local_target(root), root, 0)
+  assert_eq(item.outcome, "passed")
+  assert_true(item.stages[1].diagnosis.contains("截断"))
+  assert_true(item.tests is Some({ passed: 1, .. }))
+}

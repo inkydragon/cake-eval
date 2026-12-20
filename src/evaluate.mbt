@@ -116,22 +116,14 @@ async fn evaluate(
     let result = cmd.run(remaining)
     let elapsed = @runner.elapsed_ms(start)
     let evidence = save_evidence(out, index, name, result, cmd.context())
-    let assessment : Assessment = if result.truncated && !result.expired() {
-      {
-        outcome: "execution_error",
-        diagnosis: "Output exceeds 1 MiB per stream. Log truncated.",
-        tests: None,
-      }
-    } else {
-      assess(
-        name,
-        result.exit_code,
-        evidence.stdout,
-        evidence.stderr,
-        result.expired(),
-        budget_ms,
-      )
-    }
+    let assessment = assess(
+      name,
+      result.exit_code,
+      evidence.stdout,
+      evidence.stderr,
+      result.expired(),
+      budget_ms,
+    )
     tests = assessment.tests
     outcome = assessment.outcome
     stages.push({
@@ -149,7 +141,11 @@ async fn evaluate(
       } else {
         generator_time(evidence.stderr)
       },
-      diagnosis: assessment.diagnosis,
+      diagnosis: if result.truncated {
+        assessment.diagnosis + " [日志已截断，保留首尾]"
+      } else {
+        assessment.diagnosis
+      },
       log: Some(evidence.log),
     })
   }
