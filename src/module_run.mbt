@@ -129,7 +129,8 @@ async fn Resolution::evaluate_entry(
   out : String,
   index : Int32,
   work : @runner.Workspace,
-) -> (Package, LockedModule) {
+  save_lock : (LockedModule) -> Unit raise,
+) -> Package {
   let stages = []
   let (name, _) = module_spec(row.requested)
   let mut item = row
@@ -222,23 +223,25 @@ async fn Resolution::evaluate_entry(
         item = { ..item, error: Some(msg), failure: Some(phase), }
       }
     }
+    // A budget cancellation during fetch, build or test never returns a Package
+    // from this function. Persist the resolved graph before starting those stages.
+    if phase == "dependencies" || (phase == "resolve" && !ok) {
+      save_lock(item)
+    }
   }
   if outcome != "" {
     stages.push(not_run("build"))
     stages.push(not_run("test"))
-    return (
-      {
-        name,
-        path: row.requested,
-        synthetic: Some(false),
-        scope: Some("module"),
-        version: item.selected.map(a => a.version),
-        outcome,
-        stages,
-        tests: None,
-      },
-      item,
-    )
+    return {
+      name,
+      path: row.requested,
+      synthetic: Some(false),
+      scope: Some("module"),
+      version: item.selected.map(a => a.version),
+      outcome,
+      stages,
+      tests: None,
+    }
   }
   let tools = if item.tools.is_empty() { None } else { Some(self.bin) }
   let target : Target = {
@@ -249,7 +252,7 @@ async fn Resolution::evaluate_entry(
     options: [..paths, "--frozen"],
   }
   let result = evaluate(self.moon, target, out, index)
-  ({ ..result, stages: [..stages, ..result.stages], }, item)
+  { ..result, stages: [..stages, ..result.stages], }
 }
 
 ///|
@@ -291,9 +294,7 @@ async fn run_modules(
       row.requested,
       work.directory(),
       () => {
-        let (pkg, resolved) = resolver.evaluate_entry(row, out, i, work)
-        entry = resolved
-        pkg
+        resolver.evaluate_entry(row, out, i, work, resolved => entry = resolved)
       },
       external=true,
     )

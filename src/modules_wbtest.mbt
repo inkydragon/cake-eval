@@ -149,3 +149,41 @@ async test "test timeout retains build evidence and the next target runs" {
   let next = evaluate("/bin/true", local_target(dir), dir, 1)
   assert_eq(next.outcome, "unknown")
 }
+
+///|
+async test "an interruption after resolution preserves the replayable graph" {
+  let dir = @fs.tmpdir(prefix="cake-eval-lock")
+  defer @fs.remove(dir, recursive=true)
+  @fs.mkdir(dir + "/logs")
+  let work = @runner.temporary()
+  defer work.close()
+  let root = community[3]
+  let row = read_modules("[\"" + root.spec() + "\"]")[0]
+  let resolver : Resolution = {
+    moon: "/unused",
+    bin: dir,
+    cache: dir,
+    metadata: {},
+    graphs: {},
+  }
+  resolver.metadata[root.spec()] = {
+    archive: root,
+    has_deps: true,
+    source_dir: None,
+  }
+  resolver.graphs[root.spec()] = [community[2]]
+  let mut saved = row
+  ignore(
+    resolver.evaluate_entry(row, dir, 0, work, item => {
+      saved = item
+      fail("stop before fetch")
+    }),
+  ) catch {
+    _ => ()
+  }
+  assert_true(saved.selected == Some(root))
+  assert_true(saved.dependencies == [community[2]])
+  assert_true(saved.tools == bootstrap)
+  assert_true(saved.failure is None)
+  assert_false(@fs.exists(dir + "/logs/0-fetch.log"))
+}
