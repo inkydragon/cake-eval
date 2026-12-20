@@ -1,6 +1,6 @@
-.git/
+.*/
+
 _build/
-.mooncakes/
 AGENTS.md
 run/
 results.json
