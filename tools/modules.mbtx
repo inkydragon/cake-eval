@@ -19,6 +19,38 @@ fn field_of(item : Json, key : String) -> Json raise {
 }
 
 ///|
+/// A cancelled command may never return output. Require a matching runner
+/// stop record and allow only unstarted stages after the interrupted one.
+fn interrupted_stage(
+  stages : Array[Json],
+  index : Int32,
+  outcome : Json,
+  request : String,
+  log : String,
+) -> Bool {
+  guard outcome is String(code) &&
+    (
+      code == "target_timeout" ||
+      code == "target_disk_limit" ||
+      code == "run_timeout" ||
+      code == "run_disk_limit"
+    ) &&
+    stages[index]
+    is { "status": "failed", "log": Null, "diagnosis": String(reason), .. } &&
+    reason.has_prefix(code + " ") &&
+    reason.contains(" target=" + request + " elapsed_ms=") &&
+    !reason.contains("\n") else {
+    return false
+  }
+  for i, stage in stages {
+    if i > index && !(stage is { "status": "not_run", .. }) {
+      return false
+    }
+  }
+  log.split("\n").any(line => line.has_suffix(" STOP " + reason))
+}
+
+///|
 async fn main {
   let args = @argparse.Command(
       "moon run --target native tools/modules.mbtx --",
@@ -66,6 +98,7 @@ async fn main {
   )
   guard r.exit_code == 0 else { fail(r.stdout_text()) }
   assert_eq(@fs.read_text(out + "/modules.lock.json"), lock)
+  let run_log = @fs.read_text(out + "/run.log")
   let html = @fs.read_text(out + "/index.html")
   guard @json.parse(@fs.read_text(out + "/results.json"))
     is { "source": "mixed", "packages": Array(rows), .. } else {
@@ -97,6 +130,15 @@ async fn main {
       if stage is { "status": "not_run", "log": Null, .. } {
         continue
       }
+      if interrupted_stage(
+          stages,
+          j,
+          field_of(rows[i], "outcome"),
+          request,
+          run_log,
+        ) {
+        continue
+      }
       guard stage is { "log": String(log), .. } &&
         log.has_prefix("logs/") &&
         !log.contains("..") else {
@@ -120,5 +162,45 @@ async fn main {
   }
   println(
     "Verified lock, stages, logs and counts for \{entries.length()} modules plus 9 synthetic targets",
+  )
+}
+
+///|
+test "only a confirmed interrupted stage may lack evidence" {
+  let reason = "target_disk_limit used_bytes=100 limit_bytes=100 target=a/b elapsed_ms=10"
+  let stopped : Json = {
+    "status": "failed",
+    "log": @json.parse("null"),
+    "diagnosis": @json.ToJson::to_json(reason),
+  }
+  let passed : Json = { "status": "passed", "log": @json.parse("null") }
+  let skipped : Json = { "status": "not_run", "log": @json.parse("null") }
+  let log = "123 STOP " + reason + "\n"
+  let stages = [passed, stopped, skipped]
+  assert_true(interrupted_stage(stages, 1, "target_disk_limit", "a/b", log))
+  assert_false(interrupted_stage(stages, 0, "target_disk_limit", "a/b", log))
+  assert_false(interrupted_stage(stages, 1, "target_disk_limit", "a/b", ""))
+  assert_false(interrupted_stage(stages, 1, "target_timeout", "a/b", log))
+  assert_false(interrupted_stage(stages, 1, "target_disk_limit", "a/c", log))
+  assert_false(
+    interrupted_stage([stopped, passed], 0, "target_disk_limit", "a/b", log),
+  )
+  let timeout = reason.replace_all(
+    old="target_disk_limit",
+    new="target_timeout",
+  )
+  let timed : Json = {
+    "status": "failed",
+    "log": @json.parse("null"),
+    "diagnosis": @json.ToJson::to_json(timeout),
+  }
+  assert_true(
+    interrupted_stage(
+      [timed],
+      0,
+      "target_timeout",
+      "a/b",
+      "124 STOP " + timeout,
+    ),
   )
 }
