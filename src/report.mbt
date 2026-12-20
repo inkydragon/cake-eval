@@ -42,7 +42,11 @@ fn label(key : String) -> String {
     "passed" => "通过"
     "failed" => "失败"
     "fetch" => "获取"
-    "resolve" => "依赖解析"
+    "resolve" => "解析"
+    "workspace" => "工作区"
+    "workspace_error" => "工作区准备失败"
+    "dependencies" => "依赖"
+    "resolution_error" => "版本解析失败"
     "install" => "安装"
     "acquire" => "获取或安装"
     "fetch_error" => "获取失败"
@@ -54,6 +58,8 @@ fn label(key : String) -> String {
     "test_compile_error" => "测试编译失败"
     "execution_error" => "执行异常"
     "timeout" => "超时"
+    "unsupported_backend" => "后端不支持"
+    "environment_error" => "环境异常"
     "build_error" => "构建异常"
     "no_tests" => "无测试"
     "skipped" => "全部跳过"
@@ -225,6 +231,17 @@ fn row(p : Package, i : Int32, source : String, base : String) -> String {
     Some(v) => "v" + html(v)
     None => ""
   }
+  let version = if p.stages.any(s => s.name == "dependencies") {
+    if p.path.split_once("@") is Some((_, requested)) {
+      "指定 v" +
+      html(requested.to_owned()) +
+      (if version == "" { " · 未解析" } else { "" })
+    } else {
+      "自动 → " + (if version == "" { "未解析" } else { version })
+    }
+  } else {
+    version
+  }
   let scope = if p.scope == Some("module") { "Module" } else { "Package" }
   (
     $|<tbody id="target-\{i}" data-name="\{html(p.name)}" data-origin="\{origin(p,source)}" data-status="\{category(p.outcome)}">
@@ -279,6 +296,9 @@ fn failures(run : Run) -> String {
 
 ///|
 fn budget_note(run : Run) -> String {
+  if run.packages.any(p => p.stages.any(s => s.name == "dependencies")) {
+    return ""
+  }
   let over = match (budget_limit(run.cache_state), run.community_ms) {
     (Some(limit), Some(actual)) if actual > limit => true
     _ => false
@@ -351,6 +371,8 @@ fn summarize(run : Run) -> Overview {
     "部分来源未验证"
   } else if real == 0 {
     "受控样例实测"
+  } else if synthetic == 0 {
+    "\{real} 个真实模块"
   } else {
     "\{real} 个真实模块 · \{synthetic} 个合成样例"
   }
@@ -359,6 +381,8 @@ fn summarize(run : Run) -> Overview {
   } else {
     let tests = if missing == 0 {
       "真实模块共 \{passed+failed+skipped} 条测试，\{passed} 通过、\{failed} 失败、\{skipped} 跳过。"
+    } else if missing < real {
+      "已统计 \{real-missing} 个模块，\{passed} 通过、\{failed} 失败、\{skipped} 跳过。另有 \{missing} 个模块缺少测试计数。"
     } else {
       "\{missing} 个真实模块缺少测试计数。"
     }
@@ -408,6 +432,7 @@ fn render(run : Run, base : String) -> String {
     _ => ""
   }
   let real_time = match run.community_ms {
+    Some(_) if run.source == "community" => ""
     Some(ms) => "真实模块\{cache} \{ms} ms"
     None => ""
   }

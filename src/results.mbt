@@ -237,6 +237,8 @@ fn category(key : String) -> String {
     "passed" => "passed"
     "no_tests" | "skipped" => key
     "failed"
+    | "workspace_error"
+    | "resolution_error"
     | "fetch_error"
     | "dependency_error"
     | "install_error"
@@ -246,6 +248,8 @@ fn category(key : String) -> String {
     | "test_failure"
     | "execution_error"
     | "timeout"
+    | "unsupported_backend"
+    | "environment_error"
     | "build_error" => "failed"
     _ => "unknown"
   }
@@ -278,6 +282,27 @@ fn assess(
   }
   let counts = if name == "test" { summary(stdout) } else { None }
   let (compiler_error, message) = diagnostic(stdout + "\n" + stderr)
+  if code != 0 && !compiler_error && counts is None {
+    for line in stderr.split("\n") {
+      let s = line.trim()
+      if s.contains("does not support target backend") {
+        return {
+          outcome: "unsupported_backend",
+          diagnosis: s.to_owned(),
+          tests: None,
+        }
+      }
+      if s.has_prefix("bwrap:") ||
+        s.has_prefix("prlimit:") ||
+        s.has_prefix("timeout: failed to run command") {
+        return {
+          outcome: "environment_error",
+          diagnosis: s.to_owned(),
+          tests: None,
+        }
+      }
+    }
+  }
   let outcome = classify(name, code, compiler_error, counts)
   let diagnosis = match outcome {
     "built" | "passed" => ""

@@ -5,12 +5,15 @@ pub(all) enum Input {
   ListFile(String)
   Controlled
   Mvp(String)
+  Modules(String, String, Bool)
 }
 
 ///|
 async fn inputs(input : Input) -> Array[String] {
   let (base, entries) : (String, Array[String]) = match input {
-    Controlled | Mvp(_) => return inputs(ListFile("examples/extended.json"))
+    Modules(_, _, false) => return []
+    Modules(_, _, true) | Controlled | Mvp(_) =>
+      return inputs(ListFile("examples/extended.json"))
     Single(path) => (".", [path])
     ListFile(path) =>
       (
@@ -42,7 +45,7 @@ async fn inputs(input : Input) -> Array[String] {
 }
 
 ///|
-/// Evaluate a fixed suite or a list of bundled examples and save logs and results.json.
+/// Stage a complete report before replacing any previous run.
 pub async fn run(
   toolchain~ : String,
   input~ : Input,
@@ -50,6 +53,23 @@ pub async fn run(
   on_package~ : (Package) -> Unit = _ => (),
 ) -> Run {
   guard !out.trim().is_empty() else { fail("Empty output path") }
+  @fs.mkdir(out, recursive=true, allow_existing=true)
+  let stage = out + "/.cake-eval-\{@env.now()}"
+  @fs.mkdir(stage)
+  defer @fs.remove(stage, recursive=true, allow_missing=true)
+  let run = execute(toolchain~, input~, out=stage, on_package~)
+  report(stage + "/results.json", out=stage)
+  publish(stage, out)
+  run
+}
+
+///|
+async fn execute(
+  toolchain~ : String,
+  input~ : Input,
+  out~ : String,
+  on_package~ : (Package) -> Unit,
+) -> Run {
   let paths = inputs(input)
   let moon = @fs.realpath(toolchain)
   let toolchain = version(moon)
@@ -64,6 +84,11 @@ pub async fn run(
   let mut prepared : Prepared? = None
   let mut community_ms = None
   let mut cache_state = None
+  if input is Modules(file, cache, _) {
+    let begin = @bench.monotonic_clock_start()
+    run_modules(moon, toolchain, file, cache, out, record)
+    community_ms = Some(elapsed_ms(begin))
+  }
   if input is Mvp(cache) {
     let (state, targets, cache_kind) = community_targets(moon, toolchain, cache)
     prepared = Some(state)
@@ -74,7 +99,7 @@ pub async fn run(
     }
     community_ms = Some(elapsed_ms(begin))
   }
-  if input is Controlled || input is Mvp(_) {
+  if input is Controlled || input is Mvp(_) || input is Modules(_, _, true) {
     for scenario in ["fetch", "dependency", "install"] {
       record(registry_probe(moon, scenario, out, packages.length()))
     }
@@ -83,7 +108,9 @@ pub async fn run(
     record(evaluate(moon, local_target(path), out, packages.length()))
   }
   let run : Run = {
-    source: if input is Mvp(_) {
+    source: if input is Modules(_, _, false) {
+      "community"
+    } else if input is Mvp(_) || input is Modules(_, _, true) {
       "mixed"
     } else {
       "controlled"
@@ -105,4 +132,53 @@ pub async fn run(
     @json.ToJson::to_json(run).stringify(indent=2) + "\n",
   )
   run
+}
+
+///|
+/// Restrict replacement to generated files. The output can also contain
+/// user files, including the input list. Preflight all destinations before
+/// moving the first log and roll back ordinary rename failures.
+async fn publish(stage : String, out : String) -> Unit {
+  let logs = out + "/logs"
+  @fs.mkdir(logs, allow_existing=true)
+  guard @fs.kind(logs, follow_symlink=false) == Directory else {
+    fail("Invalid log directory")
+  }
+  let files = @fs.readdir(stage + "/logs").map(name => "logs/" + name)
+  if @fs.exists(stage + "/modules.lock.json") {
+    files.push("modules.lock.json")
+  }
+  files.push("results.json")
+  files.push("index.html")
+  for name in files {
+    let dest = out + "/" + name
+    if @fs.exists(dest) && @fs.kind(dest, follow_symlink=false) != Regular {
+      fail("Cannot replace non-file: " + dest)
+    }
+  }
+  let backup = stage + "/backup/"
+  @fs.mkdir(backup + "logs", recursive=true)
+  let saved = []
+  let published = []
+  try {
+    for name in files {
+      let dest = out + "/" + name
+      if @fs.exists(dest) {
+        @fs.rename(dest, backup + name, replace=false)
+        saved.push(name)
+      }
+      @fs.rename(stage + "/" + name, dest, replace=false)
+      published.push(name)
+    }
+  } catch {
+    e => {
+      for name in published {
+        @fs.remove(out + "/" + name)
+      }
+      for name in saved {
+        @fs.rename(backup + name, out + "/" + name, replace=false)
+      }
+      fail("Report publication rolled back: " + e.to_string())
+    }
+  }
 }

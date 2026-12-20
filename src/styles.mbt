@@ -61,7 +61,7 @@ let styles =
   #|tbody button{font-weight:600;padding:0;background:none;border:0;text-align:left;min-height:0}
   #|tbody button::before{content:'▸';display:inline-block;width:16px;color:var(--hint)}
   #|tbody button[aria-expanded=true]::before{content:'▾'}
-  #|.meta{display:block;margin-left:16px;font:12px/1.7 ui-monospace,monospace}
+  #|.meta{display:block;overflow-wrap:anywhere;margin-left:16px;font:12px/1.7 ui-monospace,monospace}
   #|.flow{flex-wrap:wrap;gap:6px 14px}
   #|.step{white-space:nowrap;font-size:13px}
   #|.step small{color:inherit;font-size:11px}

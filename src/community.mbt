@@ -1,5 +1,6 @@
 ///|
 /// A fixed Mooncakes release and its verified ZIP digest.
+#derive(@json.ToJson, @json.FromJson, Eq)
 priv struct Archive {
   name : String
   version : String
@@ -62,21 +63,19 @@ fn check_success(result : Capture, action : String) -> Unit raise {
 }
 
 ///|
-/// The downloader is the only networked sandbox. No project, toolchain,
-/// credentials or writable host paths are mounted. Only its stdout is cached.
-async fn download(archive : Archive) -> Bytes {
+/// Only the metadata client and downloader may use this network view.
+fn network_args() -> Array[String] {
+  [
+    "--share-net", "--ro-bind", "/etc/ssl/certs", "/etc/ssl/certs", "--ro-bind",
+    "/etc/resolv.conf", "/etc/resolv.conf", "--ro-bind", "/etc/hosts", "/etc/hosts",
+  ]
+}
+
+///|
+async fn download(archive : Archive, trace? : Trace) -> Bytes {
   let args = [
     ..isolation(),
-    "--share-net",
-    "--ro-bind",
-    "/etc/ssl/certs",
-    "/etc/ssl/certs",
-    "--ro-bind",
-    "/etc/resolv.conf",
-    "/etc/resolv.conf",
-    "--ro-bind",
-    "/etc/hosts",
-    "/etc/hosts",
+    ..network_args(),
     "--",
     "/usr/bin/curl",
     "-qfsSL",
@@ -93,12 +92,23 @@ async fn download(archive : Archive) -> Bytes {
     "https://download.mooncakes.io/user/\{archive.name}/\{archive.version}.zip",
   ]
   let result = timed(args, ".", 95000, limit=5000000)
+  if trace is Some(t) {
+    t.command = args
+    t.exit = Some(result.exit_code)
+    t.log.write_string(
+      "$ " +
+      args.join(" ") +
+      "\nexit \{result.exit_code}, \{result.stdout.length()} bytes\n" +
+      result.stderr_text() +
+      "\n",
+    )
+  }
   check_success(result, "Download " + archive.name)
   result.stdout
 }
 
 ///|
-async fn verify(archive : Archive, path : String) -> Unit {
+async fn verify(archive : Archive, path : String, trace? : Trace) -> Unit {
   guard @fs.kind(path, follow_symlink=false) == Regular else {
     fail("Expected file: " + path)
   }
@@ -108,6 +118,17 @@ async fn verify(archive : Archive, path : String) -> Unit {
     stdout=Collect,
     stderr=Collect,
   )
+  if trace is Some(t) {
+    t.command = ["/usr/bin/sha256sum", "--", path]
+    t.exit = Some(sum.exit_code)
+    t.log.write_string(
+      "$ " +
+      t.command.join(" ") +
+      "\nexit \{sum.exit_code}\n" +
+      sum.stdout_text() +
+      sum.stderr_text(),
+    )
+  }
   guard sum.exit_code == 0 else { fail(sum.stderr_text()) }
   guard sum.stdout_text().has_prefix(archive.checksum + " ") else {
     fail("SHA-256 mismatch: " + path)

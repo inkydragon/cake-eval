@@ -28,6 +28,7 @@ pub(all) enum Input {
   ListFile(String)
   Controlled
   Mvp(String)
+  Modules(String, String, Bool)
 }
 
 #derive(@json.FromJson)
