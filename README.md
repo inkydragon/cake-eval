@@ -2,6 +2,8 @@
 
 CakeEval 使用指定的 MoonBit 工具链评测模块和包。支持自定义真实模块名单，也提供 **4 个真实模块和 9 个合成样例** 的固定演示。一次运行生成一份离线报告。名称旁的「合成」标记表示该目标用于复现特定场景。所有结果都来自实际执行。
 
+架构与维护说明见 [CakeEval 架构](docs/architecture.md)，包括 Runner 的执行边界、工作区生命周期和资源限制。
+
 ## 导出 Mooncakes 下载统计
 
 在项目根目录使用 MoonBit Native 和 curl 运行 [下载统计工具](tools/downloads.mbtx)。默认将所有公开模块按近 7 天下载量降序写入 `downloads.csv`，无需指定数量。工具只查询公开元数据，不下载或执行被测源码。
