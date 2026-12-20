@@ -144,7 +144,9 @@ priv struct Prepared {
 }
 
 ///|
-/// Materialize a fresh generation. Publish the pointer only after a successful
+/// Prepare the fixed demo for `run(input=Mvp(cache), ...)` using the same
+/// toolchain. Reuse verified archives and materialize a fresh workspace.
+/// Publish the pointer only after a successful
 /// bootstrap so a failed preparation cannot invalidate a working offline run.
 pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
   let start = @bench.monotonic_clock_start()

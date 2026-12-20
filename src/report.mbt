@@ -1,5 +1,6 @@
 ///|
-/// Rebuild the offline dashboard using only a saved results file.
+/// Rebuild `out/index.html` from a saved `results.json` without running MoonBit.
+/// Links are relative to the original logs. Moving just the HTML breaks them.
 pub async fn report(input : String, out~ : String) -> Unit {
   guard !out.trim().is_empty() else { fail("Empty output path") }
   let run = decode(@fs.read_text(input))

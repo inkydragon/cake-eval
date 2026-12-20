@@ -1,5 +1,9 @@
 ///|
-/// Paths are resolved from the repository root, or relative to the list file.
+/// Choose one source for a run. Single and ListFile only accept bundled
+/// examples. A list resolves paths relative to its own directory.
+/// Controlled adds loopback registry probes. Mvp uses the cache from prepare.
+/// Modules takes a JSON list or lock file, an archive cache directory, and
+/// a flag selecting whether to append the controlled suite.
 pub(all) enum Input {
   Single(String)
   ListFile(String)
@@ -45,7 +49,30 @@ async fn inputs(input : Input) -> Array[String] {
 }
 
 ///|
-/// Stage a complete report before replacing any previous run.
+/// Evaluate targets in order and publish one offline report in `out`.
+/// `on_package` receives each recorded result. Check `Run.termination` for
+/// batch interruption and each target's outcome for evaluation failures.
+/// `unlimited` only removes the batch deadline.
+///
+/// ```mbt check
+/// async test {
+///   let home = match @env.get_env_var("MOON_HOME") {
+///     Some(path) => path
+///     None => {
+///       guard @env.get_env_var("HOME") is Some(path) else {
+///         fail("Set MOON_HOME or HOME")
+///       }
+///       path + "/.moon"
+///     }
+///   }
+///   let moon = home + "/bin/moon"
+///   let out = @fs.tmpdir(prefix="cake-eval-example")
+///   defer @fs.remove(out, recursive=true)
+///   let result = @eval.run(toolchain=moon, input=Single("examples/ok"), out~)
+///   assert_eq(result.packages[0].outcome, "passed")
+///   @eval.report(out + "/results.json", out=out + "/rebuilt")
+/// }
+/// ```
 pub async fn run(
   toolchain~ : String,
   input~ : Input,
