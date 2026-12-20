@@ -1,5 +1,6 @@
 ---
 import {
+  "moonbitlang/core/argparse",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
   "moonbitlang/core/json",
@@ -266,16 +267,24 @@ let checks =
 
 ///|
 async fn main {
-  let args = @env.args()
-  guard args.length() == 2 || args.length() == 3 else {
-    fail("Usage: verify.mbtx -- REPORT_DIR [CHROMIUM]")
-  }
+  let args = @argparse.Command(
+      "moon run --target native tools/verify.mbtx --",
+      about="核对固定 MVP 报告的结论、计数、日志和离线看板。",
+      positionals=[
+        PositionArg(
+          "REPORT_DIR",
+          num_args=@argparse.ValueRange::single(),
+          about="run --suite mvp 生成的报告目录",
+        ),
+        PositionArg(
+          "CHROMIUM",
+          num_args=ValueRange(lower=0, upper=1),
+          about="可选的 Chromium 或 Chrome Headless Shell 路径，用于检查交互与布局",
+        ),
+      ],
+    ).parse().values
   verify(
-    @fs.realpath(args[1]),
-    if args.length() == 3 {
-      Some(args[2])
-    } else {
-      None
-    },
+    @fs.realpath(args["REPORT_DIR"][0]),
+    args.get("CHROMIUM").map(v => v[0]),
   )
 }

@@ -1,61 +1,107 @@
 ///|
-async fn cli() -> Unit {
-  let cmd = @argparse.Command("cake-eval", subcommand_required=true, subcommands=[
-    Command("prepare", about="准备固定版本归档及离线工具", options=[
-      OptionArg("suite", required=true, about="mvp"),
-      OptionArg("cache", about="真实模块缓存目录"),
-      OptionArg(
-        "toolchain",
-        about="moon 可执行文件，默认使用 MOON_HOME 或 ~/.moon",
-      ),
-    ]),
-    Command("report", about="从 results.json 离线重建看板", options=[
-      OptionArg("input", required=true, about="已保存的 results.json"),
-      OptionArg("out", required=true, about="报告输出目录"),
-    ]),
-    Command(
-      "run",
-      about="评测指定目标并生成离线报告",
-      flags=[FlagArg("include-synthetic", about="追加九个合成样例")],
-      options=[
-        OptionArg(
-          "run-timeout",
-          about="整批限时 1h（默认）或 unlimited",
-        ),
-        OptionArg("modules", about="公开 Module 名单或 modules.lock.json"),
-        OptionArg(
-          "toolchain",
-          required=true,
-          about="moon 可执行文件路径",
-        ),
-        OptionArg("list", about="合成样例 JSON 名单"),
-        OptionArg("cache", about="真实模块缓存目录"),
+const MODULE_CACHE = "_build/modules"
+
+///|
+const DEMO_CACHE = "_build/community"
+
+///|
+fn command() -> @argparse.Command {
+  @argparse.Command(
+    "cake-eval",
+    about="评测 MoonBit 模块或包，生成离线看板。用 cake-eval <命令> --help 查看参数。",
+    subcommand_required=true,
+    subcommands=[
+      Command("prepare", about="准备固定版本归档及离线工具", options=[
         OptionArg(
           "suite",
-          about="mvp（统一评测）或 controlled（仅合成样例）",
+          required=true,
+          about="mvp，准备固定演示。自定义名单可直接 run",
         ),
-        OptionArg("package", about="单个合成样例目录"),
-        OptionArg("out", required=true, about="报告输出目录"),
-      ],
-    ),
-  ])
-  guard cmd.parse().subcommand is Some((action, options)) else {
+        OptionArg(
+          "cache",
+          default_values=[DEMO_CACHE],
+          about="归档和工作区目录，运行演示时沿用此目录",
+        ),
+        OptionArg(
+          "toolchain",
+          about="moon 可执行文件，默认使用 MOON_HOME 或 ~/.moon",
+        ),
+      ]),
+      Command("report", about="从 results.json 离线重建看板", options=[
+        OptionArg("input", required=true, about="已保存的 results.json"),
+        OptionArg(
+          "out",
+          required=true,
+          about="写入 index.html 的目录，日志仍引用原位置",
+        ),
+      ]),
+      Command(
+        "run",
+        about="选择一种输入进行评测。单项目标失败会写入报告，整批中止返回非零退出码。",
+        groups=[
+          ArgGroup("input", required=true, multiple=false, args=[
+            "modules", "package", "list", "suite",
+          ]),
+        ],
+        flags=[
+          FlagArg(
+            "include-synthetic",
+            requires=["modules"],
+            about="仅与 --modules 合用，追加合成样例并合并报告",
+          ),
+        ],
+        options=[
+          OptionArg(
+            "run-timeout",
+            default_values=["1h"],
+            about="1h 或 unlimited，后者只取消整批时限",
+          ),
+          OptionArg(
+            "modules",
+            about="JSON 数组文件，元素为 owner/module 或 owner/module@版本。也可传 modules.lock.json",
+          ),
+          OptionArg(
+            "toolchain",
+            required=true,
+            about="moon 可执行文件路径",
+          ),
+          OptionArg(
+            "list",
+            about="内置样例路径的 JSON 数组文件，路径相对名单目录",
+          ),
+          OptionArg(
+            "cache",
+            about="真实模块缓存。名单默认 \{MODULE_CACHE}，mvp 默认 \{DEMO_CACHE}",
+          ),
+          OptionArg(
+            "suite",
+            about="controlled 运行合成样例，mvp 运行已 prepare 的固定演示",
+          ),
+          OptionArg(
+            "package",
+            about="仓库内单个样例目录，如 examples/ok",
+          ),
+          OptionArg(
+            "out",
+            required=true,
+            about="离线看板、结果与日志的输出目录，重用时替换同名报告",
+          ),
+        ],
+      ),
+    ],
+  )
+}
+
+///|
+async fn cli() -> Unit {
+  guard command().parse().subcommand is Some((action, options)) else {
     fail("Missing command")
   }
   let modules = options.values.get("modules")
   let synthetic = options.flags.get("include-synthetic").unwrap_or(false)
-  if synthetic && modules is None {
-    fail("--include-synthetic requires --modules")
-  }
   let cache = options.values
     .get("cache")
-    .unwrap_or([
-      if modules is Some(_) {
-        "_build/modules"
-      } else {
-        "_build/community"
-      },
-    ])[0]
+    .unwrap_or([if modules is Some(_) { MODULE_CACHE } else { DEMO_CACHE }])[0]
   if options.values.contains("cache") &&
     modules is None &&
     options.values.get("suite") != Some(["mvp"]) {
@@ -79,25 +125,21 @@ async fn cli() -> Unit {
   if action == "report" {
     @eval.report(options.values["input"][0], out~)
   } else {
-    let input : @eval.Input = match
-      (
-        options.values.get("package"),
-        options.values.get("list"),
-        options.values.get("suite"),
-        modules,
-      ) {
-      (None, None, None, Some([file])) => Modules(file, cache, synthetic)
-      (Some([path]), None, None, None) => Single(path)
-      (None, Some([path]), None, None) => ListFile(path)
-      (None, None, Some(["controlled"]), None) => Controlled
-      (None, None, Some(["mvp"]), None) => Mvp(cache)
-      _ =>
-        fail(
-          "Specify exactly one of --package, --list, --modules or --suite controlled|mvp",
-        )
+    let input : @eval.Input = if modules is Some([file]) {
+      Modules(file, cache, synthetic)
+    } else if options.values.get("package") is Some([path]) {
+      Single(path)
+    } else if options.values.get("list") is Some([path]) {
+      ListFile(path)
+    } else {
+      match options.values["suite"] {
+        ["controlled"] => Controlled
+        ["mvp"] => Mvp(cache)
+        _ => fail("--suite expects controlled or mvp")
+      }
     }
     let unlimited = match options.values.get("run-timeout") {
-      None | Some(["1h"]) => false
+      Some(["1h"]) => false
       Some(["unlimited"]) => true
       _ => fail("--run-timeout expects 1h or unlimited")
     }

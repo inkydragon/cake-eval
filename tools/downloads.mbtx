@@ -9,8 +9,9 @@ import {
 }
 ---
 
-// The website reads popular[].trends for its seven-day chart and
-// search[].downloads for cumulative counts. Neither is a per-version count.
+// Mooncakes reports module-wide counts, even when a version is shown.
+// popular[].trends: https://github.com/moonbitlang/mooncakes.io/blob/main/src/page/home/home_page.mbt
+// search[].downloads: https://github.com/moonbitlang/mooncakes.io/blob/main/src/page/search/server_search.mbt
 
 ///|
 async fn get(path : String) -> Json {
@@ -63,32 +64,45 @@ fn cell(text : String) -> String {
 }
 
 ///|
-async fn export_downloads() -> Unit {
-  let command = @argparse.Command(
-    "downloads",
-    about="Export Mooncakes module download rankings",
+fn downloads_command() -> @argparse.Command {
+  @argparse.Command(
+    "moon run --target native tools/downloads.mbtx --",
+    about=(
+      #|通过 curl 导出 Mooncakes 模块下载量，按下载量降序排列，同分保留接口顺序。
+      #|默认导出全部模块。下载量按模块汇总，版本为查询时的展示版本。
+      #|示例  --top 50 --out top.csv --modules _build/top.json
+    ),
     options=[
       OptionArg(
         "metric",
-        about="7d (homepage trends, default) or total (search, max 100)",
+        default_values=["7d"],
+        about="7d 为近七天下载量，total 为累计下载量",
       ),
       OptionArg(
         "top",
-        about="Number of ranked modules (default: all for 7d, 100 for total)",
+        about="取前 N 名（正整数）。7d 默认 all，total 默认且最多 100 名",
       ),
-      OptionArg("out", about="Output CSV path (default downloads.csv)"),
+      OptionArg(
+        "out",
+        default_values=["downloads.csv"],
+        about="UTF-8 .csv 输出路径，保留已撤回和测试模块",
+      ),
       OptionArg(
         "modules",
-        about="Also write a pinned CakeEval JSON list, excluding yanked, test and non-ASCII modules",
+        about="另写锁定版本的 .json 名单。排除已撤回、mooncakes-test 和非 ASCII 模块名，不递补",
       ),
     ],
   )
-  let opts = command.parse().values
-  let metric = opts.get("metric").unwrap_or(["7d"])[0]
+}
+
+///|
+async fn export_downloads() -> Unit {
+  let opts = downloads_command().parse().values
+  let metric = opts["metric"][0]
   guard metric == "7d" || metric == "total" else {
     fail("--metric must be 7d or total")
   }
-  let out = opts.get("out").unwrap_or(["downloads.csv"])[0]
+  let out = opts["out"][0]
   guard out.has_suffix(".csv") else { fail("--out requires a .csv path") }
   let modules = opts.get("modules").map(args => args[0])
   if modules is Some(file) && !file.has_suffix(".json") {
@@ -236,5 +250,22 @@ test "keep ranking ties and exclude test or deprecated releases only from the ru
     assert_true(
       (Some(ranking(@json.parse(invalid), "total")) catch { _ => None }) is None,
     )
+  }
+}
+
+///|
+test "help and export defaults use the same command" {
+  let command = downloads_command()
+  let opts = command.parse(argv=[]).values
+  assert_eq(opts["metric"], ["7d"])
+  assert_eq(opts["out"], ["downloads.csv"])
+  assert_false(opts.contains("top") || opts.contains("modules"))
+  for flag in ["-h", "--help"] {
+    guard command.parse_outcome(argv=[flag]) is Help(text) else {
+      fail("Missing help")
+    }
+    for arg in ["--metric", "--top", "--out", "--modules", "downloads.csv"] {
+      assert_true(text.contains(arg))
+    }
   }
 }

@@ -1,9 +1,9 @@
 ---
 import {
+  "moonbitlang/core/argparse",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
   "moonbitlang/core/json",
-  "moonbitlang/core/env",
 }
 ---
 
@@ -20,9 +20,24 @@ fn field_of(item : Json, key : String) -> Json raise {
 
 ///|
 async fn main {
-  guard @env.args() is [_, moon, dir] else {
-    fail("Usage: modules.mbtx -- MOON REPORT_DIR")
-  }
+  let args = @argparse.Command(
+      "moon run --target native tools/modules.mbtx --",
+      about="使用默认缓存重放模块锁文件，追加合成样例并检查结果。需先构建 Native CLI 并启用回环网络。",
+      positionals=[
+        PositionArg(
+          "MOON",
+          num_args=@argparse.ValueRange::single(),
+          about="moon 可执行文件路径",
+        ),
+        PositionArg(
+          "REPORT_DIR",
+          num_args=@argparse.ValueRange::single(),
+          about="仅含真实模块的报告目录，须包含 results.json 和 modules.lock.json",
+        ),
+      ],
+    ).parse().values
+  let moon = args["MOON"][0]
+  let dir = args["REPORT_DIR"][0]
   let lock = @fs.read_text(dir + "/modules.lock.json")
   guard @json.parse(lock) is { "format": 1, "modules": Array(entries), .. } &&
     @json.parse(@fs.read_text(dir + "/results.json"))

@@ -1,5 +1,6 @@
 ---
 import {
+  "moonbitlang/core/argparse",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
   "moonbitlang/core/json",
@@ -11,6 +12,21 @@ import {
 
 ///|
 async fn main {
+  ignore(
+    @argparse.Command(
+      "moon run --target native tools/registry.mbtx --",
+      about="启动本地回环包源，验证获取、依赖解析和安装失败的证据。需先构建 Native CLI，工具链取自 MOON_HOME 或 ~/.moon。",
+    ).parse(),
+  )
+  let home = match @env.get_env_var("MOON_HOME") {
+    Some(path) => path
+    None => {
+      guard @env.get_env_var("HOME") is Some(path) else {
+        fail("Set MOON_HOME or HOME")
+      }
+      path + "/.moon"
+    }
+  }
   let out = "_build/probes-\{@env.now()}"
   @fs.mkdir(out, allow_existing=false)
   defer @fs.remove(out, recursive=true)
@@ -21,10 +37,7 @@ async fn main {
       "--suite",
       "controlled",
       "--toolchain",
-      @env.get_env_var("MOON_HOME").unwrap_or(
-        @env.get_env_var("HOME").unwrap() + "/.moon",
-      ) +
-      "/bin/moon",
+      home + "/bin/moon",
       "--out",
       out,
     ],

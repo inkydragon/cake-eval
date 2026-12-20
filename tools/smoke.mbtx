@@ -1,5 +1,6 @@
 ---
 import {
+  "moonbitlang/core/argparse",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
   "moonbitlang/core/json",
@@ -22,11 +23,28 @@ async fn check_cli(args : Array[String], success~ : Bool = true) -> Unit {
 
 ///|
 async fn main {
-  let moon = @env.args()[1]
+  let args = @argparse.Command(
+      "moon run --target native tools/smoke.mbtx --",
+      about="用内置样例验证参数、评测结果、日志和离线重建。需先构建 Native CLI。",
+      positionals=[
+        PositionArg(
+          "MOON",
+          num_args=@argparse.ValueRange::single(),
+          about="moon 可执行文件路径",
+        ),
+      ],
+    ).parse().values
+  let moon = args["MOON"][0]
+  for subcommand in [[], ["prepare"], ["run"], ["report"]] {
+    for flag in ["-h", "--help"] {
+      check_cli([..subcommand, flag])
+    }
+  }
   let out = "_build/smoke-\{@env.now()}"
   @fs.mkdir(out, allow_existing=false)
   defer @fs.remove(out, recursive=true)
   let common = ["run", "--toolchain", moon, "--out", out]
+  check_cli(common, success=false)
   check_cli([..common, "--package", "examples/ok"])
   let single = @json.parse(@fs.read_text(out + "/results.json"))
   assert_true(single is { "packages": [{ "outcome": "passed", .. }], .. })
