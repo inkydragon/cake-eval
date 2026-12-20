@@ -20,9 +20,9 @@ cli="$PWD/_build/native/debug/build/cmd/cake-eval/cake-eval.exe"
 ## 运行内置样例
 
 ```sh
-"$cli" run --package examples/ok --toolchain "$moonbin" --out run-one
-"$cli" run --list examples/demo.json --toolchain "$moonbin" --out run-demo
-"$cli" run --suite controlled --toolchain "$moonbin" --out run-controlled
+"$cli" run --package examples/ok --toolchain "$moonbin" --out run/one
+"$cli" run --list examples/demo.json --toolchain "$moonbin" --out run/demo
+"$cli" run --suite controlled --toolchain "$moonbin" --out run/controlled
 ```
 
 [最小名单](../examples/demo.json) 展示成功、编译失败和测试失败。[扩展名单](../examples/extended.json) 还包含无测试、全部跳过和测试编译失败。受控套件额外启动临时包源，验证获取、依赖解析和安装失败。只允许直接运行仓库内预设的可信样例。
@@ -32,7 +32,7 @@ cli="$PWD/_build/native/debug/build/cmd/cake-eval/cake-eval.exe"
 参考 [混合版本名单](../examples/modules.json) 或 [固定版本名单](../examples/exploration.json)。使用 `owner/module` 时，由指定工具链的 `moon view --json` 选择版本。使用 `owner/module@1.2.3` 时只接受指定版本。名单按输入顺序执行，保留重复项，不接受版本范围、Git 地址或本地路径。
 
 ```sh
-"$cli" run --modules examples/modules.json --toolchain "$moonbin" --out run-community
+"$cli" run --modules examples/modules.json --toolchain "$moonbin" --out run/community
 ```
 
 普通名单首次解析需要联网，无需执行 `prepare`。CakeEval 支持常规注册表依赖，构建和测试使用断网的 wasm-gc 环境。依赖的测试不计入目标。缺少特殊构建工具或后端不兼容时，查看该目标的阶段日志。
@@ -40,8 +40,8 @@ cli="$PWD/_build/native/debug/build/cmd/cake-eval/cake-eval.exe"
 ### 锁定重跑
 
 ```sh
-"$cli" run --modules run-community/modules.lock.json --include-synthetic \
-  --toolchain "$moonbin" --out run-mixed
+"$cli" run --modules run/community/modules.lock.json --include-synthetic \
+  --toolchain "$moonbin" --out run/mixed
 ```
 
 锁文件记录版本、依赖、工具和归档摘要。使用相同缓存且归档完整时可以离线重跑。缺失或损坏的归档会触发重新下载。需要复现原环境时请核对工具链版本。重试未成功解析的条目时使用原始名单。上面的命令将合成样例追加到同一份报告中。
@@ -51,19 +51,19 @@ cli="$PWD/_build/native/debug/build/cmd/cake-eval/cake-eval.exe"
 ```sh
 moon run --target native tools/downloads.mbtx -- --help
 moon run --target native tools/downloads.mbtx -- \
-  --top 10 --out top.csv --modules _build/top.json
-"$cli" run --modules _build/top.json --toolchain "$moonbin" --out run-top
+  --top 10 --out run/top.csv --modules run/top.json
+"$cli" run --modules run/top.json --toolchain "$moonbin" --out run/top
 ```
 
-可先检查生成的 `_build/top.json` 再执行评测。CSV 留在本地。查看[下载工具源码](../tools/downloads.mbtx)了解数据来源及校验规则。
+可先检查生成的 `run/top.json` 再执行评测。CSV 留在本地。查看[下载工具源码](../tools/downloads.mbtx)了解数据来源及校验规则。
 
 ## 复现固定演示
 
 ```sh
 "$cli" prepare --help
 "$cli" prepare --suite mvp --toolchain "$moonbin"
-"$cli" run --suite mvp --toolchain "$moonbin" --out run-mvp
-moon run --target native tools/verify.mbtx -- run-mvp
+"$cli" run --suite mvp --toolchain "$moonbin" --out run/mvp
+moon run --target native tools/verify.mbtx -- run/mvp
 ```
 
 固定演示合并真实模块与预设失败场景。用 [verify.mbtx](../tools/verify.mbtx) 核对目标、测试计数和日志。需要检查筛选、跳转和窄屏布局时，按 `verify.mbtx` 的帮助传入浏览器路径。
@@ -78,7 +78,7 @@ moon run --target native tools/verify.mbtx -- run-mvp
 
 ```sh
 "$cli" report --help
-"$cli" report --input run-mvp/results.json --out run-rebuilt
+"$cli" report --input run/mvp/results.json --out run/rebuilt
 ```
 
 重建只读取结果，日志链接仍指向原目录。分享时建议复制原始输出目录，并先检查日志中的本机路径。避免多个进程同时写入同一输出目录。

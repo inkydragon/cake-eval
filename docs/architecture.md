@@ -97,5 +97,5 @@ moon run --target native tools/registry.mbtx
 已有仅含真实模块的报告及其默认缓存时，可运行 [tools/modules.mbtx](../tools/modules.mbtx) 重放锁定名单并追加九个受控场景。该检查需要可用的回环网络，核对锁文件、各阶段、日志和计数。
 
 ```sh
-moon run --target native tools/modules.mbtx -- "$(command -v moon)" run-community
+moon run --target native tools/modules.mbtx -- "$(command -v moon)" run/community
 ```

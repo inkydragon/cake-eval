@@ -5,6 +5,7 @@ import {
   "moonbitlang/core/async/process",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
+  "moonbitlang/core/path",
   "moonbitlang/core/string",
 }
 ---
@@ -70,7 +71,7 @@ fn downloads_command() -> @argparse.Command {
     about=(
       #|通过 curl 导出 Mooncakes 模块下载量，按下载量降序排列，同分保留接口顺序。
       #|默认导出全部模块。下载量按模块汇总，版本为查询时的展示版本。
-      #|示例  --top 50 --out top.csv --modules _build/top.json
+      #|示例  --top 50 --out run/top.csv --modules run/top.json
     ),
     options=[
       OptionArg(
@@ -84,7 +85,7 @@ fn downloads_command() -> @argparse.Command {
       ),
       OptionArg(
         "out",
-        default_values=["downloads.csv"],
+        default_values=["run/downloads.csv"],
         about="UTF-8 .csv 输出路径，保留已撤回和测试模块",
       ),
       OptionArg(
@@ -139,6 +140,17 @@ async fn export_downloads() -> Unit {
   let (csv, selected, size) = ranking(data, metric)
   if top == "all" && n != size {
     fail("Expected \{n} modules, received \{size}. Retry the snapshot.")
+  }
+  let outputs = [out]
+  if modules is Some(file) {
+    outputs.push(file)
+  }
+  for path in outputs {
+    @fs.mkdir(
+      @path.Path(path).dirname().to_string(),
+      recursive=true,
+      allow_existing=true,
+    )
   }
   @fs.write_text(out, csv)
   println("\{out} · \{size} modules · \{metric}")
@@ -258,13 +270,13 @@ test "help and export defaults use the same command" {
   let command = downloads_command()
   let opts = command.parse(argv=[]).values
   assert_eq(opts["metric"], ["7d"])
-  assert_eq(opts["out"], ["downloads.csv"])
+  assert_eq(opts["out"], ["run/downloads.csv"])
   assert_false(opts.contains("top") || opts.contains("modules"))
   for flag in ["-h", "--help"] {
     guard command.parse_outcome(argv=[flag]) is Help(text) else {
       fail("Missing help")
     }
-    for arg in ["--metric", "--top", "--out", "--modules", "downloads.csv"] {
+    for arg in ["--metric", "--top", "--out", "--modules", "run/downloads.csv"] {
       assert_true(text.contains(arg))
     }
   }

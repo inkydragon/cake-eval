@@ -11,10 +11,10 @@ CakeEval 用指定的 MoonBit 工具链编译和测试模块或包，生成可�
 
 ```sh
 moon run --target native src/cmd/cake-eval -- run \
-  --package examples/ok --toolchain "$(command -v moon)" --out run-one
+  --package examples/ok --toolchain "$(command -v moon)" --out run/one
 ```
 
-用浏览器打开 `run-one/index.html`。
+用浏览器打开 `run/one/index.html`。
 
 运行 `moon run --target native src/cmd/cake-eval -- --help` 查看可用命令。
 

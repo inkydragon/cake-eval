@@ -3,7 +3,7 @@ _build/
 .mooncakes/
 AGENTS.md
 examples/
-run-*/
+run/
 results.json
 index.html
 logs/
