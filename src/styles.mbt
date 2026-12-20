@@ -24,13 +24,14 @@ let styles =
   #|pre{margin:0;padding:12px 16px;background:#0b1018;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:19rem;overflow:auto}
   #|code,summary,button{overflow-wrap:anywhere}
   #|.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-  #|aside{display:grid;grid-template-columns:repeat(6,1fr);padding:20px 0}
+  #|aside{display:grid;grid-template-columns:repeat(9,1fr);padding:20px 0}
   #|aside div{padding-left:18%;border-left:1px solid var(--line);font-size:13px}
   #|aside div:first-child{border:0}
   #|aside b{display:block;font:600 29px/1.3 ui-monospace,monospace;margin-top:6px}
   #|.bar,.flow{display:flex;gap:4px}
   #|.bar i{height:5px;background:currentColor}
   #|.passed{color:var(--mint)}.failed{color:var(--red)}.unknown{color:#ffcf79}
+  #|.resources{color:#ffb86c}.unsupported_backend{color:#94baff}.environment_error{color:#efa5dc}
   #|.skipped{color:#bcaee5}.no_tests{color:#b1c6dc}.not_run{color:var(--hint)}
   #|.note,.legend,footer,small,output{color:var(--hint);font-size:13px}
   #|.note{margin:12px 0 5px}
@@ -77,7 +78,7 @@ let styles =
   #|  .failures a{grid-template-columns:1fr auto;padding-left:22px}
   #|  .failures code{white-space:normal}
   #|  aside{grid-template-columns:repeat(3,1fr);row-gap:16px}
-  #|  aside div:nth-child(4){border:0}
+  #|  aside div:nth-child(3n+1){border:0}
   #|}
   #|@media(max-width:600px){
   #|  header div{padding:10px 0;gap:4px 18px}time{width:100%}

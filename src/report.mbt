@@ -77,8 +77,22 @@ fn label(key : String) -> String {
 }
 
 ///|
+// Keep stage execution status independent of report-level groupings.
+fn report_category(key : String) -> String {
+  match key {
+    "target_timeout"
+    | "target_disk_limit"
+    | "run_timeout"
+    | "run_disk_limit"
+    | "timeout" => "resources"
+    "unsupported_backend" | "environment_error" => key
+    _ => category(key)
+  }
+}
+
+///|
 fn badge(key : String) -> String {
-  "<span class=\"tag \{category(key)}\">\{label(key)}</span>"
+  "<span class=\"tag \{report_category(key)}\">\{label(key)}</span>"
 }
 
 ///|
@@ -313,7 +327,7 @@ fn row(p : Package, i : Int32, run : Run, base : String) -> String {
   }
   let scope = if p.scope == Some("module") { "Module" } else { "Package" }
   (
-    $|<tbody id="target-\{i}" data-name="\{html(p.name)}" data-origin="\{origin(p,source)}" data-status="\{category(p.outcome)}">
+    $|<tbody id="target-\{i}" data-name="\{html(p.name)}" data-origin="\{origin(p,source)}" data-status="\{report_category(p.outcome)}">
     $|<tr><th scope="row"><button type="button" aria-expanded="true" aria-controls="details-\{i}">\{display_name(p,source)}</button>
     $|<small class="meta">\{scope}　\{version}</small></th>
     $|<td><div class="flow">\{flow}</div></td><td class="num">\{counts}</td><td class="num">\{ms}</td><td>\{badge(p.outcome)}</td></tr>
@@ -351,7 +365,7 @@ fn failures(run : Run) -> String {
     )
   }
   if order.is_empty() {
-    return "<p>本次无失败</p>"
+    return "<p>本次无失败或受限目标</p>"
   }
   order
   .map(key => {
@@ -417,7 +431,7 @@ fn summarize(run : Run) -> Overview {
   let mut unsupported = 0
   let mut missing = 0
   for p in run.packages {
-    let key = category(p.outcome)
+    let key = report_category(p.outcome)
     counts[key] = counts.get(key).unwrap_or(0) + 1
     match origin(p, run.source) {
       "community" => {
@@ -484,11 +498,18 @@ fn render(run : Run, base : String) -> String {
   }
   let overview = summarize(run)
   let counts = overview.counts
+  let issues = run.packages
+    .filter(p => category(p.outcome) == "failed")
+    .length()
   let total = run.packages.length()
   let mut stats = "<div>评测目标<b>\{total}</b></div>"
   let mut bar = ""
   let mut options = ""
-  for key in ["passed", "failed", "no_tests", "skipped", "unknown"] {
+  for
+    key in [
+      "passed", "failed", "resources", "unsupported_backend", "environment_error",
+      "no_tests", "skipped", "unknown",
+    ] {
     let n = counts.get(key).unwrap_or(0)
     stats += "<div class=\"\{key}\">\{label(key)}<b>\{n}</b></div>"
     if n > 0 {
@@ -533,8 +554,8 @@ fn render(run : Run, base : String) -> String {
     $|<div class="panel"><aside>\{stats}</aside><div class="bar" aria-hidden="true">\{bar}</div></div>
     $|<div class="note"><span>\{overview.headline}</span><span>\{elapsed}　\{real_time}　\{prep}</span></div>
     $|\{stop}\{budget_note(run)}
-    $|<details class="legend"><summary>状态说明</summary><p>通过要求至少实际运行一项测试且没有失败。无测试表示总数为 0，全部跳过表示有测试但均未运行。未判定表示证据不足，未运行表示该阶段未执行。测试数中的 — 表示未知。</p></details>
-    $|<h2>本次失败 <small>\{counts.get("failed").unwrap_or(0)}</small></h2><article class="panel failures">\{failures(run)}</article>
+    $|<details class="legend"><summary>状态说明</summary><p>资源限制、后端不支持和环境异常单独统计，不计入失败。通过要求至少实际运行一项测试且没有失败。无测试表示总数为 0，全部跳过表示有测试但均未运行。未判定表示证据不足，未运行表示该阶段未执行。测试数中的 — 表示未知。</p></details>
+    $|<h2>失败与受限目标 <small>\{issues}</small></h2><article class="panel failures">\{failures(run)}</article>
     $|<h2>全部结果</h2><form hidden><input type="search" aria-label="搜索名称" placeholder="搜索模块或包名…" autocomplete="off">
     $|<select aria-label="来源"><option value="">全部来源</option><option value="community">真实模块</option><option value="synthetic">合成样例</option></select>
     $|<select aria-label="结论"><option value="">全部结论</option>\{options}</select><button type="reset">清空</button><output aria-live="polite"></output></form>

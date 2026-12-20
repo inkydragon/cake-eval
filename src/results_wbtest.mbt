@@ -371,3 +371,25 @@ async test "large diagnostics retain the actual final test summary" {
   assert_true(item.stages[1].diagnosis.contains("截断"))
   assert_true(item.tests is Some({ passed: 1, .. }))
 }
+
+///|
+test "report separates limits, unsupported backends and environment errors" {
+  let run = decode(
+    (
+      #|{"source":"community","backend":"wasm-gc","started_ms":"0","toolchain":"moon","packages":[
+      #|{"name":"a","path":"a","outcome":"target_disk_limit","stages":[]},
+      #|{"name":"b","path":"b","outcome":"timeout","stages":[]},
+      #|{"name":"c","path":"c","outcome":"unsupported_backend","stages":[]},
+      #|{"name":"d","path":"d","outcome":"environment_error","stages":[]},
+      #|{"name":"e","path":"e","outcome":"test_failure","stages":[]}]}
+    ),
+  )
+  let counts = summarize(run).counts
+  assert_eq(counts["failed"], 1)
+  assert_eq(counts["resources"], 2)
+  let page = render(run, "")
+  for key in ["failed", "resources", "unsupported_backend", "environment_error"] {
+    assert_true(page.contains("data-status=\"" + key + "\""))
+    assert_true(page.contains("<option value=\"" + key + "\""))
+  }
+}
