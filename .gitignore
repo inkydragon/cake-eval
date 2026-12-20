@@ -6,3 +6,4 @@ _build/
 /logs/
 *.log
 /modules.lock.json
+*.csv

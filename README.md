@@ -2,6 +2,30 @@
 
 CakeEval 使用指定的 MoonBit 工具链评测模块和包。支持自定义真实模块名单，也提供 **4 个真实模块和 9 个合成样例** 的固定演示。一次运行生成一份离线报告。名称旁的「合成」标记表示该目标用于复现特定场景。所有结果都来自实际执行。
 
+## 导出 Mooncakes 下载统计
+
+在项目根目录使用 MoonBit Native 和 curl 运行 [下载统计工具](tools/downloads.mbtx)。默认将所有公开模块按近 7 天下载量降序写入 `downloads.csv`，无需指定数量。工具只查询公开元数据，不下载或执行被测源码。
+
+```sh
+moon run --target native tools/downloads.mbtx
+```
+
+每个 Module 一行，保留接口返回的同分顺序。可在本地按 `rank`、`module`、`downloads_7d`、`yanked` 和 `mooncakes_test` 筛选。另有版本、许可证、仓库、简介和发布时间。下载量按模块汇总，`version` 为查询时展示的版本。CSV 为 UTF-8，保留弃用和测试模块，已加入 Git 忽略规则。
+
+默认参照 Mooncakes [首页查询](https://github.com/moonbitlang/mooncakes.io/blob/main/src/page/home/home_page.mbt)和[七天榜说明](https://github.com/moonbitlang/mooncakes.io/blob/main/src/page/home/trends_help.mbt)，先读取模块总数，再请求相应数量的 `popular` 记录。全量导出会核对行数、模块唯一性和下载量排序。获取或校验失败时保留已有 CSV。
+
+```sh
+# 可选，另存近七天 Top 100 和可供 --modules 使用的固定版本名单
+moon run --target native tools/downloads.mbtx -- \
+  --top 100 --out top100.csv --modules _build/top100.json
+
+# 可选，按搜索接口的累计下载量导出前 100 名
+moon run --target native tools/downloads.mbtx -- \
+  --metric total --top 100 --out downloads-total.csv
+```
+
+`--modules` 只影响额外的 JSON 名单，会排除弃用、带 `mooncakes-test` 标签和当前评测器不接受的非 ASCII 模块名。过滤后不递补。累计榜使用[搜索页的 downloads 字段](https://github.com/moonbitlang/mooncakes.io/blob/main/src/page/search/server_search.mbt)，用模块名共有的分隔符 `/` 查询，实测最多返回 100 条。该模式的计数字段为 `downloads_total`。
+
 ## 评测自定义真实模块
 
 使用下方「运行完整演示」中的 Linux/WSL 环境和 Native 构建命令。自定义名单直接运行，无需先执行 `prepare`。在项目根目录将 Mooncakes 公开 Module 写入 JSON 字符串数组，例如 [examples/modules.json](examples/modules.json)。

@@ -1,0 +1,240 @@
+---
+import {
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+}
+---
+
+// The website reads popular[].trends for its seven-day chart and
+// search[].downloads for cumulative counts. Neither is a per-version count.
+
+///|
+async fn get(path : String) -> Json {
+  let result = @process.run(
+    "/usr/bin/curl",
+    [
+      "-qfsS",
+      "--compressed",
+      "--max-time",
+      "60",
+      "--retry",
+      "2",
+      "--max-filesize",
+      "33554432",
+      "https://mooncakes.io/api/v0/" + path,
+    ],
+    stdout=Collect,
+    stderr=Collect,
+  )
+  guard result.exit_code == 0 else { fail(result.stderr_text()) }
+  @json.parse(result.stdout_text())
+}
+
+///|
+#derive(@json.FromJson)
+priv struct Entry {
+  name : String
+  version : String
+  trends : Double?
+  downloads : Double?
+  yanked : Bool
+  keywords : Array[String]
+  license : String
+  repository : String
+  description : String
+  created_at : String
+}
+
+///|
+/// Quote multiline fields and prevent registry text from becoming a formula
+/// when the CSV is opened in a spreadsheet.
+fn cell(text : String) -> String {
+  let trimmed = text.trim_start()
+  let prefix = if ["=", "+", "-", "@"].any(c => trimmed.has_prefix(c)) {
+    "'"
+  } else {
+    ""
+  }
+  "\"" + prefix + text.replace_all(old="\"", new="\"\"") + "\""
+}
+
+///|
+async fn export_downloads() -> Unit {
+  let command = @argparse.Command(
+    "downloads",
+    about="Export Mooncakes module download rankings",
+    options=[
+      OptionArg(
+        "metric",
+        about="7d (homepage trends, default) or total (search, max 100)",
+      ),
+      OptionArg(
+        "top",
+        about="Number of ranked modules (default: all for 7d, 100 for total)",
+      ),
+      OptionArg("out", about="Output CSV path (default downloads.csv)"),
+      OptionArg(
+        "modules",
+        about="Also write a pinned CakeEval JSON list, excluding yanked, test and non-ASCII modules",
+      ),
+    ],
+  )
+  let opts = command.parse().values
+  let metric = opts.get("metric").unwrap_or(["7d"])[0]
+  guard metric == "7d" || metric == "total" else {
+    fail("--metric must be 7d or total")
+  }
+  let out = opts.get("out").unwrap_or(["downloads.csv"])[0]
+  guard out.has_suffix(".csv") else { fail("--out requires a .csv path") }
+  let modules = opts.get("modules").map(args => args[0])
+  if modules is Some(file) && !file.has_suffix(".json") {
+    fail("--modules requires a .json path")
+  }
+  let top = opts
+    .get("top")
+    .unwrap_or([if metric == "7d" { "all" } else { "100" }])[0]
+  let n : Int32 = if top == "all" {
+    guard metric == "7d" else {
+      fail("Full export is only available for --metric 7d")
+    }
+    guard get("modules/statistics") is { "total_modules": count, .. } else {
+      fail("Missing module count")
+    }
+    @json.from_json(count)
+  } else {
+    @string.parse_int(top) catch {
+      _ => fail("Expected a positive --top count or all for 7d")
+    }
+  }
+  guard n > 0 else { fail("--top must be positive") }
+  guard metric != "total" || n <= 100 else {
+    fail(
+      "Mooncakes search allows at most 100 results. Use --metric 7d for larger lists.",
+    )
+  }
+  let data = if metric == "7d" {
+    get("modules?popular=\{n}")
+  } else {
+    // Every registry module has an owner/name separator.
+    get("search?kw=%2F&limit=\{n}")
+  }
+  let (csv, selected, size) = ranking(data, metric)
+  if top == "all" && n != size {
+    fail("Expected \{n} modules, received \{size}. Retry the snapshot.")
+  }
+  @fs.write_text(out, csv)
+  println("\{out} · \{size} modules · \{metric}")
+  if modules is Some(file) {
+    @fs.write_text(
+      file,
+      @json.ToJson::to_json(selected).stringify(indent=2) + "\n",
+    )
+    println("\{file} · \{selected.length()} pinned modules")
+  }
+}
+
+///|
+fn ranking(
+  data : Json,
+  metric : String,
+) -> (String, Array[String], Int32) raise {
+  let entries : Array[Entry] = if metric == "7d" {
+    guard data is { "popular": items, .. } else {
+      fail("Missing popular chart")
+    }
+    @json.from_json(items)
+  } else {
+    @json.from_json(data)
+  }
+  guard !entries.is_empty() else { fail("Empty download ranking") }
+  let field = if metric == "7d" { "downloads_7d" } else { "downloads_total" }
+  let csv = StringBuilder()
+  csv.write_string(
+    "rank,module,version,\{field},yanked,mooncakes_test,license,repository,description,created_at\r\n",
+  )
+  let selected : Array[String] = []
+  let seen : Map[String, Bool] = Map([])
+  let mut previous : Double? = None
+  for i, e in entries {
+    let count = if metric == "7d" { e.trends } else { e.downloads }
+    guard count is Some(value) &&
+      value >= 0.0 &&
+      value <= 9007199254740991.0 &&
+      value.to_int64().to_double() == value else {
+      fail("Missing or invalid \{field} for " + e.name)
+    }
+    guard !seen.contains(e.name) else { fail("Duplicate module: " + e.name) }
+    seen[e.name] = true
+    if previous is Some(last) && last < value {
+      fail("Unexpected ranking order for " + e.name)
+    }
+    previous = count
+    let is_test = e.keywords.contains("mooncakes-test")
+    csv.write_string(
+      [
+        (i + 1).to_string(),
+        cell(e.name),
+        cell(e.version),
+        value.to_int64().to_string(),
+        e.yanked.to_string(),
+        is_test.to_string(),
+        cell(e.license),
+        cell(e.repository),
+        cell(e.description),
+        cell(e.created_at),
+      ].join(",") +
+      "\r\n",
+    )
+    if !e.yanked && !is_test && e.name.iter().all(c => c.to_int() < 128) {
+      selected.push(e.name + "@" + e.version)
+    }
+  }
+  (csv.to_string(), selected, entries.length())
+}
+
+///|
+async fn main {
+  export_downloads() catch {
+    e => {
+      println("downloads: \{e}")
+      @env.exit(1)
+    }
+  }
+}
+
+///|
+test "escape spreadsheet formulas, commas, quotes and line breaks" {
+  assert_eq(cell("a,\"b\"\nc"), "\"a,\"\"b\"\"\nc\"")
+  assert_eq(cell("  =1+2"), "\"'  =1+2\"")
+}
+
+///|
+test "keep ranking ties and exclude test or deprecated releases only from the run list" {
+  let rows =
+    #|[{"name":"b/x","version":"0.1.0","trends":5,"downloads":100,"keywords":[],"yanked":false,"license":"","description":"","repository":"","created_at":""},
+    #|{"name":"a/y","version":"1.0.0","trends":5,"downloads":8,"keywords":["mooncakes-test"],"yanked":false,"license":"","description":"","repository":"","created_at":""},
+    #|{"name":"a/z","version":"2.0.0","trends":0,"downloads":3,"keywords":[],"yanked":true,"license":"","description":"","repository":"","created_at":""}]
+  let (csv, selected, n) = ranking({ "popular": @json.parse(rows) }, "7d")
+  assert_eq(n, 3)
+  assert_eq(selected, ["b/x@0.1.0"])
+  assert_true(csv.contains("2,\"a/y\",\"1.0.0\",5,false,true"))
+  let (total, _, _) = ranking(@json.parse(rows), "total")
+  assert_true(
+    total.contains("downloads_total") &&
+    total.contains("1,\"b/x\",\"0.1.0\",100,"),
+  )
+  for
+    invalid in [
+      rows.replace_all(old="a/y", new="b/x"),
+      rows.replace_all(old=":8,", new=":101,"),
+      rows.replace_all(old=":8,", new=":-1,"),
+    ] {
+    assert_true(
+      (Some(ranking(@json.parse(invalid), "total")) catch { _ => None }) is None,
+    )
+  }
+}
