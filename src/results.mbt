@@ -101,16 +101,27 @@ fn diagnostic(output : String) -> (Bool, String) {
     let item = @json.parse(line) catch { _ => continue }
     match item {
       {
+        "$message_type": "diagnostic",
         "level": "error",
         "path": String(file),
         "loc": String(loc),
         "message": String(msg),
         ..
       } => return (true, "\{@path.Path(file).basename()}:\{loc} \{msg}")
-      { "test_name": String(name), "message": String(msg), .. } if assertion
-        is None => assertion = Some("\{name} · \{msg}")
-      { "level": "error", "message": String(msg), .. } if error is None =>
-        error = Some(msg)
+      {
+        "package": String(_),
+        "filename": String(_),
+        "index": String(_),
+        "test_name": String(name),
+        "message": String(msg),
+        ..
+      } if assertion is None => assertion = Some("\{name} · \{msg}")
+      {
+        "$message_type": "diagnostic",
+        "level": "error",
+        "message": String(msg),
+        ..
+      } if error is None => error = Some(msg)
       _ => ()
     }
   }

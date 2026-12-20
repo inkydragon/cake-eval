@@ -33,7 +33,7 @@ test "distinguish skipped, absent and executed tests" {
 ///|
 test "compiler diagnosis has priority over generic output" {
   let (compiler, msg) = diagnostic(
-    "warning\n{\"level\":\"error\",\"path\":\"/dir/x.mbt\",\"loc\":\"1:1\",\"message\":\"bad type\"}",
+    "warning\n{\"$message_type\":\"diagnostic\",\"level\":\"error\",\"path\":\"/dir/x.mbt\",\"loc\":\"1:1\",\"message\":\"bad type\"}",
   )
   assert_true(compiler)
   assert_eq(msg, "x.mbt:1:1 bad type")
@@ -219,7 +219,7 @@ test "avoid counting partial evidence following interrupted or failed compilatio
     1,
     out,
     (
-      #|{"level":"error","path":"foo/bar.mbt","loc":"1:2","message":"bad type"}
+      #|{"$message_type":"diagnostic","level":"error","path":"foo/bar.mbt","loc":"1:2","message":"bad type"}
     ),
     false,
     15000,
@@ -287,4 +287,41 @@ test "summaries distinguish module failures from test counts and exclude fixture
   })
   assert_true(partial.headline.contains("缺少测试计数"))
   assert_false(partial.headline.contains("0 条测试"))
+}
+
+///|
+test "test output is not automatically compiler or assertion evidence" {
+  let noise =
+    #|{"level":"error","path":"demo.json","loc":"1:1","message":"expected"}
+    #|{"test_name":"logger","message":"unrelated"}
+  let pass = assess(
+    "test",
+    0,
+    noise + "\nTotal tests: 1, passed: 1, failed: 0.",
+    "",
+    false,
+    15000,
+  )
+  assert_eq(pass.outcome, "passed")
+  let failure =
+    #|{"package":"demo/ok","filename":"math.mbt","index":"0","test_name":"real","message":"4 != 5"}
+    #|Total tests: 1, passed: 0, failed: 1.
+  let result = assess("test", 2, noise + "\n" + failure, "", false, 15000)
+  assert_eq(result.diagnosis, "real · 4 != 5")
+  assert_eq(label(result.outcome), "测试失败")
+}
+
+///|
+async test "bounded pipes drain both streams and preserve non-timeout exit 124" {
+  let r = timed(
+    [
+      "/bin/sh", "-c", "head -c 200000 /dev/zero; head -c 200000 /dev/zero >&2; exit 124",
+    ],
+    ".",
+    2000,
+    limit=4096,
+  )
+  assert_true(r.truncated && !expired(r))
+  assert_eq(r.exit_code, 124)
+  assert_true(r.stdout.length() < 4200 && r.stderr.length() < 4200)
 }

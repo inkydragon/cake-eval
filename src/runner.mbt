@@ -71,30 +71,94 @@ fn moon_env(moon : String) -> Map[String, String] {
 }
 
 ///|
+priv struct Capture {
+  exit_code : Int32
+  stdout : Bytes
+  stderr : Bytes
+  truncated : Bool
+}
+
+///|
+fn Capture::stdout_text(self : Capture) -> String {
+  @utf8.decode_lossy(self.stdout)
+}
+
+///|
+fn Capture::stderr_text(self : Capture) -> String {
+  @utf8.decode_lossy(self.stderr)
+}
+
+///|
+/// Continue draining the pipe after reaching the cap, so a verbose child
+/// cannot block its sibling streams. Never judge a truncated summary.
+async fn drain(
+  reader : @process.ReadFromProcess,
+  limit : Int32,
+) -> (Bytes, Bool) {
+  let buf = Buffer()
+  let mut truncated = false
+  while reader.read() is Some(chunk) {
+    let keep = (limit - buf.length()).min(chunk.length())
+    buf.write_bytesview(chunk[:keep])
+    if keep < chunk.length() {
+      truncated = true
+    }
+  }
+  if truncated {
+    buf.write_bytesview(b"\n[CakeEval: output truncated]\n")
+  }
+  (buf.to_bytes(), truncated)
+}
+
+///|
 async fn timed(
   command : Array[String],
   cwd : String,
   ms : Int32,
   env~ : Map[String, String] = {},
-) -> @process.ProcessResult {
+  limit~ : Int32 = 1048576,
+) -> Capture {
   let duration = (ms.to_double() / 1000.0).to_string() + "s"
-  @process.run(
-    "/usr/bin/timeout",
-    ["--verbose", "--kill-after=1s", duration, ..command],
-    cwd~,
-    stdin=Empty,
-    inherit_env=false,
-    extra_env=env,
-    stdout=Collect,
-    stderr=Collect,
-    accepted_exit_code=_ => true,
-  )
+  let (r1, w1) = @process.read_from_process()
+  defer r1.close()
+  defer w1.close()
+  let (r2, w2) = @process.read_from_process()
+  defer r2.close()
+  defer w2.close()
+  let mut stdout = (b"", false)
+  let mut stderr = (b"", false)
+  let mut exit_code = -1
+  @async.with_task_group() <| group => {
+    let child = @process.spawn(
+      group,
+      "/usr/bin/timeout",
+      ["--verbose", "--kill-after=1s", duration, ..command],
+      cwd~,
+      stdin=Empty,
+      inherit_env=false,
+      extra_env=env,
+      stdout=Shared(w1),
+      stderr=Shared(w2),
+      accepted_exit_code=_ => true,
+    )
+    w1.close()
+    w2.close()
+    group.spawn_bg() <| () => { stdout = drain(r1, limit) }
+    group.spawn_bg() <| () => { stderr = drain(r2, limit) }
+    exit_code = child.wait()
+  }
+  {
+    exit_code,
+    stdout: stdout.0,
+    stderr: stderr.0,
+    truncated: stdout.1 || stderr.1,
+  }
 }
 
 ///|
-fn expired(result : @process.ProcessResult) -> Bool {
+fn expired(result : Capture) -> Bool {
   (result.exit_code == 124 || result.exit_code == 137 || result.exit_code < 0) &&
-  @utf8.decode_lossy(result.stderr_binary()).contains("timeout: sending signal")
+  @utf8.decode_lossy(result.stderr).contains("timeout: sending signal")
 }
 
 ///|
@@ -110,12 +174,12 @@ async fn save_evidence(
   out : String,
   index : Int32,
   name : String,
-  result : @process.ProcessResult,
+  result : Capture,
   context : String,
 ) -> Evidence {
   let log = "logs/\{index}-\{name}.log"
-  let stdout = result.stdout_binary()
-  let stderr = result.stderr_binary()
+  let stdout = result.stdout
+  let stderr = result.stderr
   let buf = Buffer()
   buf.write_bytesview(@utf8.encode(context + "[stdout]\n"))
   buf.write_bytesview(stdout)
@@ -174,14 +238,22 @@ async fn evaluate(
       "[sandbox]\n" + prefix.join(" ") + "\n"
     }
     let evidence = save_evidence(out, index, name, result, wrapper)
-    let assessment = assess(
-      name,
-      result.exit_code,
-      evidence.stdout,
-      evidence.stderr,
-      expired(result),
-      budget_ms,
-    )
+    let assessment : Assessment = if result.truncated && !expired(result) {
+      {
+        outcome: "execution_error",
+        diagnosis: "Output exceeds 1 MiB per stream. Log truncated.",
+        tests: None,
+      }
+    } else {
+      assess(
+        name,
+        result.exit_code,
+        evidence.stdout,
+        evidence.stderr,
+        expired(result),
+        budget_ms,
+      )
+    }
     tests = assessment.tests
     outcome = assessment.outcome
     stages.push({

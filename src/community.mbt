@@ -55,11 +55,8 @@ fn Archive::file(self : Archive) -> String {
 }
 
 ///|
-fn check_success(
-  result : @process.ProcessResult,
-  action : String,
-) -> Unit raise {
-  guard result.exit_code == 0 else {
+fn check_success(result : Capture, action : String) -> Unit raise {
+  guard !result.truncated && result.exit_code == 0 else {
     fail("\{action} · exit \{result.exit_code}\n\{result.stderr_text()}")
   }
 }
@@ -95,9 +92,9 @@ async fn download(archive : Archive) -> Bytes {
     "5000000",
     "https://download.mooncakes.io/user/\{archive.name}/\{archive.version}.zip",
   ]
-  let result = timed(args, ".", 95000)
+  let result = timed(args, ".", 95000, limit=5000000)
   check_success(result, "Download " + archive.name)
-  result.stdout_binary()
+  result.stdout
 }
 
 ///|
@@ -111,7 +108,7 @@ async fn verify(archive : Archive, path : String) -> Unit {
     stdout=Collect,
     stderr=Collect,
   )
-  check_success(sum, "SHA-256")
+  guard sum.exit_code == 0 else { fail(sum.stderr_text()) }
   guard sum.stdout_text().has_prefix(archive.checksum + " ") else {
     fail("SHA-256 mismatch: " + path)
   }

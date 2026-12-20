@@ -50,7 +50,7 @@ fn label(key : String) -> String {
     "install_error" => "安装失败"
     "acquire_error" => "获取或安装失败"
     "compile_error" => "编译失败"
-    "test_failure" => "断言失败"
+    "test_failure" => "测试失败"
     "test_compile_error" => "测试编译失败"
     "execution_error" => "执行异常"
     "timeout" => "超时"
