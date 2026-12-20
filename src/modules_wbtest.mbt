@@ -187,3 +187,18 @@ async test "an interruption after resolution preserves the replayable graph" {
   assert_true(saved.failure is None)
   assert_false(@fs.exists(dir + "/logs/0-fetch.log"))
 }
+
+///|
+test "selected packages can collectively reject wasm-gc" {
+  let msg = "Selected package(s) do not support target backend 'wasm-gc': a/b ([js]), a/b/c ([native])"
+  let result = assess(
+    "build",
+    1,
+    "",
+    "Error: failed to run build\n    " + msg,
+    false,
+    1000,
+  )
+  assert_eq(result.outcome, "unsupported_backend")
+  assert_eq(result.diagnosis, msg)
+}

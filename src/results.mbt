@@ -290,7 +290,8 @@ fn assess(
   if code != 0 && !compiler_error && counts is None {
     for line in stderr.split("\n") {
       let s = line.trim()
-      if s.contains("does not support target backend") {
+      if s.contains("does not support target backend") ||
+        s.has_prefix("Selected package(s) do not support target backend") {
         return {
           outcome: "unsupported_backend",
           diagnosis: s.to_owned(),
