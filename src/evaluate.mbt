@@ -76,9 +76,9 @@ async fn evaluate(
   target : Target,
   out : String,
   index : Int32,
+  stages~ : Array[Stage] = [],
   budget_ms~ : Int32 = @runner.TARGET_MS,
 ) -> Package {
-  let stages = []
   let mut outcome = "unknown"
   let mut tests = None
   let budget = @runner.budget(budget_ms)
@@ -113,6 +113,7 @@ async fn evaluate(
       })
       break
     }
+    stages.push({ ..not_run(name), status: "running", command, })
     let result = cmd.run(remaining)
     let elapsed = @runner.elapsed_ms(start)
     let evidence = save_evidence(out, index, name, result, cmd.context())
@@ -126,7 +127,7 @@ async fn evaluate(
     )
     tests = assessment.tests
     outcome = assessment.outcome
-    stages.push({
+    stages[stages.length() - 1] = {
       name,
       status: if outcome == "built" {
         "passed"
@@ -147,7 +148,7 @@ async fn evaluate(
         assessment.diagnosis
       },
       log: Some(evidence.log),
-    })
+    }
   }
   {
     name: target.name,

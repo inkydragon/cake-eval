@@ -139,8 +139,8 @@ async fn execute(
         fail("Expected prepared workspace")
       }
       record(
-        batch.target(target.name, work.directory(), () => {
-          evaluate(moon, target, out, packages.length())
+        batch.target(target.name, work.directory(), stages => {
+          evaluate(moon, target, out, packages.length(), stages~)
         }),
       )
     }
@@ -158,7 +158,7 @@ async fn execute(
         batch.target(
           scenario + "-error",
           dir,
-          () => registry_probe(moon, scenario, out, packages.length(), dir),
+          _ => registry_probe(moon, scenario, out, packages.length(), dir),
           synthetic=true,
         ),
       )
@@ -173,7 +173,7 @@ async fn execute(
       batch.target(
         target.name,
         path,
-        () => evaluate(moon, target, out, packages.length()),
+        stages => evaluate(moon, target, out, packages.length(), stages~),
         synthetic=true,
         scope="package",
       ),

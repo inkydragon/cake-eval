@@ -120,6 +120,8 @@ fn interrupted(
   synthetic : Bool,
   reason : String,
   elapsed : Int32,
+  stages : Array[Stage],
+  result : Package?,
 ) -> Package {
   let code = reason.split(" ").collect()[0].to_owned()
   let (display, version) = if !synthetic &&
@@ -127,6 +129,39 @@ fn interrupted(
     (module_name.to_owned(), Some(ver.to_owned()))
   } else {
     (name, None)
+  }
+  // A final disk snapshot can interrupt an already completed target.
+  let evidence = match result {
+    Some(pkg) => pkg.stages
+    None => stages
+  }
+  let mut remaining = elapsed
+  for stage in evidence {
+    remaining = (remaining - stage.elapsed_ms.unwrap_or(0)).max(0)
+  }
+  if evidence.last() is Some({ status: "running", .. } as active) {
+    evidence[evidence.length() - 1] = {
+      ..active,
+      status: "failed",
+      diagnosis: reason,
+      elapsed_ms: Some(remaining),
+    }
+    if active.name != "build" && active.name != "test" {
+      evidence.push(not_run("build"))
+    }
+    if active.name != "test" {
+      evidence.push(not_run("test"))
+    }
+  } else {
+    evidence.push({
+      ..not_run("resources"),
+      status: "failed",
+      diagnosis: reason,
+      elapsed_ms: Some(remaining),
+    })
+  }
+  if result is Some(pkg) {
+    return { ..pkg, outcome: code, stages: evidence, }
   }
   {
     name: display,
@@ -136,14 +171,7 @@ fn interrupted(
     version,
     tests: None,
     outcome: code,
-    stages: [
-      {
-        ..not_run("resources"),
-        status: "failed",
-        diagnosis: reason,
-        elapsed_ms: Some(elapsed),
-      },
-    ],
+    stages: evidence,
   }
 }
 
@@ -154,7 +182,7 @@ async fn Batch::target(
   self : Batch,
   name : String,
   dir : String,
-  action : async () -> Package,
+  action : async (Array[Stage]) -> Package,
   external~ : Bool = false,
   synthetic~ : Bool = false,
   scope~ : String = "module",
@@ -163,6 +191,7 @@ async fn Batch::target(
   let left = self.deadline.map(d => d.remaining()).unwrap_or(self.target_ms + 1)
   let ms = left.min(self.target_ms)
   let mut stopped : String? = None
+  let stages = []
   let mut result : Package? = None
   let completed = if ms <= 0 {
     None
@@ -183,7 +212,7 @@ async fn Batch::target(
               }
             }
           })
-          result = Some(action())
+          result = Some(action(stages))
         }
         if stopped is None {
           stopped = self.check_disk(dir, external, target_base)
@@ -208,7 +237,7 @@ async fn Batch::target(
     } else {
       self.write("STOP " + detail)
     }
-    return interrupted(name, scope, synthetic, detail, elapsed)
+    return interrupted(name, scope, synthetic, detail, elapsed, stages, result)
   }
   let pkg = result.unwrap()
   if pkg.outcome == "timeout" {

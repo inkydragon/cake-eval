@@ -6,7 +6,7 @@ async test "deadlines cancel active commands and record which scope stopped" {
   @fs.mkdir(stage)
   let batch = start_batch(Controlled, stage, root, [], None)
   let single = { ..batch, target_ms: 100, }
-  async fn slow() -> Package {
+  async fn slow(_ : Array[Stage]) -> Package {
     ignore(@runner.host(["/bin/sleep", "5"]).run(7000))
     fail("deadline did not cancel child")
   }
@@ -33,12 +33,26 @@ async test "disk limit cancels in-flight work and saves a partial report" {
   @fs.mkdir(stage)
   let initial = start_batch(Controlled, stage, root, [], None)
   let batch = { ..initial, limit: 65536L, }
-  let item = batch.target("disk", stage, () => {
+  let item = batch.target("disk", stage, stages => {
+    stages.push({
+      ..not_run("build"),
+      status: "passed",
+      log: Some("logs/0-build.log"),
+      elapsed_ms: Some(5),
+    })
+    stages.push({ ..not_run("test"), status: "running", })
     @fs.write_binary(stage + "/payload", Bytes::make(131072, 1))
     @async.sleep(3000)
     fail("watchdog did not cancel")
   })
   assert_eq(item.outcome, "run_disk_limit")
+  assert_true(
+    item.stages
+    is [
+      { name: "build", status: "passed", log: Some("logs/0-build.log"), .. },
+      { name: "test", status: "failed", .. },
+    ],
+  )
   assert_true(batch.stop is Some(_))
   assert_true(@fs.read_text(root + "/run.log").contains("STOP run_disk_limit"))
   let saved = decode(

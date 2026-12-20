@@ -96,6 +96,7 @@ async fn attempt(
     exit: None,
     log: StringBuilder(),
   }
+  stages.push({ ..not_run(name), status: "running", })
   let error = try {
     action(trace)
     None
@@ -105,7 +106,7 @@ async fn attempt(
   let log = "logs/\{index}-\{name}.log"
   let diagnosis = clean_error(error.unwrap_or(""))
   @fs.write_text(out + "/" + log, trace.log.to_string() + diagnosis)
-  stages.push({
+  stages[stages.length() - 1] = {
     name,
     status: if error is None {
       "passed"
@@ -118,7 +119,7 @@ async fn attempt(
     prebuild_ms: None,
     diagnosis,
     log: Some(log),
-  })
+  }
   error is None
 }
 
@@ -130,8 +131,8 @@ async fn Resolution::evaluate_entry(
   index : Int32,
   work : @runner.Workspace,
   save_lock : (LockedModule) -> Unit raise,
+  stages~ : Array[Stage] = [],
 ) -> Package {
-  let stages = []
   let (name, _) = module_spec(row.requested)
   let mut item = row
   let mut meta : Metadata? = None
@@ -251,8 +252,7 @@ async fn Resolution::evaluate_entry(
     execution: Sandboxed(work, tools),
     options: [..paths, "--frozen"],
   }
-  let result = evaluate(self.moon, target, out, index)
-  { ..result, stages: [..stages, ..result.stages], }
+  evaluate(self.moon, target, out, index, stages~)
 }
 
 ///|
@@ -293,8 +293,15 @@ async fn run_modules(
     let pkg = batch.target(
       row.requested,
       work.directory(),
-      () => {
-        resolver.evaluate_entry(row, out, i, work, resolved => entry = resolved)
+      stages => {
+        resolver.evaluate_entry(
+          row,
+          out,
+          i,
+          work,
+          resolved => entry = resolved,
+          stages~,
+        )
       },
       external=true,
     )
