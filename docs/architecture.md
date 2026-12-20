@@ -1,6 +1,6 @@
 # CakeEval 架构
 
-CakeEval 使用一个 MoonBit Module `cyhan/cake-eval`，包含 CLI、评测库和内部 Runner 三个 Package。CLI 和评测器使用 Native 编译，当前被测目标使用 `wasm-gc`。运行命令见 [README](../README.md)。
+CakeEval 使用一个 MoonBit Module `cyhan/cake-eval`，包含 CLI、评测库和内部 Runner 三个 Package。CLI 和评测器使用 Native 编译，当前被测目标使用 `wasm-gc`。运行命令见 [使用指南](usage.md)。
 
 ## 依赖与职责
 
@@ -85,14 +85,17 @@ flowchart TD
 
 ```sh
 moon fmt --check
+moon fmt --check tools/*.mbtx
 moon check --target native
 moon test --target native
+moon test --target native tools/downloads.mbtx
 moon build --target native
 moon run --target native tools/smoke.mbtx -- "$(command -v moon)"
+moon run --target native tools/registry.mbtx
 ```
 
 已有仅含真实模块的报告及其默认缓存时，可运行 [tools/modules.mbtx](../tools/modules.mbtx) 重放锁定名单并追加九个受控场景。该检查需要可用的回环网络，核对锁文件、各阶段、日志和计数。
 
 ```sh
-moon run --target native tools/modules.mbtx -- "$(command -v moon)" run-exploration
+moon run --target native tools/modules.mbtx -- "$(command -v moon)" run-community
 ```
