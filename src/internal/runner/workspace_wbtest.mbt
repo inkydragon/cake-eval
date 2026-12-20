@@ -7,6 +7,7 @@ async test "unpack is scoped to one member, build only sees offline work and rea
   assert_true(unpack.contains("--bind " + work.root + "/m1 /module"))
   assert_false(unpack.contains("--bind " + work.root + " /work"))
   assert_false(unpack.contains("--share-net"))
+  assert_true(unpack.contains("/input.zip -x moon.work"))
   let cmd = work.moon("/sdk/bin/moon", ["build"], tools="/bin-cache")
   assert_eq(cmd.logical(), ["/moon/bin/moon", "build"])
   let full = cmd.argv().join(" ")

@@ -177,7 +177,10 @@ fn extract(file : String, dest : String) -> Command {
       "--chdir",
       "/module",
     ],
-    ["/usr/bin/unzip", "-qq", "-o", "/input.zip"],
+    // A published workspace can shadow our locked members or reference unpublished siblings.
+    [
+      "/usr/bin/unzip", "-qq", "-o", "/input.zip", "-x", "moon.work", "./moon.work",
+    ],
   )
 }
 
