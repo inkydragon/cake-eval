@@ -66,7 +66,7 @@ let styles =
   #|.step{position:relative;white-space:nowrap;font-size:13px;cursor:help}
   #|.step+.step::before{content:"";position:absolute;right:calc(100% + 3px);top:50%;width:6px;border-top:1px solid #63738a}
   #|.step:focus-visible{outline:1px solid currentColor;outline-offset:2px}
-  #|.step:is(:hover,:focus)::after{content:attr(data-status);position:absolute;z-index:2;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);background:#080d15;border:1px solid #405069;box-shadow:0 3px 10px #0005;border-radius:5px;padding:4px 8px;font-size:12px;pointer-events:none}
+  #|.step:hover::after,:where(.table:not(:has(.step:hover))) .step:focus-visible::after{content:attr(data-status);position:absolute;z-index:2;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);background:#080d15;border:1px solid #405069;box-shadow:0 3px 10px #0005;border-radius:5px;padding:4px 8px;font-size:12px;pointer-events:none}
   #|.evidence{background:#111722}
   #|.evidence td{padding:18px 24px}
   #|.tag,.chip{border-radius:5px;font:600 12px/1.5 system-ui,sans-serif;display:inline-block;padding:3px 8px;background:color-mix(in srgb,currentColor 10%,transparent)}
@@ -86,7 +86,7 @@ let styles =
   #|  table,tbody,th,td{display:block;min-width:0;width:100%}
   #|  thead{display:none}tr{display:grid;grid-template-columns:1fr auto auto;align-items:center;padding:12px}
   #|  th,td,.evidence td{padding:5px 0}
-  #|  .step:first-child:is(:hover,:focus)::after{left:0;transform:none}
+  #|  .step:first-child::after{left:0;transform:none}
   #|  th,td:nth-child(2),.evidence td{grid-column:1/-1}
   #|  td:nth-child(3)::before{content:'通过 / 失败 / 跳过';display:block;color:var(--hint);font-size:11px}
   #|  td:last-child{padding-left:12px}

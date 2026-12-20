@@ -225,8 +225,17 @@ let checks =
   #|    getComputedStyle(s).color === getComputedStyle(document.querySelectorAll('#target-4 .step')[i]).color), 'detail colors');
   #|  const fetchStep = $('#target-4 .step');
   #|  assert(fetchStep.textContent === '获取' && fetchStep.dataset.status === '失败', 'fetch stage');
-  #|  fetchStep.focus();
-  #|  assert(getComputedStyle(fetchStep, '::after').content.includes('失败'), 'stage tooltip');
+  #|  if (document.readyState !== 'complete') {
+  #|    await new Promise(resolve => window.addEventListener('load', resolve, {once:true}));
+  #|  }
+  #|  fetchStep.focus({preventScroll:true});
+  #|  assert(document.activeElement === fetchStep, 'stage focus');
+  #|  const tip = step => getComputedStyle(step, '::after').content;
+  #|  for (let i = 0; i < 20 && !tip(fetchStep).includes('失败'); i++) {
+  #|    await new Promise(resolve => setTimeout(resolve, 16));
+  #|  }
+  #|  assert(fetchStep.matches(':focus-visible'), 'stage focus-visible');
+  #|  assert(tip(fetchStep).includes('失败'), 'stage tooltip');
   #|  fetchStep.blur();
   #|  change($('select'), 'community');
   #|  assert(visible() === 4, 'real');
