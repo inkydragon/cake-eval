@@ -2,7 +2,6 @@
 _build/
 .mooncakes/
 AGENTS.md
-examples/
 run/
 results.json
 index.html
