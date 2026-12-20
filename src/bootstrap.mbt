@@ -1,39 +1,4 @@
 ///|
-/// Isolate PID, network and filesystem views. Never bind the user's entire
-/// Moon home: it can contain registry credentials.
-fn isolation() -> Array[String] {
-  [
-    "/usr/bin/prlimit", "--cpu=35", "--fsize=67108864", "--nofile=512", "--core=0",
-    "--", "/usr/bin/bwrap", "--unshare-all", "--unshare-user", "--disable-userns",
-    "--die-with-parent", "--new-session", "--clearenv", "--ro-bind", "/usr", "/usr",
-    "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink",
-    "usr/lib64", "/lib64", "--proc", "/proc", "--dev", "/dev", "--size", "536870912",
-    "--tmpfs", "/tmp", "--setenv", "HOME", "/tmp", "--setenv", "LANG", "C.UTF-8",
-    "--setenv", "NO_COLOR", "1",
-  ]
-}
-
-///|
-fn sandbox(moon : String) -> Array[String] {
-  let home = @path.Path(moon).dirname().dirname().to_string()
-  [
-    ..isolation(),
-    "--ro-bind",
-    home + "/bin",
-    "/moon/bin",
-    "--ro-bind",
-    home + "/lib",
-    "/moon/lib",
-    "--setenv",
-    "PATH",
-    "/tools:/moon/bin:/usr/bin",
-    "--setenv",
-    "MOON_HOME",
-    "/moon",
-  ]
-}
-
-///|
 let unpack =
   #|set -eu
   #|mkdir bin

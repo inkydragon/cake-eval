@@ -59,28 +59,14 @@ async fn Resolution::install(
   self : Resolution,
   archives : Array[Archive],
   tools : Array[Archive],
-  work : String,
+  work : @runner.Workspace,
   trace : Trace,
 ) -> Unit {
   if !tools.is_empty() && !@fs.exists(self.bin + "/.ready") {
-    let args = sandbox(self.moon)
-    for a in tools {
-      args.push("--ro-bind")
-      args.push(self.file(a))
-      args.push("/input/" + a.short() + ".zip")
-    }
+    let files = tools.map(a => (self.file(a), a.short() + ".zip"))
     ignore(
       trace.exec(
-        [
-          ..args,
-          "--bind",
-          self.bin,
-          "/output",
-          "--",
-          "/bin/bash",
-          "-ec",
-          build_generator,
-        ],
+        @runner.prepare_tools(self.moon, files, self.bin, build_generator),
         60000,
       ),
     )
@@ -90,35 +76,9 @@ async fn Resolution::install(
   for i, a in archives {
     let dir = "m\{i}"
     members.push("\"" + dir + "\"")
-    @fs.mkdir(work + "/" + dir)
-    // Only this archive's subdirectory is writable during extraction.
-    ignore(
-      trace.exec(
-        [
-          ..isolation(),
-          "--ro-bind",
-          self.file(a),
-          "/input.zip",
-          "--bind",
-          work + "/" + dir,
-          "/module",
-          "--chdir",
-          "/module",
-          "--",
-          "/usr/bin/unzip",
-          "-qq",
-          "-o",
-          "/input.zip",
-        ],
-        15000,
-      ),
-    )
+    ignore(trace.exec(work.extract_member(i, self.file(a)), 15000))
   }
-  @fs.write_text(
-    work + "/moon.work",
-    "members = [" + members.join(",") + "]\n",
-    create_mode=CreateNew,
-  )
+  work.write_manifest("members = [" + members.join(",") + "]\n")
 }
 
 ///|
@@ -154,7 +114,7 @@ async fn attempt(
     },
     command: trace.command,
     exit_code: trace.exit,
-    elapsed_ms: Some(elapsed_ms(start)),
+    elapsed_ms: Some(@runner.elapsed_ms(start)),
     prebuild_ms: None,
     diagnosis,
     log: Some(log),
@@ -174,8 +134,8 @@ async fn Resolution::evaluate_entry(
   let mut item = row
   let mut meta : Metadata? = None
   let mut paths : Array[String] = []
-  let work = @fs.tmpdir(prefix="cake-eval-work")
-  defer @fs.remove(work, recursive=true)
+  let work = @runner.temporary()
+  defer work.close()
   let mut outcome = ""
   for phase in ["resolve", "dependencies", "fetch", "install", "workspace"] {
     if outcome != "" {
@@ -228,25 +188,14 @@ async fn Resolution::evaluate_entry(
             trace,
           )
         _ => {
-          let tree = [
-            ..sandbox(self.moon),
-            "--bind",
-            work,
-            "/work",
-            "--chdir",
-            "/work/m0",
-            "--",
-            "/moon/bin/moon",
-            "tree",
-            "--json",
-          ]
+          let tree = ["tree", "--json"]
           verify_workspace(
-            trace.exec(tree, 15000),
+            trace.exec(work.moon(self.moon, tree), 15000),
             [item.selected.unwrap(), ..item.dependencies],
           )
           if !item.dependencies.is_empty() {
             let graph = trace.exec(
-              [..tree, "--package", "--target", "wasm-gc"],
+              work.moon(self.moon, [..tree, "--package", "--target", "wasm-gc"]),
               15000,
             )
             paths = root_packages(
@@ -292,22 +241,12 @@ async fn Resolution::evaluate_entry(
       item,
     )
   }
-  let prefix = sandbox(self.moon)
-  if !item.tools.is_empty() {
-    prefix.push("--ro-bind")
-    prefix.push(self.bin)
-    prefix.push("/tools")
-  }
-  let command = [..prefix, "--bind", work, "/work", "--chdir", "/work/m0", "--"]
-  if !item.tools.is_empty() {
-    command.push("/tools/stage")
-  }
+  let tools = if item.tools.is_empty() { None } else { Some(self.bin) }
   let target : Target = {
     name,
     path: row.requested,
     version: item.selected.map(a => a.version),
-    cwd: ".",
-    execution: Sandboxed(command),
+    execution: Sandboxed(work, tools),
     options: [..paths, "--frozen"],
   }
   let result = evaluate(self.moon, target, out, index)
@@ -328,10 +267,7 @@ async fn run_modules(
     fail("Expected the toolchain bin/moon executable")
   }
   guard !cache.trim().is_empty() else { fail("Empty cache path") }
-  check_success(
-    timed([..sandbox(moon), "--", "/moon/bin/moon", "version"], ".", 5000),
-    "Sandbox toolchain unavailable",
-  )
+  check_success(@runner.probe(moon).run(5000), "Sandbox toolchain unavailable")
   @fs.mkdir(cache, recursive=true, allow_existing=true)
   let bin = @fs.tmpdir(prefix="cake-eval-tools")
   defer @fs.remove(bin, recursive=true)

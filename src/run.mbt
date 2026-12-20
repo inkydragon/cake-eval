@@ -72,7 +72,7 @@ async fn execute(
 ) -> Run {
   let paths = inputs(input)
   let moon = @fs.realpath(toolchain)
-  let toolchain = version(moon)
+  let toolchain = @runner.version(moon)
   @fs.mkdir(out + "/logs", recursive=true, allow_existing=true)
   let started_ms = @env.now().to_string()
   let start = @bench.monotonic_clock_start()
@@ -87,7 +87,7 @@ async fn execute(
   if input is Modules(file, cache, _) {
     let begin = @bench.monotonic_clock_start()
     run_modules(moon, toolchain, file, cache, out, record)
-    community_ms = Some(elapsed_ms(begin))
+    community_ms = Some(@runner.elapsed_ms(begin))
   }
   if input is Mvp(cache) {
     let (state, targets, cache_kind) = community_targets(moon, toolchain, cache)
@@ -97,7 +97,7 @@ async fn execute(
     for target in targets {
       record(evaluate(moon, target, out, packages.length()))
     }
-    community_ms = Some(elapsed_ms(begin))
+    community_ms = Some(@runner.elapsed_ms(begin))
   }
   if input is Controlled || input is Mvp(_) || input is Modules(_, _, true) {
     for scenario in ["fetch", "dependency", "install"] {
@@ -118,7 +118,7 @@ async fn execute(
     toolchain,
     backend: "wasm-gc",
     started_ms,
-    elapsed_ms: Some(elapsed_ms(start)),
+    elapsed_ms: Some(@runner.elapsed_ms(start)),
     preparation_ms: prepared.map(s => s.preparation_ms),
     archive_ms: prepared.map(s => s.archive_ms),
     unpack_ms: prepared.map(s => s.unpack_ms),

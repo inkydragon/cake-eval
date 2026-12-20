@@ -56,27 +56,15 @@ fn Archive::file(self : Archive) -> String {
 }
 
 ///|
-fn check_success(result : Capture, action : String) -> Unit raise {
+fn check_success(result : @runner.Capture, action : String) -> Unit raise {
   guard !result.truncated && result.exit_code == 0 else {
     fail("\{action} · exit \{result.exit_code}\n\{result.stderr_text()}")
   }
 }
 
 ///|
-/// Only the metadata client and downloader may use this network view.
-fn network_args() -> Array[String] {
-  [
-    "--share-net", "--ro-bind", "/etc/ssl/certs", "/etc/ssl/certs", "--ro-bind",
-    "/etc/resolv.conf", "/etc/resolv.conf", "--ro-bind", "/etc/hosts", "/etc/hosts",
-  ]
-}
-
-///|
 async fn download(archive : Archive, trace? : Trace) -> Bytes {
-  let args = [
-    ..isolation(),
-    ..network_args(),
-    "--",
+  let command = @runner.downloader([
     "/usr/bin/curl",
     "-qfsSL",
     "--proto",
@@ -90,9 +78,10 @@ async fn download(archive : Archive, trace? : Trace) -> Bytes {
     "--max-filesize",
     "5000000",
     "https://download.mooncakes.io/user/\{archive.name}/\{archive.version}.zip",
-  ]
-  let result = timed(args, ".", 95000, limit=5000000)
+  ])
+  let result = command.run(95000, limit=5000000)
   if trace is Some(t) {
+    let args = command.argv()
     t.command = args
     t.exit = Some(result.exit_code)
     t.log.write_string(
@@ -112,14 +101,10 @@ async fn verify(archive : Archive, path : String, trace? : Trace) -> Unit {
   guard @fs.kind(path, follow_symlink=false) == Regular else {
     fail("Expected file: " + path)
   }
-  let sum = @process.run(
-    "/usr/bin/sha256sum",
-    ["--", path],
-    stdout=Collect,
-    stderr=Collect,
-  )
+  let command = ["/usr/bin/sha256sum", "--", path]
+  let sum = @runner.host(command).run(5000)
   if trace is Some(t) {
-    t.command = ["/usr/bin/sha256sum", "--", path]
+    t.command = command
     t.exit = Some(sum.exit_code)
     t.log.write_string(
       "$ " +
@@ -167,7 +152,7 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
   guard @path.Path(moon).basename() == "moon" else {
     fail("Expected the toolchain bin/moon executable")
   }
-  let toolchain = version(moon)
+  let toolchain = @runner.version(moon)
   guard !cache.trim().is_empty() else { fail("Empty cache path") }
   @fs.mkdir(cache, recursive=true, allow_existing=true)
   let cache = @fs.realpath(cache)
@@ -186,51 +171,27 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
     }
   }
   ignore(@async.all(pending, max_concurrency=3))
-  let archive_ms = elapsed_ms(start)
+  let archive_ms = @runner.elapsed_ms(start)
   @fs.mkdir(root, allow_existing=false)
   let mut published = false
   defer (if !published { @fs.remove(root, recursive=true, allow_missing=true) })
   let unpack_start = @bench.monotonic_clock_start()
-  let unpacked = timed(
-    [
-      ..isolation(),
-      ..archive_mounts(cache, community),
-      "--bind",
-      root,
-      "/work",
-      "--chdir",
-      "/work",
-      "--setenv",
-      "PATH",
-      "/usr/bin",
-      "--",
-      "/bin/bash",
-      "-ec",
-      unpack,
-    ],
-    ".",
-    15000,
-  )
+  let unpacked = @runner.prepare_tree(
+    archive_inputs(cache, community),
+    root,
+    unpack,
+  ).run(15000)
   check_success(unpacked, "Unpack isolated module tree")
-  let unpack_ms = elapsed_ms(unpack_start)
+  let unpack_ms = @runner.elapsed_ms(unpack_start)
   let bootstrap_start = @bench.monotonic_clock_start()
-  let built = timed(
-    [
-      ..sandbox(moon),
-      ..archive_mounts(cache, bootstrap),
-      "--bind",
-      root + "/bin",
-      "/output",
-      "--",
-      "/bin/bash",
-      "-ec",
-      build_generator,
-    ],
-    ".",
-    60000,
-  )
+  let built = @runner.prepare_tools(
+    moon,
+    archive_inputs(cache, bootstrap),
+    root + "/bin",
+    build_generator,
+  ).run(60000)
   check_success(built, "Build offline generator")
-  let bootstrap_ms = elapsed_ms(bootstrap_start)
+  let bootstrap_ms = @runner.elapsed_ms(bootstrap_start)
   let state : Prepared = {
     generation,
     toolchain,
@@ -238,7 +199,7 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
     unpack_ms,
     bootstrap_ms,
     archives: archives.map(a => a.checksum),
-    preparation_ms: elapsed_ms(start),
+    preparation_ms: @runner.elapsed_ms(start),
   }
   let tmp = cache + "/ready-" + generation + ".json"
   @fs.write_text(
@@ -284,29 +245,12 @@ async fn community_targets(
       cached += 1
     }
     let workspace = archive.short() == "moon_config"
-    let prefix = [
-      ..sandbox(moon),
-      "--ro-bind",
-      tools,
-      "/tools",
-      "--bind",
-      dir,
-      "/work",
-      "--chdir",
-      if workspace {
-        "/work/app"
-      } else {
-        "/work"
-      },
-      "--",
-      "/tools/stage",
-    ]
+    let work = @runner.prepared(dir, app=workspace)
     targets.push(Target::{
       name: archive.name,
       path: archive.name + "@" + archive.version,
       version: Some(archive.version),
-      execution: Sandboxed(prefix),
-      cwd: ".",
+      execution: Sandboxed(work, Some(tools)),
       options: if workspace {
         [".", "--frozen"]
       } else {
@@ -314,7 +258,7 @@ async fn community_targets(
       },
     })
   }
-  let probe = timed([..sandbox(moon), "--", "/bin/true"], ".", 5000)
+  let probe = @runner.probe(moon).run(5000)
   check_success(probe, "Bubblewrap unavailable")
   let cache_state = if cached == 0 {
     "cold"
@@ -327,12 +271,9 @@ async fn community_targets(
 }
 
 ///|
-fn archive_mounts(cache : String, archives : Array[Archive]) -> Array[String] {
-  let args = []
-  for archive in archives {
-    args.push("--ro-bind")
-    args.push(cache + "/" + archive.file())
-    args.push("/input/" + archive.short() + ".zip")
-  }
-  args
+fn archive_inputs(
+  cache : String,
+  archives : Array[Archive],
+) -> Array[(String, String)] {
+  archives.map(a => (cache + "/" + a.file(), a.short() + ".zip"))
 }

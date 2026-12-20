@@ -1,0 +1,69 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cyhan/cake-eval/internal/runner"
+
+import {
+  "moonbitlang/core/bench",
+}
+
+// Values
+pub fn budget(Int32) -> Budget
+
+pub fn downloader(Array[String]) -> Command
+
+pub fn elapsed_ms(@bench.Timestamp) -> Int32
+
+pub fn host(Array[String], cwd? : String, env? : Map[String, String]) -> Command
+
+pub fn moon_env(String) -> Map[String, String]
+
+pub fn prepare_tools(String, Array[(String, String)], String, String) -> Command
+
+pub fn prepare_tree(Array[(String, String)], String, String) -> Command
+
+pub fn prepared(String, app~ : Bool) -> Workspace
+
+pub fn probe(String) -> Command
+
+pub fn registry(String, Array[String]) -> Command
+
+pub async fn temporary() -> Workspace
+
+pub async fn version(String) -> String
+
+// Errors
+
+// Types and methods
+pub struct Budget {
+  // private fields
+}
+pub fn Budget::remaining(Self) -> Int32
+
+pub struct Capture {
+  exit_code : Int32
+  stdout : Bytes
+  stderr : Bytes
+  truncated : Bool
+}
+pub fn Capture::expired(Self) -> Bool
+pub fn Capture::stderr_text(Self) -> String
+pub fn Capture::stdout_text(Self) -> String
+
+pub struct Command {
+  // private fields
+}
+pub fn Command::argv(Self) -> Array[String]
+pub fn Command::context(Self) -> String
+pub fn Command::logical(Self) -> Array[String]
+pub async fn Command::run(Self, Int32, limit? : Int32) -> Capture
+
+pub struct Workspace {
+  // private fields
+}
+pub async fn Workspace::close(Self) -> Unit nocancel
+pub async fn Workspace::extract_member(Self, Int32, String) -> Command
+pub fn Workspace::moon(Self, String, Array[String], tools? : String) -> Command
+pub async fn Workspace::write_manifest(Self, String) -> Unit
+
+// Type aliases
+
+// Traits

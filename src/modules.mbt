@@ -197,28 +197,6 @@ priv struct Resolution {
 }
 
 ///|
-/// Network access is restricted to a clean temporary project with no
-/// downloaded source, writable host mounts or user configuration.
-fn registry_args(moon : String) -> Array[String] {
-  [
-    ..sandbox(moon),
-    ..network_args(),
-    "--chdir",
-    "/tmp",
-    "--setenv",
-    "MOON_REGISTRY_API",
-    "1",
-    "--setenv",
-    "MOON_REGISTRY_CACHE",
-    "/tmp/reg",
-    "--setenv",
-    "MOON_DEP_CACHE",
-    "/tmp/dep",
-    "--",
-  ]
-}
-
-///|
 priv struct Trace {
   stage : String
   mut command : Array[String]
@@ -227,17 +205,22 @@ priv struct Trace {
 }
 
 ///|
-async fn Trace::exec(self : Trace, args : Array[String], ms : Int32) -> String {
+async fn Trace::exec(
+  self : Trace,
+  command : @runner.Command,
+  ms : Int32,
+) -> String {
+  let args = command.argv()
   self.command = args
   self.exit = None
   self.log.write_string("$ " + args.join(" ") + "\n")
-  let r = timed(args, ".", ms, env={ "LC_ALL": "C" })
+  let r = command.run(ms)
   self.exit = Some(r.exit_code)
   let text = r.stdout_text()
   self.log.write_string(
     "[stdout]\n" + text + "\n[stderr]\n" + r.stderr_text() + "\n",
   )
-  if expired(r) {
+  if r.expired() {
     fail("Timeout during " + self.stage)
   }
   if r.truncated {
@@ -262,7 +245,7 @@ async fn Resolution::view(
   }
   let (name, v) = module_spec(spec)
   let text = trace.exec(
-    [..registry_args(self.moon), "/moon/bin/moon", "view", spec, "--json"],
+    @runner.registry(self.moon, ["moon", "view", spec, "--json"]),
     30000,
   )
   guard @json.parse(text)
@@ -313,7 +296,7 @@ async fn Resolution::dependencies(
     #|touch moon.pkg
     #|exec moon tree --json
   let text = trace.exec(
-    [..registry_args(self.moon), "/bin/sh", "-c", script, "probe", key],
+    @runner.registry(self.moon, ["/bin/sh", "-c", script, "probe", key]),
     60000,
   )
   let deps = []

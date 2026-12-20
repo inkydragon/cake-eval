@@ -1,0 +1,114 @@
+///|
+pub async fn version(moon : String) -> String {
+  let result = timed([moon, "version", "--all"], ".", 5000, env=moon_env(moon))
+  guard result.exit_code == 0 else { fail(result.stderr_text()) }
+  let text = result.stdout_text().trim().to_owned()
+  guard text.has_prefix("moon ") &&
+    text.contains("\nmoonc ") &&
+    text.contains("\nmoonrun ") else {
+    fail("Incomplete MoonBit toolchain: " + moon)
+  }
+  text
+}
+
+///|
+pub fn moon_env(moon : String) -> Map[String, String] {
+  let bin = @path.Path(moon).dirname().to_string()
+  {
+    "PATH": bin + ":" + @env.get_env_var("PATH").unwrap_or(""),
+    "NO_COLOR": "1",
+    "LC_ALL": "C",
+  }
+}
+
+///|
+pub struct Capture {
+  exit_code : Int32
+  stdout : Bytes
+  stderr : Bytes
+  truncated : Bool
+}
+
+///|
+pub fn Capture::stdout_text(self : Capture) -> String {
+  @utf8.decode_lossy(self.stdout)
+}
+
+///|
+pub fn Capture::stderr_text(self : Capture) -> String {
+  @utf8.decode_lossy(self.stderr)
+}
+
+///|
+/// Continue draining the pipe after reaching the cap, so a verbose child
+/// cannot block its sibling streams. Never judge a truncated summary.
+async fn drain(
+  reader : @process.ReadFromProcess,
+  limit : Int32,
+) -> (Bytes, Bool) {
+  let buf = Buffer()
+  let mut truncated = false
+  while reader.read() is Some(chunk) {
+    let keep = (limit - buf.length()).min(chunk.length())
+    buf.write_bytesview(chunk[:keep])
+    if keep < chunk.length() {
+      truncated = true
+    }
+  }
+  if truncated {
+    buf.write_bytesview(b"\n[CakeEval: output truncated]\n")
+  }
+  (buf.to_bytes(), truncated)
+}
+
+///|
+async fn timed(
+  command : Array[String],
+  cwd : String,
+  ms : Int32,
+  env~ : Map[String, String] = {},
+  limit~ : Int32 = 1048576,
+) -> Capture {
+  guard ms > 0 else { fail("Command time budget exhausted") }
+  let duration = (ms.to_double() / 1000.0).to_string() + "s"
+  let (r1, w1) = @process.read_from_process()
+  defer r1.close()
+  defer w1.close()
+  let (r2, w2) = @process.read_from_process()
+  defer r2.close()
+  defer w2.close()
+  let mut stdout = (b"", false)
+  let mut stderr = (b"", false)
+  let mut exit_code = -1
+  @async.with_task_group() <| group => {
+    let child = @process.spawn(
+      group,
+      "/usr/bin/timeout",
+      ["--verbose", "--kill-after=1s", duration, ..command],
+      cwd~,
+      stdin=Empty,
+      inherit_env=false,
+      extra_env=env,
+      stdout=Shared(w1),
+      stderr=Shared(w2),
+      accepted_exit_code=_ => true,
+    )
+    w1.close()
+    w2.close()
+    group.spawn_bg() <| () => { stdout = drain(r1, limit) }
+    group.spawn_bg() <| () => { stderr = drain(r2, limit) }
+    exit_code = child.wait()
+  }
+  {
+    exit_code,
+    stdout: stdout.0,
+    stderr: stderr.0,
+    truncated: stdout.1 || stderr.1,
+  }
+}
+
+///|
+pub fn Capture::expired(result : Capture) -> Bool {
+  (result.exit_code == 124 || result.exit_code == 137 || result.exit_code < 0) &&
+  @utf8.decode_lossy(result.stderr).contains("timeout: sending signal")
+}

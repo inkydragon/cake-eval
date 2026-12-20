@@ -114,7 +114,7 @@ async fn registry_probe(
       }
     }
     response = Some(
-      timed(command, dir, 15000, env={
+      @runner.host(command, cwd=dir, env={
         "PATH": @path.Path(moon).dirname().to_string() + ":/usr/bin",
         "HOME": dir,
         "MOON_HOME": dir + "/home",
@@ -126,11 +126,11 @@ async fn registry_probe(
         "no_proxy": "127.0.0.1",
         "NO_COLOR": "1",
         "LC_ALL": "C",
-      }),
+      }).run(15000),
     )
   }
   guard response is Some(result) else { fail("No registry response") }
-  let elapsed = elapsed_ms(start)
+  let elapsed = @runner.elapsed_ms(start)
   let evidence = save_evidence(
     out,
     index,
@@ -138,7 +138,7 @@ async fn registry_probe(
     result,
     "\{control}[requests]\n\{requests.join("\n")}\n",
   )
-  let (name, outcome, diagnosis) = if expired(result) {
+  let (name, outcome, diagnosis) = if result.expired() {
     ("acquire", "timeout", "包源命令超时")
   } else {
     registry_failure(
