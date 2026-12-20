@@ -172,15 +172,24 @@ async test "an interruption after resolution preserves the replayable graph" {
     source_dir: None,
   }
   resolver.graphs[root.spec()] = [community[2]]
+  let mut partial = row
   let mut saved = row
   ignore(
     resolver.evaluate_entry(row, dir, 0, work, item => {
-      saved = item
-      fail("stop before fetch")
+      if item.failure == Some("dependencies") {
+        partial = item
+      } else {
+        saved = item
+        fail("stop before fetch")
+      }
     }),
   ) catch {
     _ => ()
   }
+  let lock : ModuleLock = { format: 1, toolchain: "moon", modules: [partial], }
+  let restored = read_modules(@json.ToJson::to_json(lock).stringify())[0]
+  assert_true(restored.selected == Some(root))
+  assert_eq(restored.failure, Some("dependencies"))
   assert_true(saved.selected == Some(root))
   assert_true(saved.dependencies == [community[2]])
   assert_true(saved.tools == bootstrap)

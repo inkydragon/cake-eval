@@ -224,6 +224,14 @@ async fn Resolution::evaluate_entry(
         item = { ..item, error: Some(msg), failure: Some(phase), }
       }
     }
+    // A selected archive alone is not a complete dependency graph.
+    if phase == "resolve" && ok && row.selected is None {
+      save_lock({
+        ..item,
+        failure: Some("dependencies"),
+        error: Some("Dependency resolution interrupted"),
+      })
+    }
     // A budget cancellation during fetch, build or test never returns a Package
     // from this function. Persist the resolved graph before starting those stages.
     if phase == "dependencies" || (phase == "resolve" && !ok) {
@@ -309,7 +317,11 @@ async fn run_modules(
       entry = { ..entry, failure: Some("resolve"), error: Some(pkg.outcome), }
     }
     modules.push(entry)
-    record(pkg)
+    if pkg.version is None && entry.selected is Some(a) {
+      record({ ..pkg, version: Some(a.version), })
+    } else {
+      record(pkg)
+    }
   }
   let lock : ModuleLock = { format: 1, toolchain, modules, }
   @fs.write_text(
