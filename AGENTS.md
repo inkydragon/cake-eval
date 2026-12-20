@@ -3,15 +3,18 @@
 ## General guidelines
 
 - Do not execute untrusted packages without isolation.
-- Keep documentation close to the code through inline comments, doc tests,
-  or CLI help. Keep standalone docs brief and focus on stable material that
-  needs human review, such as API specifications and overall architecture.
+- Prefer inline comments, doc tests, and CLI help to keep
+  documentation close to the code.
+- Keep standalone documentation concise and focused on stable
+  material that requires human review, such as API specifications
+  and architecture.
 - Run relevant checks and tests before committing.
-- Keep commits focused. Follow Conventional Commits with a concise English
-  summary, e.g. `docs(agents): simplify project guidelines`.
+- Keep commits focused and follow Conventional Commits with
+  concise English summaries.
 
 ## Project conventions
 
 - Prefer MoonBit and its standard library.
-- Commit generated `.mbti` files with public API changes.
-- Use `CakeEval` for display and `cake-eval` for lowercase project names.
+- Include updated `.mbti` files when changing public APIs.
+- Use `CakeEval` for display and `cake-eval` for lowercase
+  project names.
