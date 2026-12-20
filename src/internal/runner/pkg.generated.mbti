@@ -6,7 +6,17 @@ import {
 }
 
 // Values
+pub const RUN_MS : Int32 = 3600000
+
+pub const TARGET_BYTES : Int64 = 104857600
+
+pub const TARGET_MS : Int32 = 300000
+
+pub async fn available(String) -> Int64
+
 pub fn budget(Int32) -> Budget
+
+pub fn disk_limit(Int64) -> Int64
 
 pub fn downloader(Array[String]) -> Command
 
@@ -15,6 +25,8 @@ pub fn elapsed_ms(@bench.Timestamp) -> Int32
 pub fn host(Array[String], cwd? : String, env? : Map[String, String]) -> Command
 
 pub fn moon_env(String) -> Map[String, String]
+
+pub async fn mount_for_modules(String, String) -> Int32?
 
 pub fn prepare_tools(String, Array[(String, String)], String, String) -> Command
 
@@ -26,7 +38,11 @@ pub fn probe(String) -> Command
 
 pub fn registry(String, Array[String]) -> Command
 
+pub async fn scratch_usage(String) -> (Int64, Int64)
+
 pub async fn temporary() -> Workspace
+
+pub async fn usage(Array[String]) -> Int64
 
 pub async fn version(String) -> String
 
@@ -60,6 +76,7 @@ pub struct Workspace {
   // private fields
 }
 pub async fn Workspace::close(Self) -> Unit nocancel
+pub fn Workspace::directory(Self) -> String
 pub async fn Workspace::extract_member(Self, Int32, String) -> Command
 pub fn Workspace::moon(Self, String, Array[String], tools? : String) -> Command
 pub async fn Workspace::write_manifest(Self, String) -> Unit

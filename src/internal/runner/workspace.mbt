@@ -8,7 +8,15 @@ pub struct Workspace {
 
 ///|
 pub async fn temporary() -> Workspace {
-  { root: @fs.tmpdir(prefix="cake-eval-work"), cwd: "/work/m0", owned: true, }
+  let root = match @env.get_env_var("CAKE_EVAL_SCRATCH") {
+    None => @fs.tmpdir(prefix="cake-eval-work")
+    Some(base) => {
+      let path = base + "/target"
+      @fs.mkdir(path, allow_existing=false)
+      path
+    }
+  }
+  { root, cwd: "/work/m0", owned: true, }
 }
 
 ///|
@@ -42,4 +50,55 @@ pub async fn Workspace::extract_member(
 pub async fn Workspace::write_manifest(self : Workspace, text : String) -> Unit {
   guard self.owned else { fail("Cannot replace prepared workspace") }
   @fs.write_text(self.root + "/moon.work", text, create_mode=CreateNew)
+}
+
+///|
+pub fn Workspace::directory(self : Workspace) -> String {
+  self.root
+}
+
+///|
+/// Keep the mount namespace alive across the serial targets. Only one fresh
+/// member tree exists at a time. Cache, tools and reports stay outside.
+pub async fn mount_for_modules(out : String, cache : String) -> Int32? {
+  if @env.get_env_var("CAKE_EVAL_SCRATCH") is Some(path) {
+    ignore(scratch_usage(path))
+    return None
+  }
+  guard !out.trim().is_empty() && !cache.trim().is_empty() else {
+    fail("Empty output or cache path")
+  }
+  @fs.mkdir(out, recursive=true, allow_existing=true)
+  @fs.mkdir(cache, recursive=true, allow_existing=true)
+  let cap = disk_limit(available(out).min(available(cache))).min(TARGET_BYTES)
+  // tmpfs rounds up to whole pages. Never pass zero (unlimited).
+  let bytes = (cap / 4096L).max(1L) * 4096L
+  let root = @fs.tmpdir(prefix="cake-eval-scratch")
+  defer @fs.remove(root)
+  let script =
+    #|set -eu
+    #|/usr/bin/mount -t tmpfs -o "mode=0700,nosuid,nodev,size=$1" tmpfs "$2"
+    #|export CAKE_EVAL_SCRATCH="$2"
+    #|shift 2
+    #|exec /usr/bin/setpriv --ambient-caps=-all --inh-caps=-all "$@"
+  let args = @env.args()
+  let result = @process.run(
+    "/usr/bin/unshare",
+    [
+      "--user",
+      "--map-current-user",
+      "--keep-caps",
+      "--mount",
+      "/bin/sh",
+      "-ec",
+      script,
+      "cake-eval",
+      bytes.to_string(),
+      root,
+      @fs.realpath("/proc/self/exe"),
+      ..args[1:],
+    ],
+    accepted_exit_code=_ => true,
+  )
+  Some(result.exit_code)
 }
