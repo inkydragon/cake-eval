@@ -175,6 +175,15 @@ fn safe_log(path : String) -> Bool {
 }
 
 ///|
+fn stage_color(status : String) -> String {
+  if status == "not_run" {
+    "not_run"
+  } else {
+    category(status)
+  }
+}
+
+///|
 fn stage_details(stage : Stage, base : String) -> String {
   let exit = match stage.exit_code {
     Some(code) => "exit \{code}"
@@ -199,13 +208,50 @@ fn stage_details(stage : Stage, base : String) -> String {
     "<pre>\{html(stage.command.join(" "))}\n\{html(stage.diagnosis)}</pre>"
   }
   (
-    $|<section><h4>\{label(stage.name)} · \{label(stage.status)} <code>\{exit}　\{ms}\{generator}</code> \{log}</h4>\{evidence}</section>
+    $|<section><h4><span class="\{stage_color(stage.status)}">\{label(stage.name)} · \{label(stage.status)}</span> <code>\{exit}　\{ms}\{generator}</code> \{log}</h4>\{evidence}</section>
   )
 }
 
 ///|
-fn row(p : Package, i : Int32, source : String, base : String) -> String {
-  let mut flow = ""
+fn flow_step(name : String, status : String, hint : String) -> String {
+  let color = stage_color(status)
+  (
+    $|<span class="step \{color}" role="img" tabindex="0" aria-label="\{label(name)} · \{hint}" data-status="\{hint}">\{label(name)}</span>
+  )
+}
+
+///|
+/// Collapse preparation only in the overview. Never add synthetic evidence
+/// to the expanded stages or the saved result.
+fn install_step(p : Package, run : Run) -> String {
+  let prep = p.stages.filter(s => s.name != "build" && s.name != "test")
+  for stage in prep {
+    if category(stage.status) == "failed" {
+      return flow_step(stage.name, "failed", "失败")
+    }
+  }
+  if prep.is_empty() {
+    if origin(p, run.source) == "synthetic" {
+      return flow_step("install", "not_run", "本地样例，无需安装")
+    }
+    if run.preparation_ms is Some(_) && p.synthetic == Some(false) {
+      return flow_step("install", "passed", "已预先准备")
+    }
+    return flow_step("install", "unknown", "未记录")
+  }
+  if prep.all(s => s.status == "passed") {
+    return flow_step("install", "passed", "通过")
+  }
+  if prep.all(s => s.status == "not_run") {
+    return flow_step("install", "not_run", "未运行")
+  }
+  flow_step("install", "unknown", "未判定")
+}
+
+///|
+fn row(p : Package, i : Int32, run : Run, base : String) -> String {
+  let source = run.source
+  let mut flow = install_step(p, run)
   let mut details = ""
   for stage in p.stages {
     // Older runs used "unknown" for skipped and empty test suites.
@@ -215,8 +261,9 @@ fn row(p : Package, i : Int32, source : String, base : String) -> String {
     } else {
       stage.status
     }
-    let color = if status == "not_run" { "not_run" } else { category(status) }
-    flow += "<span class=\"step \{color}\" title=\"\{label(status)}\">\{label(stage.name)} <small>\{label(status)}</small></span>"
+    if stage.name == "build" || stage.name == "test" {
+      flow += flow_step(stage.name, status, label(status))
+    }
     details += stage_details({ ..stage, status, }, base)
   }
   let ms = match p.elapsed() {
@@ -419,7 +466,7 @@ fn render(run : Run, base : String) -> String {
   }
   let rows = []
   for i, p in run.packages {
-    rows.push(row(p, i, run.source, base))
+    rows.push(row(p, i, run, base))
   }
   let elapsed = match run.elapsed_ms {
     Some(ms) => "评测 \{ms} ms"

@@ -173,7 +173,7 @@ async fn check_browser(root : String, page : String, bin : String) -> Unit {
     create_mode=CreateNew,
   )
   defer @fs.remove(probe)
-  for size in ["1280,960", "390,844"] {
+  for size in ["1280,960", "947,889", "390,844"] {
     let r = @process.run(
       bin,
       [
@@ -210,6 +210,24 @@ let checks =
   #|  assert(location.protocol === 'file:' && !matchMedia('(prefers-color-scheme: dark)').matches, 'light system');
   #|  assert(getComputedStyle(document.body).colorScheme === 'dark', 'dark page');
   #|  assert(visible() === 13 && !document.querySelector('script[src],link[rel=stylesheet]'), 'offline');
+  #|  const steps = [...document.querySelectorAll('.flow .step')];
+  #|  assert(steps.length > 0 && steps.every(s => s.dataset.status && !s.textContent.includes(s.dataset.status) &&
+  #|    s.getAttribute('aria-label') === s.textContent + ' · ' + s.dataset.status), 'compact stage labels');
+  #|  assert(getComputedStyle($('.step.passed')).color !== getComputedStyle($('.step.failed')).color, 'stage colors');
+  #|  document.querySelectorAll('tbody').forEach((row,i) => {
+  #|    const names = [...row.querySelectorAll('.flow .step')].map(s => s.textContent);
+  #|    assert(names.join('-') === (i === 4 ? '获取' : i === 5 ? '解析' : '安装') + '-编译-测试', 'stage order');
+  #|  });
+  #|  assert($('#target-2 .step').dataset.status === '已预先准备', 'prepared module');
+  #|  assert($('#target-8 .step').dataset.status.includes('无需安装'), 'local example');
+  #|  const detailSteps = [...document.querySelectorAll('#details-4 h4 > span')];
+  #|  assert(detailSteps.length === 3 && detailSteps.every((s,i) =>
+  #|    getComputedStyle(s).color === getComputedStyle(document.querySelectorAll('#target-4 .step')[i]).color), 'detail colors');
+  #|  const fetchStep = $('#target-4 .step');
+  #|  assert(fetchStep.textContent === '获取' && fetchStep.dataset.status === '失败', 'fetch stage');
+  #|  fetchStep.focus();
+  #|  assert(getComputedStyle(fetchStep, '::after').content.includes('失败'), 'stage tooltip');
+  #|  fetchStep.blur();
   #|  change($('select'), 'community');
   #|  assert(visible() === 4, 'real');
   #|  change($('select'), 'synthetic');
