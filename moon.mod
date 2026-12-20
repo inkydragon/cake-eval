@@ -1,8 +1,10 @@
 name = "cyhan/cake-eval"
 
-version = "0.2.0"
+version = "0.3.0-dev"
 
 readme = "README.md"
+
+repository = "https://github.com/inkydragon/cake-eval"
 
 license = "MIT OR Apache-2.0"
 
