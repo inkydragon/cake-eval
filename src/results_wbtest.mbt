@@ -80,6 +80,7 @@ test "round trip null fields, count packages and escape text" {
           command: [],
           elapsed_ms: None,
           exit_code: None,
+          reason: None,
           prebuild: None,
           prebuild_ms: None,
           diagnosis: "<img src=x>",
@@ -346,4 +347,38 @@ test "prebuild evidence belongs to the invoking command" {
   }
   assert_true(prebuild_observation("", 0, false) is None)
   assert_true(prebuild_observation("", 0, true) is Some({ status: "passed", }))
+}
+
+///|
+test "prebuild causes require a failed generator, regardless of parent command" {
+  let failed = Some(Prebuild::{ status: "failed", })
+  for
+    (log, code, subject) in [
+      ("/bin/sh: 1: node: not found", "missing_tool", "node"),
+      ("gen-fonts: 115: awk: not found", "missing_tool", "awk"),
+      (
+        "cake-eval:unsupported-moonx=owner/tool@0.2.0", "unsupported_tool", "owner/tool@0.2.0",
+      ),
+      (
+        "1: a/b@RunPrebuild_1:0: input /work/m0/tests/a.mly missing", "missing_input",
+        "/work/m0/tests/a.mly",
+      ),
+      (
+        "Failed to resolve registry dependency `owner/lib` for module `a/b`", "dependency_error",
+        "owner/lib",
+      ),
+    ] {
+    for outcome in ["build_error", "execution_error"] {
+      assert_true(
+        command_reason(outcome, failed, log) == Some(cause(code, subject~)),
+      )
+      assert_true(
+        command_reason(outcome, None, log) == Some(cause("command_failed")),
+      )
+    }
+    assert_true(command_reason("passed", None, log) is None)
+    assert_true(
+      command_reason("timeout", failed, log) == Some(cause("timeout")),
+    )
+  }
 }

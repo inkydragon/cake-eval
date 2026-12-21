@@ -15,6 +15,7 @@ pub struct Stage {
   status : String
   command : Array[String]
   elapsed_ms : Int32?
+  reason : FailureReason?
   prebuild : Prebuild?
   prebuild_ms : Int32?
   exit_code : Int32?
@@ -194,6 +195,7 @@ impl @json.ToJson for Stage with fn to_json(s) {
     "status": s.status,
     "command": s.command,
     "elapsed_ms": nullable(s.elapsed_ms),
+    "reason": nullable(s.reason),
     "prebuild": nullable(s.prebuild),
     "prebuild_ms": nullable(s.prebuild_ms),
     "exit_code": nullable(s.exit_code),

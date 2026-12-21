@@ -134,6 +134,7 @@ fn interrupted(
     evidence[evidence.length() - 1] = {
       ..active,
       status: "failed",
+      reason: Some(cause(code)),
       diagnosis: reason,
       elapsed_ms: Some(remaining),
     }
@@ -147,6 +148,7 @@ fn interrupted(
     evidence.push({
       ..not_run("resources"),
       status: "failed",
+      reason: Some(cause(code)),
       diagnosis: reason,
       elapsed_ms: Some(remaining),
     })

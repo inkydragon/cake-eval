@@ -16,6 +16,7 @@ priv struct Stage {
   status : String
   command : Array[String]
   elapsed_ms : Int32?
+  reason : FailureReason?
   prebuild : Prebuild?
   prebuild_ms : Int32?
   exit_code : Int32?
@@ -124,4 +125,11 @@ fn Package::elapsed(self : Package) -> Int32? {
 #derive(@json.FromJson)
 priv struct Prebuild {
   status : String
+}
+
+///|
+#derive(@json.FromJson)
+priv struct FailureReason {
+  code : String
+  subject : String?
 }

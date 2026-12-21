@@ -218,18 +218,22 @@ test "moon tree manifest failures identify the locked member and retain evidence
   let raw =
     #|{"status":"failure","error":"failed to load `/work/m11/moon.mod`: `exclude` is no longer supported"}
   assert_eq(
-    workspace_diagnosis(raw, members),
+    workspace_diagnosis(raw, members).0,
     "依赖 Milky2018/xml@0.6.1 · failed to load `/work/m11/moon.mod`: `exclude` is no longer supported",
+  )
+  assert_true(
+    workspace_diagnosis(raw, members).1 ==
+    Some(cause("unsupported_manifest", subject="Milky2018/xml@0.6.1")),
   )
   let old = "`moon.mod.json` at '/work/m0' is no longer supported."
   assert_eq(
-    workspace_diagnosis(old, members),
+    workspace_diagnosis(old, members).0,
     "目标 moonbit-community/prettyprinter@0.4.12 · " + old,
   )
   let unknown = "failed to load `/work/m12/moon.mod`"
-  assert_eq(workspace_diagnosis(unknown, members), unknown)
+  assert_eq(workspace_diagnosis(unknown, members).0, unknown)
   assert_eq(
-    workspace_diagnosis("Timeout during workspace", members),
+    workspace_diagnosis("Timeout during workspace", members).0,
     "Timeout during workspace",
   )
 }

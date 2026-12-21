@@ -124,6 +124,7 @@ async fn attempt(
     command: trace.command,
     exit_code: trace.exit,
     elapsed_ms: Some(@runner.elapsed_ms(start)),
+    reason: None,
     prebuild: None,
     prebuild_ms: None,
     diagnosis,
@@ -233,13 +234,11 @@ async fn Resolution::evaluate_entry(
     if !ok {
       let last = stages.length() - 1
       if phase == "workspace" && item.selected is Some(root) {
-        stages[last] = {
-          ..stages[last],
-          diagnosis: workspace_diagnosis(
-            stages[last].diagnosis,
-            [root, ..item.dependencies],
-          ),
-        }
+        let (diagnosis, reason) = workspace_diagnosis(
+          stages[last].diagnosis,
+          [root, ..item.dependencies],
+        )
+        stages[last] = { ..stages[last], diagnosis, reason, }
       }
       let msg = stages[last].diagnosis
       outcome = match phase {
@@ -251,6 +250,9 @@ async fn Resolution::evaluate_entry(
       }
       if msg.has_prefix("Timeout during ") {
         outcome = "timeout"
+      }
+      if stages[last].reason is None {
+        stages[last] = { ..stages[last], reason: Some(cause(outcome)), }
       }
       if (phase == "resolve" || phase == "dependencies") && row.error is None {
         item = { ..item, error: Some(msg), failure: Some(phase), }

@@ -26,6 +26,12 @@ pub struct Counts {
   unsupported : Int32?
 }
 
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub struct FailureReason {
+  code : String
+  subject : String?
+}
+
 pub(all) enum Input {
   Single(String)
   ListFile(String)
@@ -77,6 +83,7 @@ pub struct Stage {
   status : String
   command : Array[String]
   elapsed_ms : Int32?
+  reason : FailureReason?
   prebuild : Prebuild?
   prebuild_ms : Int32?
   exit_code : Int32?

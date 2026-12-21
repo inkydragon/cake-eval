@@ -22,6 +22,13 @@ moon test --target native src/README.mbt.md
 没有任务事件或明确诊断时，`prebuild` 为空。子阶段共用父阶段的日志、耗时和空间统计。
 `prebuild_ms` 只统计已计时的生成器，不能当成所有预构建任务的总耗时。
 
+## 执行阶段与失败原因
+
+`stages[].name` 标识执行的命令或步骤，`status` 标识执行状态，`reason` 记录失败原因。
+例如在测试编译时缺少 Node.js，阶段为 `test`，`prebuild.status` 为 `failed`，
+`reason.code` 为 `missing_tool`，`reason.subject` 为 `node`。
+失败列表按原因归组，目标统计仍使用 `outcome`。旧报告没有原因时沿用原结论。
+
 ## 选择工具链
 
 示例用 `@eval` 导入 CakeEval，见 [moon.pkg](moon.pkg)。评测器和被测工具链可以不同，

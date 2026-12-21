@@ -25,7 +25,10 @@ let build_generator =
   #|cat >/output/moonx <<'SH'
   #|#!/bin/bash
   #|set -eu
-  #|[ "$1" = moonbitlang/yacc@0.7.26 ] || exit 2
+  #|if [ "$1" != moonbitlang/yacc@0.7.26 ]; then
+  #|  printf 'cake-eval:unsupported-moonx=%s\n' "$1" >&2
+  #|  exit 2
+  #|fi
   #|shift
   #|read -r begin _ </proc/uptime
   #|status=0

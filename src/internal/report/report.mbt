@@ -70,6 +70,14 @@ fn label(key : String) -> String {
     "no_tests" => "无测试"
     "skipped" => "全部跳过"
     "not_run" => "未运行"
+    "compiler_diagnostic" => "编译器报错"
+    "command_failed" => "命令执行失败"
+    "unsupported_manifest" => "模块清单不兼容"
+    "manifest_error" => "模块清单加载失败"
+    "missing_tool" => "缺少工具"
+    "unsupported_tool" => "工具或版本不受支持"
+    "missing_input" => "缺少输入文件"
+    "prebuild_error" => "预构建失败"
     "prebuild" => "预构建"
     "build" => "编译"
     "test" => "测试"
@@ -218,6 +226,13 @@ fn stage_details(stage : Stage, base : String) -> String {
     Some(n) => " · 含预构建 \{n} ms"
     None => ""
   }
+  let reason = match stage.reason {
+    Some(r) => {
+      let subject = r.subject.map(v => " · " + html(v)).unwrap_or("")
+      "<div class=\"reason\">原因 · \{label(r.code)}\{subject}</div>"
+    }
+    None => ""
+  }
   let child = match stage.prebuild {
     Some(sub) =>
       "<div class=\"substage \{stage_color(sub.status)}\">↳ 预构建 · \{label(sub.status)}</div>"
@@ -234,7 +249,7 @@ fn stage_details(stage : Stage, base : String) -> String {
     "<pre>\{html(stage.command.join(" "))}\n\{html(stage.diagnosis)}</pre>"
   }
   (
-    $|<section><h4><span class="\{stage_color(stage.status)}">\{label(stage.name)} · \{label(stage.status)}</span> <code>\{exit}　\{ms}\{generator}</code> \{log}</h4>\{child}\{evidence}</section>
+    $|<section><h4><span class="\{stage_color(stage.status)}">\{label(stage.name)} · \{label(stage.status)}</span> <code>\{exit}　\{ms}\{generator}</code> \{log}</h4>\{child}\{reason}\{evidence}</section>
   )
 }
 
@@ -354,17 +369,15 @@ fn failures(run : Run, published : Bool) -> String {
     if !published && category(p.outcome) != "failed" {
       continue
     }
-    if !groups.contains(p.outcome) {
-      groups[p.outcome] = []
-      order.push(p.outcome)
-    }
+    let mut key = p.outcome
     let mut stage = "未定位"
     let mut issue = if published {
       "展开查看阶段详情"
     } else {
       "详见阶段日志"
     }
-    for s in p.stages {
+    // A final resource check can supersede an earlier command failure.
+    for s in p.stages.rev_iter() {
       if s.status == "failed" {
         stage = label(s.name) +
           (if s.prebuild is Some({ status: "failed", }) {
@@ -375,10 +388,20 @@ fn failures(run : Run, published : Bool) -> String {
         if s.diagnosis != "" {
           issue = s.diagnosis.split("\n").collect()[0].to_owned()
         }
+        if s.reason is Some(reason) {
+          key = reason.code
+          if reason.subject is Some(subject) && !issue.contains(subject) {
+            issue = subject + " · " + issue
+          }
+        }
         break
       }
     }
-    groups[p.outcome].push(
+    if !groups.contains(key) {
+      groups[key] = []
+      order.push(key)
+    }
+    groups[key].push(
       (
         $|<a href="#target-\{i}"><b>\{display_name(p,run.source)}</b><span>\{stage}</span><code>\{html(issue)}</code><span>↘</span></a>
       ),

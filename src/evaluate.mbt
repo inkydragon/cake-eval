@@ -32,6 +32,7 @@ fn not_run(name : String) -> Stage {
     command: [],
     elapsed_ms: None,
     exit_code: None,
+    reason: None,
     prebuild: None,
     prebuild_ms: None,
     diagnosis: "",
@@ -117,6 +118,7 @@ async fn evaluate(
       stages.push({
         ..not_run(name),
         status: "failed",
+        reason: Some(cause("timeout")),
         diagnosis: "Time budget exhausted before " + name,
       })
       break
@@ -138,6 +140,11 @@ async fn evaluate(
     } else {
       generator_time(evidence.stderr)
     }
+    let prebuild = prebuild_observation(
+      evidence.stderr,
+      result.exit_code,
+      prebuild_ms is Some(_),
+    )
     tests = assessment.tests
     outcome = assessment.outcome
     stages[stages.length() - 1] = {
@@ -150,11 +157,8 @@ async fn evaluate(
       command,
       elapsed_ms: Some(elapsed),
       exit_code: Some(result.exit_code),
-      prebuild: prebuild_observation(
-        evidence.stderr,
-        result.exit_code,
-        prebuild_ms is Some(_),
-      ),
+      prebuild,
+      reason: command_reason(outcome, prebuild, evidence.stderr),
       prebuild_ms,
       diagnosis: if result.truncated {
         assessment.diagnosis + " [日志已截断，保留首尾]"

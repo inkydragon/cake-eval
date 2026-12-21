@@ -79,6 +79,7 @@ test "only preparation stages participate in the installation summary" {
       status: "not_run",
       command: [],
       elapsed_ms: None,
+      reason: None,
       prebuild: None,
       prebuild_ms: None,
       exit_code: None,
@@ -173,4 +174,32 @@ test "nested prebuild shares the parent log and does not add to elapsed time" {
   assert_eq(p.elapsed(), Some(500))
   assert_true(row(p, 0, run, "").contains("预构建 · 失败"))
   assert_true(failures(run, false).contains("编译 / 预构建"))
+}
+
+///|
+test "group failures by cause across commands without changing outcomes" {
+  let run = decode(
+    (
+      #|{"source":"community","backend":"wasm-gc","started_ms":"0","toolchain":"moon","packages":[
+      #|{"name":"a","path":"a","outcome":"build_error","stages":[{"name":"build","status":"failed","command":[],"diagnosis":"missing","reason":{"code":"missing_tool","subject":"<node>"}}]},
+      #|{"name":"b","path":"b","outcome":"execution_error","stages":[{"name":"test","status":"failed","command":[],"diagnosis":"missing","reason":{"code":"missing_tool","subject":"awk"}}]}]}
+    ),
+  )
+  let list = failures(run, false)
+  assert_true(list.contains("缺少工具 <small>2</small>"))
+  assert_true(list.contains("&lt;node&gt;"))
+  assert_true(
+    row(run.packages[0], 0, run, "").contains(
+      "原因 · 缺少工具 · &lt;node&gt;",
+    ),
+  )
+  assert_eq(summarize(run).counts["failed"], 2)
+  let r : Redactor = { paths: [], }
+  let p = run.packages[0]
+  let stage = {
+    ..p.stages[0],
+    reason: Some({ code: "missing_input", subject: Some("/home/foreign/file"), }),
+  }
+  let clean = r.target({ ..p, stages: [stage], })
+  assert_false(row(clean, 0, run, "").contains("/home/foreign"))
 }

@@ -423,7 +423,10 @@ fn verify_workspace(text : String, archives : Array[Archive]) -> Unit raise {
 ///|
 /// Decode moon tree failures without changing the raw command log. Match a
 /// complete member path so m1 cannot accidentally identify m11.
-fn workspace_diagnosis(raw : String, members : Array[Archive]) -> String {
+fn workspace_diagnosis(
+  raw : String,
+  members : Array[Archive],
+) -> (String, FailureReason?) {
   let parsed = @json.parse(raw) catch { _ => Json::null() }
   let message = match parsed {
     { "status": "failure", "error": String(error), .. } => error
@@ -435,8 +438,16 @@ fn workspace_diagnosis(raw : String, members : Array[Archive]) -> String {
       message.contains(dir + "/moon.mod.json`") ||
       message.contains("`moon.mod.json` at '" + dir + "'") {
       let role = if i == 0 { "目标" } else { "依赖" }
-      return role + " " + archive.spec() + " · " + message
+      let code = if message.contains("is no longer supported") {
+        "unsupported_manifest"
+      } else {
+        "manifest_error"
+      }
+      return (
+        role + " " + archive.spec() + " · " + message,
+        Some(cause(code, subject=archive.spec())),
+      )
     }
   }
-  message
+  (message, None)
 }

@@ -129,6 +129,10 @@ fn Redactor::target(self : Redactor, p : Package) -> Package {
       ..s,
       name: self.field(s.name),
       status: self.field(s.status),
+      reason: s.reason.map(r => {
+        code: self.field(r.code),
+        subject: r.subject.map(v => self.field(v)),
+      }),
       command: [],
       diagnosis: self.field(s.diagnosis),
       log: None,
