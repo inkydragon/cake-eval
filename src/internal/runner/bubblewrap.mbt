@@ -1,12 +1,14 @@
 ///|
 /// Isolate PID, network and filesystem views. Never bind the user's entire
 /// Moon home: it can contain registry credentials.
-fn isolation(disk_bytes~ : Int64 = TARGET_BYTES) -> Array[String] {
+fn isolation(
+  disk_bytes~ : Int64 = @policy.DEFAULT_TARGET_DISK_BYTES,
+) -> Array[String] {
   [
     "/usr/bin/prlimit",
-    "--cpu=300",
-    "--fsize=" + (disk_bytes * 3L / 5L).to_string(),
-    "--nofile=512",
+    "--cpu=" + @policy.CPU_TIME_SECONDS.to_string(),
+    "--fsize=" + (disk_bytes * @policy.FILE_SIZE_PERCENT / 100L).to_string(),
+    "--nofile=" + @policy.OPEN_FILE_LIMIT.to_string(),
     "--core=0",
     "--",
     "/usr/bin/bwrap",
@@ -33,7 +35,7 @@ fn isolation(disk_bytes~ : Int64 = TARGET_BYTES) -> Array[String] {
     "--dev",
     "/dev",
     "--size",
-    "536870912",
+    @policy.SANDBOX_TMP_BYTES.to_string(),
     "--tmpfs",
     "/tmp",
     "--setenv",
@@ -49,7 +51,10 @@ fn isolation(disk_bytes~ : Int64 = TARGET_BYTES) -> Array[String] {
 }
 
 ///|
-fn sandbox(moon : String, disk_bytes~ : Int64 = TARGET_BYTES) -> Array[String] {
+fn sandbox(
+  moon : String,
+  disk_bytes~ : Int64 = @policy.DEFAULT_TARGET_DISK_BYTES,
+) -> Array[String] {
   let home = @path.Path(moon).dirname().dirname().to_string()
   [
     ..isolation(disk_bytes~),
@@ -157,7 +162,7 @@ pub fn prepare_tools(
   files : Array[(String, String)],
   output : String,
   script : String,
-  disk_bytes~ : Int64 = TARGET_BYTES,
+  disk_bytes~ : Int64 = @policy.DEFAULT_TARGET_DISK_BYTES,
 ) -> Command {
   isolated(
     [..sandbox(moon, disk_bytes~), ..inputs(files), "--bind", output, "/output"],
@@ -192,7 +197,7 @@ pub fn Workspace::moon(
   moon : String,
   args : Array[String],
   tools? : String,
-  disk_bytes~ : Int64 = TARGET_BYTES,
+  disk_bytes~ : Int64 = @policy.DEFAULT_TARGET_DISK_BYTES,
 ) -> Command {
   let prefix = sandbox(moon, disk_bytes~)
   if tools is Some(path) {

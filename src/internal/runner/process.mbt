@@ -121,7 +121,12 @@ async fn timed(
     let child = @process.spawn(
       group,
       "/usr/bin/timeout",
-      ["--verbose", "--kill-after=1s", duration, ..command],
+      [
+        "--verbose",
+        "--kill-after=" + @policy.KILL_GRACE_SECONDS.to_string() + "s",
+        duration,
+        ..command,
+      ],
       cwd~,
       stdin=Empty,
       inherit_env=false,

@@ -23,27 +23,17 @@ pub fn Budget::remaining(self : Budget) -> Int32 {
 }
 
 ///|
-pub const TARGET_MS : Int32 = 300000
-
-///|
-pub const TARGET_BYTES : Int64 = 104857600L
-
-///|
-pub const MAX_TARGET_MIB : Int32 = 10240
-
-///|
-pub const RUN_MS : Int32 = 3600000
-
-///|
 pub fn disk_limit(available : Int64) -> Int64 {
   // Cap before multiplying, even for very large volumes.
-  let cap = MAX_TARGET_MIB.to_int64() * 1048576L
-  (available.min(cap * 2L) * 9L / 10L).min(cap)
+  let cap = @policy.MAX_RUN_DISK_BYTES
+  (available.min(cap * 2L) * @policy.AVAILABLE_DISK_PERCENT / 100L).min(cap)
 }
 
 ///|
 pub async fn available(path : String) -> Int64 {
-  let stat = host(["/usr/bin/stat", "-f", "-c", "%a %S", "--", path]).run(5000)
+  let stat = host(["/usr/bin/stat", "-f", "-c", "%a %S", "--", path]).run(
+    @policy.STAT_TIMEOUT_MS,
+  )
   guard stat.exit_code == 0 &&
     stat.stdout_text().trim().split_once(" ") is Some((count, size)) else {
     fail("Cannot read free space: " + stat.stderr_text())
@@ -56,8 +46,8 @@ pub async fn available(path : String) -> Int64 {
 /// disappear during a build. Retry the snapshot on transient traversal errors.
 pub async fn usage(paths : Array[String]) -> Int64 {
   let cmd = host(["/usr/bin/du", "-sc", "-B1", "--", ..paths])
-  for i in 0..<3 {
-    let result = cmd.run(10000)
+  for i in 0..<@policy.DISK_SAMPLE_ATTEMPTS {
+    let result = cmd.run(@policy.USAGE_TIMEOUT_MS)
     if result.exit_code == 0 && !result.truncated {
       let lines = result.stdout_text().trim().split("\n").collect()
       guard lines[lines.length() - 1].split_once("\t") is Some((size, _)) else {
@@ -65,7 +55,7 @@ pub async fn usage(paths : Array[String]) -> Int64 {
       }
       return @string.parse_int64(size)
     }
-    if i == 2 {
+    if i + 1 == @policy.DISK_SAMPLE_ATTEMPTS {
       fail("Cannot measure disk usage: " + result.stderr_text())
     }
   }
@@ -76,7 +66,7 @@ pub async fn usage(paths : Array[String]) -> Int64 {
 /// Inspect the dedicated mount, including unlinked files still held open.
 pub async fn scratch_usage(path : String, max_bytes~ : Int64) -> (Int64, Int64) {
   let stat = host(["/usr/bin/stat", "-f", "-c", "%T %b %a %S", "--", path]).run(
-    5000,
+    @policy.STAT_TIMEOUT_MS,
   )
   guard stat.exit_code == 0 &&
     stat.stdout_text().trim().split(" ").collect()

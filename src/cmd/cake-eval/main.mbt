@@ -71,12 +71,16 @@ fn command() -> @argparse.Command {
           ),
           OptionArg(
             "target-disk-mib",
-            default_values=[(@runner.TARGET_BYTES / 1048576L).to_string()],
-            about="每个目标的工作区上限（整数 MiB，1–10240），整批预算仍生效",
+            default_values=[
+              (@policy.DEFAULT_TARGET_DISK_BYTES / 1048576L).to_string(),
+            ],
+            about="每个目标的工作区上限（整数 MiB，1–\{@policy.MAX_TARGET_DISK_MIB}），整批预算仍生效",
           ),
           OptionArg(
             "target-timeout",
-            default_values=[(@runner.TARGET_MS / 1000).to_string()],
+            default_values=[
+              (@policy.DEFAULT_TARGET_TIMEOUT_MS / 1000).to_string(),
+            ],
             about="单目标总时限（正整数秒），包含安装、编译和测试",
           ),
           OptionArg(

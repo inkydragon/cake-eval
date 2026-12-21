@@ -20,7 +20,7 @@ pub async fn run(
   let deadline = if unlimited {
     None
   } else {
-    Some(@runner.budget(@runner.RUN_MS))
+    Some(@runner.budget(@policy.DEFAULT_RUN_TIMEOUT_MS))
   }
   let paths = inputs(input)
   let batch = start_batch(input, stage, out, paths, deadline, limits~)
@@ -46,7 +46,7 @@ async fn execute(
     probes,
     batch.limits,
     batch.limit,
-    batch.deadline.map(_ => @runner.RUN_MS),
+    batch.deadline.map(_ => @policy.DEFAULT_RUN_TIMEOUT_MS),
   )
   let toolchain = environment.toolchain
   let rows = if input is Modules(file, _, _) {

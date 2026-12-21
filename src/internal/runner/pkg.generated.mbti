@@ -6,14 +6,6 @@ import {
 }
 
 // Values
-pub const MAX_TARGET_MIB : Int32 = 10240
-
-pub const RUN_MS : Int32 = 3600000
-
-pub const TARGET_BYTES : Int64 = 104857600
-
-pub const TARGET_MS : Int32 = 300000
-
 pub async fn available(String) -> Int64
 
 pub fn budget(Int32) -> Budget

@@ -69,7 +69,7 @@ async fn start_batch(
     stop: None,
   }
   let time = if deadline is Some(_) {
-    @runner.RUN_MS.to_string()
+    @policy.DEFAULT_RUN_TIMEOUT_MS.to_string()
   } else {
     "unlimited"
   }
@@ -160,7 +160,7 @@ async fn Batch::target(
         @async.with_task_group() <| group => {
           group.spawn_bg(no_wait=true, () => {
             while true {
-              @async.sleep(250)
+              @async.sleep(@policy.DISK_POLL_INTERVAL_MS)
               if self.check_disk(meter) is Some(reason) {
                 stopped = Some(reason)
                 group.return_immediately()
@@ -179,7 +179,11 @@ async fn Batch::target(
   if completed is None {
     let batch = left <= self.limits.timeout_ms
     let code : Outcome = if batch { RunTimeout } else { TargetTimeout }
-    let limit = if batch { @runner.RUN_MS } else { self.limits.timeout_ms }
+    let limit = if batch {
+      @policy.DEFAULT_RUN_TIMEOUT_MS
+    } else {
+      self.limits.timeout_ms
+    }
     let used = if batch {
       limit - left + @runner.elapsed_ms(start)
     } else {

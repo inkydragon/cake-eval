@@ -1,0 +1,43 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cyhan/cake-eval/internal/policy"
+
+// Values
+pub const AVAILABLE_DISK_PERCENT : Int64 = 90
+
+pub const CPU_TIME_SECONDS : Int32 = 300
+
+pub const DEFAULT_RUN_TIMEOUT_MS : Int32 = 3_600_000
+
+pub const DEFAULT_TARGET_DISK_BYTES : Int64 = 104_857_600
+
+pub const DEFAULT_TARGET_TIMEOUT_MS : Int32 = 300_000
+
+pub const DISK_POLL_INTERVAL_MS : Int32 = 250
+
+pub const DISK_SAMPLE_ATTEMPTS : Int32 = 3
+
+pub const FILE_SIZE_PERCENT : Int64 = 60
+
+pub const KILL_GRACE_SECONDS : Int32 = 1
+
+pub const MAX_RUN_DISK_BYTES : Int64 = 10_737_418_240
+
+pub const MAX_TARGET_DISK_MIB : Int32 = 10_240
+
+pub const MAX_TARGET_SECONDS : Int32 = 2_147_483
+
+pub const OPEN_FILE_LIMIT : Int32 = 512
+
+pub const SANDBOX_TMP_BYTES : Int64 = 536_870_912
+
+pub const STAT_TIMEOUT_MS : Int32 = 5_000
+
+pub const USAGE_TIMEOUT_MS : Int32 = 10_000
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
