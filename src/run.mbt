@@ -119,7 +119,7 @@ async fn execute(
   let mut cache_state = None
   if input is Modules(_, cache, _) {
     let begin = @bench.monotonic_clock_start()
-    run_modules(moon, toolchain, rows, cache, out, record, batch)
+    run_modules(moon, toolchain, plan, rows, cache, out, record, batch)
     community_ms = Some(@runner.elapsed_ms(begin))
   }
   if input is Mvp(cache) {
@@ -127,7 +127,7 @@ async fn execute(
     prepared = Some(state)
     cache_state = Some(cache_kind)
     let begin = @bench.monotonic_clock_start()
-    for target in targets {
+    for i, target in targets {
       if batch.stop is Some(_) {
         break
       }
@@ -135,7 +135,7 @@ async fn execute(
         fail("Expected prepared workspace")
       }
       record(
-        batch.target(target.name, work.directory(), meter => {
+        batch.target(plan.targets[i], work.directory(), meter => {
           meter.stages.push({
             ..@model.observation(Install, 0),
             elapsed_ms: Some(0),
@@ -146,38 +146,27 @@ async fn execute(
     }
     community_ms = Some(@runner.elapsed_ms(begin))
   }
-  if input is Controlled || input is Mvp(_) || input is Modules(_, _, true) {
-    for scenario in ["fetch", "dependency", "install"] {
-      if batch.stop is Some(_) {
-        break
-      }
-      let dir = @fs.realpath(out) + "/probe-\{packages.length()}"
-      @fs.mkdir(dir, allow_existing=false)
-      defer @fs.remove(dir, recursive=true)
-      record(
-        batch.target(
-          scenario + "-error",
-          dir,
-          meter => registry_probe(moon, scenario, dir, meter),
-          synthetic=true,
-        ),
-      )
-    }
-  }
-  for path in paths {
+  for scheduled in plan.targets[modules.length():] {
     if batch.stop is Some(_) {
       break
     }
-    let target = local_target(path)
-    record(
-      batch.target(
-        target.name,
-        path,
-        meter => evaluate(moon, target, meter~),
-        synthetic=true,
-        scope="package",
-      ),
-    )
+    if scheduled.probe is Some(scenario) {
+      let dir = @fs.realpath(out) + "/probe-\{scheduled.id}"
+      @fs.mkdir(dir, allow_existing=false)
+      defer @fs.remove(dir, recursive=true)
+      record(
+        batch.target(scheduled, dir, meter => {
+          registry_probe(moon, scenario, dir, meter)
+        }),
+      )
+    } else {
+      let target = local_target(scheduled.request)
+      record(
+        batch.target(scheduled, target.path, meter => {
+          evaluate(moon, target, meter~)
+        }),
+      )
+    }
   }
   let final_header : Run = {
     ..header,

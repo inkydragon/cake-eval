@@ -75,6 +75,7 @@ pub(all) struct Plan {
 
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct Target {
+  probe : String?
   id : Int32
   request : String
   synthetic : Bool

@@ -280,6 +280,7 @@ async fn Resolution::evaluate_entry(
 async fn run_modules(
   moon : String,
   toolchain : String,
+  plan : @plan.Plan,
   rows : Array[LockedModule],
   cache : String,
   out : String,
@@ -297,7 +298,8 @@ async fn run_modules(
     if batch.stop is Some(_) {
       break
     }
-    let bin = @fs.realpath(out) + "/tools-\{i}"
+    let scheduled = plan.targets[i]
+    let bin = @fs.realpath(out) + "/tools-\{scheduled.id}"
     @fs.mkdir(bin)
     defer @fs.remove(bin, recursive=true)
     let resolver : Resolution = {
@@ -311,14 +313,17 @@ async fn run_modules(
     defer work.close()
     let mut entry = row
     let pkg = batch.target(
-      row.requested,
+      scheduled,
       work.directory(),
       meter => {
         resolver.evaluate_entry(
           row,
           work,
           resolved => {
-            @store.put(@store.target(batch.out, i) + "/lock.json", resolved)
+            @store.put(
+              @store.target(batch.out, scheduled.id) + "/lock.json",
+              resolved,
+            )
             entry = resolved
           },
           meter~,

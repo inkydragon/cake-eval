@@ -85,13 +85,16 @@ async fn fixture(
   let base = root + "/case-\{id}"
   @fs.mkdir(base)
   let batch = start_batch(Controlled, base, base, [], None)
-  batch.next = id
   let pkg = batch.target(
-    target.name,
+    {
+      id,
+      request: target.name,
+      scope: "package",
+      synthetic: true,
+      probe: None,
+    },
     target.path,
     meter => evaluate(tool, target, meter~, budget_ms~),
-    synthetic=true,
-    scope="package",
   )
   for name in @fs.readdir(base + "/logs") {
     @fs.rename(base + "/logs/" + name, root + "/logs/" + name)

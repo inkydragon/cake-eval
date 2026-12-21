@@ -392,6 +392,8 @@ pub async fn inputs(input : Input) -> Array[String] {
 /// An input position is unique within this plan even for duplicate requests.
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct Target {
+  // Present only for the three controlled registry requests.
+  probe : String?
   id : Int32
   request : String
   synthetic : Bool
@@ -412,19 +414,19 @@ pub fn schedule(
   paths : Array[String],
 ) -> Plan {
   let targets : Array[Target] = []
-  fn add(request : String, synthetic : Bool, scope : String) {
-    targets.push({ id: targets.length(), request, synthetic, scope, })
+  fn add(request : String, synthetic : Bool, scope : String, probe : String?) {
+    targets.push({ id: targets.length(), request, synthetic, scope, probe, })
   }
   for spec in modules {
-    add(spec, false, "module")
+    add(spec, false, "module", None)
   }
   if probes {
     for name in ["fetch", "dependency", "install"] {
-      add(name + "-error", true, "module")
+      add(name + "-error", true, "module", Some(name))
     }
   }
   for path in paths {
-    add(path, true, "package")
+    add(path, true, "package", None)
   }
   { format: 1, targets, }
 }

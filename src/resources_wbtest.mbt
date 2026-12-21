@@ -11,12 +11,26 @@ async test "deadlines cancel active commands and record which scope stopped" {
     fail("deadline did not cancel child")
   }
   let start = @bench.monotonic_clock_start()
-  let one = single.target("slow", stage, slow)
+  let one = single.target(
+    { id: 0, request: "slow", scope: "module", synthetic: false, probe: None, },
+    stage,
+    slow,
+  )
   assert_eq(one.outcome.key(), "target_timeout")
   assert_true(single.stop is None)
   assert_eq(one.limits.unwrap().timeout_ms, 100)
   let limited = { ..single, deadline: Some(@runner.budget(100)), }
-  let two = limited.target("second", stage, slow)
+  let two = limited.target(
+    {
+      id: 1,
+      request: "second",
+      scope: "module",
+      synthetic: false,
+      probe: None,
+    },
+    stage,
+    slow,
+  )
   assert_eq(two.outcome.key(), "run_timeout")
   assert_true(limited.stop is Some(_))
   assert_true(two.limits.unwrap().timeout_ms <= 100)
@@ -35,19 +49,23 @@ async test "disk limit cancels in-flight work and saves a partial report" {
   @fs.mkdir(stage)
   let initial = start_batch(Controlled, stage, root, [], None)
   let batch = { ..initial, limit: 65536L, }
-  let item = batch.target("disk", stage, meter => {
-    let stages = meter.stages
-    stages.push({
-      ..@model.observation(Build, 0),
-      exit_code: Some(0),
-      elapsed_ms: Some(5),
-      notes: "build",
-    })
-    stages.push(@model.observation(Test, 0))
-    @fs.write_binary(stage + "/payload", Bytes::make(131072, 1))
-    @async.sleep(3000)
-    fail("watchdog did not cancel")
-  })
+  let item = batch.target(
+    { id: 0, request: "disk", scope: "module", synthetic: false, probe: None, },
+    stage,
+    meter => {
+      let stages = meter.stages
+      stages.push({
+        ..@model.observation(Build, 0),
+        exit_code: Some(0),
+        elapsed_ms: Some(5),
+        notes: "build",
+      })
+      stages.push(@model.observation(Test, 0))
+      @fs.write_binary(stage + "/payload", Bytes::make(131072, 1))
+      @async.sleep(3000)
+      fail("watchdog did not cancel")
+    },
+  )
   assert_eq(item.outcome.key(), "run_disk_limit")
   assert_true(
     item.stages
@@ -154,10 +172,20 @@ async test "cancellation seals the active preparation step and journal" {
     None,
     limits=target_limits(timeout_seconds=1),
   )
-  let pkg = batch.target("owner/module", dir, meter => {
-    meter.stages.push(@model.observation(Install, 0, step=Fetch))
-    ignore(meter.session.run(@runner.host(["/bin/sleep", "5"]), 8000))
-  })
+  let pkg = batch.target(
+    {
+      id: 0,
+      request: "owner/module",
+      scope: "module",
+      synthetic: false,
+      probe: None,
+    },
+    dir,
+    meter => {
+      meter.stages.push(@model.observation(Install, 0, step=Fetch))
+      ignore(meter.session.run(@runner.host(["/bin/sleep", "5"]), 8000))
+    },
+  )
   assert_true(
     pkg.termination is Some({ code: TargetTimeout, stage: Some(Install), .. }),
   )

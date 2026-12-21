@@ -10,7 +10,6 @@ priv struct Batch {
   mut stop : String?
   out : String
   stage : String
-  mut next : Int32
 }
 
 ///|
@@ -62,7 +61,6 @@ async fn start_batch(
     log,
     out,
     stage,
-    next: 0,
     roots,
     deadline,
     limits,
@@ -128,16 +126,12 @@ async fn Batch::check_disk(self : Batch, meter : Meter) -> Termination? {
 /// group. A final snapshot catches short commands between monitor samples.
 async fn Batch::target(
   self : Batch,
-  name : String,
+  target : @plan.Target,
   dir : String,
   action : async (Meter) -> Unit,
   external~ : Bool = false,
-  synthetic~ : Bool = false,
-  scope~ : String = "module",
 ) -> Package {
-  let id = self.next
-  self.next += 1
-  let target : @plan.Target = { id, request: name, synthetic, scope, }
+  let { id, request: name, synthetic, scope, .. } = target
   let evidence = @store.begin(self.out, id, target)
   let start = @bench.monotonic_clock_start()
   let left = self.deadline
