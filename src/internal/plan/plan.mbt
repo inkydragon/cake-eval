@@ -62,7 +62,8 @@ pub(all) struct LockedModule {
   selected : Archive?
   source_dir : String?
   dependencies : Array[Archive]
-  tools : Array[Archive]
+  // None until manifests have been scanned. Some([]) locks an empty set.
+  tools : Array[Tool]?
   error : String?
   failure : @model.StepKind?
 }
@@ -155,13 +156,8 @@ pub fn Archive::validate(self : Archive) -> Unit raise {
 }
 
 ///|
-pub fn generator_for(archives : Array[Archive]) -> Array[Archive] {
-  if archives.any(a => a.spec() == "moonbitlang/lexer@0.4.5") {
-    bootstrap
-  } else {
-    []
-  }
-}
+/// Version 3 distinguishes published Wasm assets from source ZIPs.
+pub const LOCK_FORMAT = 3
 
 ///|
 pub fn read_modules(text : String) -> Array[LockedModule] raise {
@@ -173,13 +169,15 @@ pub fn read_modules(text : String) -> Array[LockedModule] raise {
       selected: None,
       source_dir: None,
       dependencies: [],
-      tools: [],
+      tools: None,
       error: None,
       failure: None,
     })
   } else {
     let lock : ModuleLock = @json.from_json(data)
-    guard lock.format == 2 else { fail("Unsupported modules.lock.json format") }
+    guard lock.format == LOCK_FORMAT else {
+      fail("Unsupported modules.lock.json format")
+    }
     for item in lock.modules {
       let (name, v) = module_spec(item.requested)
       guard (item.error is Some(_)) == (item.failure is Some(_)) else {
@@ -206,8 +204,13 @@ pub fn read_modules(text : String) -> Array[LockedModule] raise {
           }
           names[dep.name] = true
         }
-        guard item.tools == generator_for([a, ..item.dependencies]) else {
-          fail("Lock tool mismatch")
+        let requests : Map[String, Bool] = Map([])
+        for t in item.tools.unwrap_or([]) {
+          t.validate()
+          guard !requests.contains(t.requested) else {
+            fail("Duplicate tool request")
+          }
+          requests[t.requested] = true
         }
       } else if item.error is None {
         fail("Missing locked version")

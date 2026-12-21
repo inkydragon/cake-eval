@@ -7,11 +7,11 @@ import {
 }
 
 // Values
+pub const LOCK_FORMAT : Int32 = 3
+
 pub let bootstrap : Array[Archive]
 
 pub let community : Array[Archive]
-
-pub fn generator_for(Array[Archive]) -> Array[Archive]
 
 pub fn graph_dependencies(String, Archive) -> Array[String] raise
 
@@ -57,7 +57,7 @@ pub(all) struct LockedModule {
   selected : Archive?
   source_dir : String?
   dependencies : Array[Archive]
-  tools : Array[Archive]
+  tools : Array[Tool]?
   error : String?
   failure : @model.StepKind?
 }

@@ -7,7 +7,12 @@ pub fn check_success(result : @runner.Capture, action : String) -> Unit raise {
 
 ///|
 pub async fn download(archive : Archive, trace? : Trace) -> Bytes {
-  let command = @runner.downloader([
+  fetch_bytes("/user/\{archive.name}/\{archive.version}.zip", trace?)
+}
+
+///|
+fn transfer(path : String) -> @runner.Command {
+  @runner.downloader([
     "/usr/bin/curl",
     "-qfsSL",
     "--proto",
@@ -20,8 +25,13 @@ pub async fn download(archive : Archive, trace? : Trace) -> Bytes {
     @policy.DOWNLOAD_ATTEMPT_SECONDS.to_string(),
     "--max-filesize",
     @policy.MAX_ARCHIVE_BYTES.to_string(),
-    @policy.DOWNLOAD_ROOT + "/user/\{archive.name}/\{archive.version}.zip",
+    @policy.DOWNLOAD_ROOT + path,
   ])
+}
+
+///|
+async fn fetch_bytes(path : String, trace? : Trace) -> Bytes {
+  let command = transfer(path)
   let result = if trace is Some(t) {
     t.session.run(
       command,
@@ -34,7 +44,7 @@ pub async fn download(archive : Archive, trace? : Trace) -> Bytes {
   if trace is Some(t) && result.expired() {
     t.expired = true
   }
-  check_success(result, "Download " + archive.name)
+  check_success(result, "Download " + path)
   result.stdout
 }
 

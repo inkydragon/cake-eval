@@ -116,7 +116,10 @@ pub async fn probe(moon : String) -> Map[String, String] {
 /// even when reconstructed from the same pinned source archives.
 pub async fn tool_digests(dir : String) -> Map[String, String] {
   let result : Map[String, String] = Map([])
-  for name in ["moonx", "stage", "yacc.wasm"] {
+  for name in @fs.readdir(dir) {
+    if name == "assets" {
+      continue
+    }
     let path = dir + "/" + name
     guard @fs.kind(path, follow_symlink=false) == Regular else {
       fail("Unexpected tool file: " + name)

@@ -1,5 +1,5 @@
 ///|
-using @plan {community, bootstrap, read_modules, type ModuleLock}
+using @plan {community, read_modules, type ModuleLock}
 
 ///|
 async test "an interruption after resolution preserves the replayable graph" {
@@ -50,13 +50,17 @@ async test "an interruption after resolution preserves the replayable graph" {
   ) catch {
     _ => ()
   }
-  let lock : ModuleLock = { format: 2, toolchain: "moon", modules: [partial], }
+  let lock : ModuleLock = {
+    format: @plan.LOCK_FORMAT,
+    toolchain: "moon",
+    modules: [partial],
+  }
   let restored = read_modules(@json.ToJson::to_json(lock).stringify())[0]
   assert_true(restored.selected == Some(root))
   assert_true(restored.failure == Some(Dependencies))
   assert_true(saved.selected == Some(root))
   assert_true(saved.dependencies == [community[2]])
-  assert_true(saved.tools == bootstrap)
+  assert_true(saved.tools is None)
   assert_true(saved.failure is None)
   assert_false(@fs.exists(dir + "/logs/0-fetch.log"))
 }

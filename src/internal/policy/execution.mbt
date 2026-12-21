@@ -59,5 +59,5 @@ pub const DOWNLOAD_RETRIES = 2
 pub const DOWNLOAD_CONCURRENCY = 3
 
 ///|
-/// Compressed source size limit, independent of the workspace budget.
+/// Per-download source ZIP or tool Wasm limit, independent of the workspace budget.
 pub const MAX_ARCHIVE_BYTES = 33_554_432

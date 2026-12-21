@@ -2,7 +2,6 @@
 using @plan {
   type Archive,
   type LockedModule,
-  generator_for,
   module_spec,
   verify_workspace,
   root_packages,
@@ -92,31 +91,6 @@ async fn Resolution::fetch(
 }
 
 ///|
-async fn Resolution::install(
-  self : Resolution,
-  tools : Array[Archive],
-  trace : Trace,
-  disk_bytes~ : Int64,
-) -> Unit {
-  if !tools.is_empty() && !@fs.exists(self.bin + "/.ready") {
-    let files = tools.map(a => (self.file(a), a.short() + ".zip"))
-    ignore(
-      trace.exec(
-        @runner.prepare_tools(
-          self.moon,
-          files,
-          self.bin,
-          build_generator,
-          disk_bytes~,
-        ),
-        @policy.TOOL_BUILD_TIMEOUT_MS,
-      ),
-    )
-    @fs.write_text(self.bin + "/.ready", "ok")
-  }
-}
-
-///|
 async fn Resolution::extract(
   self : Resolution,
   archives : Array[Archive],
@@ -192,18 +166,16 @@ async fn Resolution::evaluate_entry(
 
   meter.name = name
   meter.path = row.requested
+  let mut needs_adapter = false
   let phases : Array[StepKind] = [
     Resolve,
     Dependencies,
     Fetch,
-    Tools,
     Extract,
     Workspace,
+    Tools,
   ]
   for step in phases {
-    if step == Tools && item.tools.is_empty() {
-      continue
-    }
     let ok = attempt(meter, step, trace => {
       if row.failure == Some(step) {
         fail(row.error.unwrap_or("Unresolved lock entry"))
@@ -219,17 +191,12 @@ async fn Resolution::evaluate_entry(
               ..item,
               selected: Some(m.archive),
               source_dir: m.source_dir,
-              tools: generator_for([m.archive]),
             }
           }
         Dependencies => {
           if meta is Some(m) {
             let deps = self.dependencies(m, trace)
-            item = {
-              ..item,
-              dependencies: deps,
-              tools: generator_for([m.archive, ..deps]),
-            }
+            item = { ..item, dependencies: deps, }
           }
           trace.log.write_string(
             "Dependencies: " +
@@ -238,16 +205,17 @@ async fn Resolution::evaluate_entry(
           )
         }
         Fetch =>
-          self.fetch(
-            [item.selected.unwrap(), ..item.dependencies, ..item.tools],
-            trace,
+          self.fetch([item.selected.unwrap(), ..item.dependencies], trace)
+        Tools => {
+          let lines = trace.exec(
+            work.tool_commands(disk_bytes=meter.budget.limits.disk_bytes),
+            @policy.WORKSPACE_CHECK_MS,
           )
-        Tools =>
-          self.install(
-            item.tools,
-            trace,
-            disk_bytes=meter.budget.limits.disk_bytes,
-          )
+          let requests = discover(lines)
+          let resolved = self.install(requests, item.tools, trace)
+          item = { ..item, tools: Some(resolved), }
+          needs_adapter = !requests.is_empty()
+        }
         Extract =>
           self.extract(
             [item.selected.unwrap(), ..item.dependencies],
@@ -308,14 +276,14 @@ async fn Resolution::evaluate_entry(
     }
     // A budget cancellation during fetch, build or test never returns a Package
     // from this function. Persist the resolved graph before starting those stages.
-    if step == Dependencies || (step == Resolve && !ok) {
+    if step == Tools || step == Dependencies || (step == Resolve && !ok) {
       save_lock(item)
     }
     if !ok {
       return None
     }
   }
-  let tools = if item.tools.is_empty() { None } else { Some(self.bin) }
+  let tools = if !needs_adapter { None } else { Some(self.bin) }
   Some({ tools, options: [..paths, @policy.FROZEN_FLAG], })
 }
 

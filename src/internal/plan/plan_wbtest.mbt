@@ -61,23 +61,26 @@ test "package selection is scoped to the module and respects source directories"
 }
 
 ///|
-test "locked archives keep exact versions, digests and known generator pins" {
+test "locked archives keep exact versions, digests and independent tool pins" {
   let row = read_modules("[\"moonbitlang/lexer@0.4.5\"]")[0]
+  let tools : Array[Tool] = [
+    { requested: "a/tool@1.2.0", version: "1.2.0", checksum: "0".repeat(64), },
+  ]
   let lock : ModuleLock = {
-    format: 2,
+    format: LOCK_FORMAT,
     toolchain: "moon",
-    modules: [{ ..row, selected: Some(community[2]), tools: bootstrap, }],
+    modules: [{ ..row, selected: Some(community[2]), tools: Some(tools), }],
   }
   let text = @json.ToJson::to_json(lock).stringify()
   let decoded = read_modules(text)
   assert_true(
-    decoded[0].selected == Some(community[2]) && decoded[0].tools == bootstrap,
+    decoded[0].selected == Some(community[2]) && decoded[0].tools == Some(tools),
   )
   for
     invalid in [
       text.replace_all(old="lexer@0.4.5", new="lexer@0.4.4"),
       text.replace_all(old=community[2].checksum, new="../invalid"),
-      text.replace_all(old=bootstrap[0].version, new="1.2.3"),
+      text.replace_all(old="tool@1.2.0", new="tool@1.2.3"),
     ] {
     assert_true((Some(read_modules(invalid)) catch { _ => None }) is None)
   }
@@ -106,4 +109,28 @@ test "duplicate selectors and appended fixtures have independent IDs" {
   assert_eq(plan.targets.map(t => t.id), [0, 1, 2, 3, 4, 5])
   assert_eq(plan.targets[2].request, "fetch-error")
   assert_true(plan.targets[5].synthetic)
+}
+
+///|
+test "tool locks keep independent versions and reject ambiguous requests" {
+  let a : Tool = {
+    requested: "a/generator",
+    version: "1.2.3",
+    checksum: "f".repeat(64),
+  }
+  let b : Tool = { ..a, requested: "a/generator@2.0.0", version: "2.0.0", }
+  let row = read_modules("[\"moonbitlang/lexer\"]")[0]
+  fn load(tools : Array[Tool]) -> Unit raise {
+    let lock : ModuleLock = {
+      format: LOCK_FORMAT,
+      toolchain: "moon",
+      modules: [{ ..row, selected: Some(community[2]), tools: Some(tools), }],
+    }
+    ignore(read_modules(@json.ToJson::to_json(lock).stringify()))
+  }
+  load([a, b])
+  assert_true((Some(load([a, a])) catch { _ => None }) is None)
+  assert_true(
+    (Some(load([{ ..b, checksum: "bad", }])) catch { _ => None }) is None,
+  )
 }

@@ -204,6 +204,11 @@ pub fn Workspace::moon(
     prefix.push("--ro-bind")
     prefix.push(path)
     prefix.push("/tools")
+    if self.owned {
+      prefix.push("--ro-bind")
+      prefix.push(path + "/assets")
+      prefix.push("/moon/registry/cache/assets")
+    }
   }
   let observe = args is ["build" | "test", ..]
   let prefix = [

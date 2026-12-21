@@ -73,7 +73,7 @@ async fn run_modules(
       }
     }
     modules.push(entry)
-    let lock : ModuleLock = { format: 2, toolchain, modules, }
+    let lock : ModuleLock = { format: @plan.LOCK_FORMAT, toolchain, modules, }
     @store.put(batch.out + "/modules.lock.json", lock)
     record(pkg)
   }

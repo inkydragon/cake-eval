@@ -1,7 +1,7 @@
 ///|
 /// Discover simple literal command fields only. Nested shell syntax and local
 /// scripts are left to the toolchain in the network-isolated workspace.
-pub fn discover(lines : String) -> Array[@plan.Request] {
+fn discover(lines : String) -> Array[@plan.Request] {
   let result = []
   let seen : Map[String, Bool] = Map([])
   for line in lines.split("\n") {

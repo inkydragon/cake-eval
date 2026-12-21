@@ -134,7 +134,11 @@ fn classify(
 fn generator_time(stderr : String) -> Int32? {
   let mut total = None
   for line in stderr.split("\n") {
-    if line.strip_prefix("cake-eval:yacc-ms=") is Some(value) {
+    let timing = match line.strip_prefix("cake-eval:tool-ms=") {
+      Some(v) => Some(v)
+      None => line.strip_prefix("cake-eval:yacc-ms=")
+    }
+    if timing is Some(value) {
       let ms = count_field(value, "") catch { _ => return None }
       if ms > 2147483647 - total.unwrap_or(0) {
         return None
