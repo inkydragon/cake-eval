@@ -16,18 +16,14 @@ moon test --target native src/README.mbt.md
 默认 100 MiB 对应 60 MiB。设置 `--target-disk-mib 512` 且可用空间充足时，单文件最多写入 322,122,547 字节。
 工作区总量限制仍独立生效。此限制不适用于直接在宿主机执行的内置样例。
 
-## 预构建
-
-`build` 和 `test` 都可能触发 MoonBit 的预构建规则。`stages[].prebuild.status` 记录观测到的子阶段结果，多个任务中任一失败即为失败。
-没有任务事件或明确诊断时，`prebuild` 为空。子阶段共用父阶段的日志、耗时和空间统计。
-`prebuild_ms` 只统计已计时的生成器，不能当成所有预构建任务的总耗时。
-
 ## 执行阶段与失败原因
 
-`stages[].name` 标识执行的命令或步骤，`status` 标识执行状态，`reason` 记录失败原因。
-例如在测试编译时缺少 Node.js，阶段为 `test`，`prebuild.status` 为 `failed`，
-`reason.code` 为 `missing_tool`，`reason.subject` 为 `node`。
-失败列表按原因归组，目标统计仍使用 `outcome`。旧报告没有原因时沿用原结论。
+`stages` 固定为安装、编译、测试。按枚举读取 `name`、`status` 和 `reason.code`。
+只有观测到的操作才进入 `steps`，无法细分的失败保留在父阶段。编译和测试都可能触发预构建，
+用 `steps[].actions` 查看任务。预构建的计时只覆盖已计时的生成器，包含在父命令时间内。
+
+`record` 保存命令、耗时、诊断和资源观测。日志只记录在拥有它的层级。
+详见[结果契约](../docs/evaluation-stages.md)。
 
 ## 选择工具链
 
@@ -100,6 +96,20 @@ async test "evaluate a list and rebuild its report" {
   ])
   assert_true(run.packages[0].stages[2].status == NotRun)
   assert_true(run.packages[2].tests is Some({ failed: 1, .. }))
+  let temp = @fs.tmpdir(prefix="cake-eval-replay")
+  defer @fs.remove(temp, recursive=true)
+  let replay = @eval.analyze(out, out=temp + "/analysis")
+  assert_true(
+    replay.packages[0].stages[1].steps
+    is [
+      {
+        name: Compile,
+        status: Failed,
+        reason: Some({ code: CompilerDiagnostic, .. }),
+        ..
+      },
+    ],
+  )
   let rebuilt = out + "/rebuilt"
   @eval.report(out + "/results.json", out=rebuilt)
   let page = @fs.read_text(rebuilt + "/index.html")

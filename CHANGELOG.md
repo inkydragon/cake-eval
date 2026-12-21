@@ -3,7 +3,8 @@
 ## [Unreleased]
 
 - `site` 新增 `site export` 和 `site index`，支持导出异常详情、按阶段和大小筛选日志、脱敏并生成静态报告首页。
-- `report` 将报告生成拆到内部子包，新增可选的评测版本 `cake_eval_version`，兼容历史结果。
+- `results` 按安装、编译、测试组织步骤、任务和原因。结果、模块锁和网站元信息升级到格式 2，不读取旧格式。
+- `cli` 逐目标封存原始证据，新增 `analyze` 离线重分析。每次评测需使用新的输出目录。
 
 - `cli` 内置样本和本地名单从 `examples/` 移至 `fixtures/`，使用 `--package` 或 `--list` 时请更新路径。
 - `cli` 新增 `--target-timeout`（秒）和 `--target-disk-mib`（MiB），统一设置每个目标的时限和工作区容量。

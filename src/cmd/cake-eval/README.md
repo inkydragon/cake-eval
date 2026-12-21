@@ -32,7 +32,22 @@ moon run --target native src/cmd/cake-eval -- run \
 
 打开输出目录中的 `index.html`，按来源或结论筛选，展开目标查看日志。
 单个目标失败仍可生成报告。整批中止会返回非零退出码，请检查 `run.log` 中的停止原因。
-同一目录请勿并发写入。
+每次 `run` 使用新的目录，已有 `raw/` 时拒绝覆盖。
+
+### 离线重分析
+
+规则变化后，直接用原始证据重新判定。无需原工作区、被测工具链或网络。
+`--out` 必须是输入目录外的新目录。目标执行中断时只分析已封存的目标，并在报告中标记不完整。
+
+```sh
+moon run --target native src/cmd/cake-eval -- analyze \
+  --input run/one --out run/reanalyzed
+```
+
+`analyze` 生成新的 `analysis/`、`environment.json`、`results.json`、日志和页面。
+重新评测请使用[锁定名单](#锁定重跑)。
+
+### 仅重建页面
 
 以下命令使用上面单包评测保存的结果，无需重新编译被测包。
 
@@ -41,7 +56,7 @@ moon run --target native src/cmd/cake-eval -- report \
   --input run/one/results.json --out run/rebuilt
 ```
 
-重建页面的日志链接仍指向原目录。分享时建议复制原始输出目录，先检查日志中的本机路径。
+重建页面的日志链接仍指向原目录。原始证据包含未脱敏输出，公开分享请使用下方的静态网站导出。
 
 ## 评测真实模块
 
@@ -100,8 +115,8 @@ moon run --target native src/cmd/cake-eval -- run \
 - `target_timeout` 或 `target_disk_limit` 只结束当前目标。`run_timeout` 或 `run_disk_limit` 停止整批评测，原因见 `run.log`。
 
 查看 `results.json` 时，`disk_peak_bytes` 是观测到的工作区峰值。
-各阶段的 `disk_bytes` 为结束时占用，`disk_delta_bytes` 为相对上一阶段的净变化（首阶段以目标启动时为基准），
-`log_bytes` 为实际保存的日志大小。未取得的统计为 `null`。
+各阶段和步骤的 `record.disk_bytes` 为结束时占用，`disk_delta_bytes` 为相对上一阶段的净变化（首阶段以目标启动时为基准），
+`log_bytes` 为实际保存的日志大小。未取得的统计省略。
 
 ## 从下载榜生成名单
 

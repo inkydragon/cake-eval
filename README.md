@@ -12,6 +12,7 @@ CakeEval 使用指定的工具链，在隔离环境中批量编译和测试真�
 - **锁定重跑**　保存模块版本、依赖和归档摘要，便于用不同工具链比较同一批目标。
 - **资源控制**　限制单目标和整批的时间、磁盘占用。单目标超限后继续评测下一项。
 - **结果分析**　在离线看板查看失败阶段，从 JSON 读取测试计数、阶段磁盘占用和日志大小。
+- **离线重分析**　用[已保存的原始证据](src/cmd/cake-eval/README.md#离线重分析)重新判定，无需再跑被测模块。
 - **静态网站**　[发布精简报告](src/cmd/cake-eval/README.md#生成静态报告网站)，保留全量统计、异常目标详情和筛选后的脱敏日志。
 
 ## 快速开始
@@ -26,7 +27,7 @@ moon run --target native src/cmd/cake-eval -- run \
 
 用浏览器打开 `run/demo/index.html`。三个样本预期依次为编译失败、通过、测试失败。
 
-运行 `moon run --target native src/cmd/cake-eval -- --help` 查看可用命令。
+再次评测请更换输出目录。运行 `moon run --target native src/cmd/cake-eval -- --help` 查看可用命令。
 
 ## 相关文档
 
