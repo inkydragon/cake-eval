@@ -22,11 +22,11 @@ pub async fn bytes(path : String, truncated~ : Bool = false) -> Bytes {
   }
   // Raw format 1 allows the separator in addition to the retained bytes.
   let extra = if truncated {
-    b"\n[CakeEval: output truncated] ".length().to_int64()
+    @policy.truncation_marker.length().to_int64()
   } else {
     0L
   }
-  guard @fs.file_size(path) <= 1048576L + extra else {
+  guard @fs.file_size(path) <= @policy.MAX_STREAM_BYTES.to_int64() + extra else {
     fail("Oversized captured stream: " + path)
   }
   @fs.read_binary(path)

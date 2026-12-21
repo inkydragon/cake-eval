@@ -20,11 +20,19 @@ pub const FILE_SIZE_PERCENT : Int64 = 60
 
 pub const KILL_GRACE_SECONDS : Int32 = 1
 
+pub const MAX_PROBE_OUTPUT_BYTES : Int32 = 65_536
+
 pub const MAX_RUN_DISK_BYTES : Int64 = 10_737_418_240
+
+pub const MAX_STREAM_BYTES : Int32 = 1_048_576
 
 pub const MAX_TARGET_DISK_MIB : Int32 = 10_240
 
 pub const MAX_TARGET_SECONDS : Int32 = 2_147_483
+
+pub const MAX_TASK_EVENTS_BYTES : Int32 = 1_048_576
+
+pub const MAX_TASK_LINE_BYTES : Int32 = 65_536
 
 pub const OPEN_FILE_LIMIT : Int32 = 512
 
@@ -32,7 +40,13 @@ pub const SANDBOX_TMP_BYTES : Int64 = 536_870_912
 
 pub const STAT_TIMEOUT_MS : Int32 = 5_000
 
+pub const STREAM_TAIL_BYTES : Int32 = 8_192
+
+pub const TASK_FAILURE_RESERVE_BYTES : Int32 = 262_144
+
 pub const USAGE_TIMEOUT_MS : Int32 = 10_000
+
+pub let truncation_marker : Bytes
 
 // Errors
 

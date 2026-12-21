@@ -58,7 +58,7 @@ pub async fn Session::run(
   let start = @bench.monotonic_clock_start()
   let mut done = false
   defer (if !done { @async.protect_from_cancel(() => self.event(id, "abort")) })
-  let r = cmd.run(ms, limit=archive_limit.unwrap_or(1048576))
+  let r = cmd.run(ms, limit=archive_limit.unwrap_or(@policy.MAX_STREAM_BYTES))
   let elapsed = @runner.elapsed_ms(start)
   @async.protect_from_cancel(() => {
     if archive_limit is None {

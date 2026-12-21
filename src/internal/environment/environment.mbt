@@ -87,7 +87,10 @@ pub async fn probe(moon : String) -> Map[String, String] {
     ] {
     let path = "/usr/bin/" + cmd
     if @fs.exists(path) {
-      let result = @runner.host([path, arg]).run(3000, limit=65536) catch {
+      let result = @runner.host([path, arg]).run(
+        3000,
+        limit=@policy.MAX_PROBE_OUTPUT_BYTES,
+      ) catch {
         _ => continue
       }
       if result.exit_code == 0 {

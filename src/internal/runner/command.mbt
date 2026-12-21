@@ -41,7 +41,7 @@ pub fn Command::context(self : Command) -> String {
 pub async fn Command::run(
   self : Command,
   ms : Int32,
-  limit~ : Int32 = 1048576,
+  limit~ : Int32 = @policy.MAX_STREAM_BYTES,
 ) -> Capture {
   timed(self.argv(), self.cwd, ms, env=self.env, limit~)
 }

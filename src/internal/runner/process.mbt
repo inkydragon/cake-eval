@@ -54,7 +54,7 @@ async fn drain(
   guard limit > 0 else { fail("Invalid capture limit") }
   let buf = Buffer()
   let mut tail = Buffer()
-  let size = (limit / 2).max(1).min(limit).min(8192)
+  let size = (limit / 2).max(1).min(limit).min(@policy.STREAM_TAIL_BYTES)
   while reader.read() is Some(chunk) {
     if tasks is Some(t) {
       t.accept(chunk)
@@ -80,7 +80,7 @@ async fn drain(
     let end = tail.to_bytes()
     let n = end.length().min(size)
     let result = Buffer()
-    let marker = b"\n[CakeEval: output truncated] "
+    let marker = @policy.truncation_marker
     if limit - size < marker.length() {
       return (head, true)
     }
@@ -98,7 +98,7 @@ async fn timed(
   cwd : String,
   ms : Int32,
   env~ : Map[String, String] = {},
-  limit~ : Int32 = 1048576,
+  limit~ : Int32 = @policy.MAX_STREAM_BYTES,
 ) -> Capture {
   guard ms > 0 else { fail("Command time budget exhausted") }
   let duration = (ms.to_double() / 1000.0).to_string() + "s"
@@ -138,7 +138,9 @@ async fn timed(
     w1.close()
     w2.close()
     group.spawn_bg() <| () => { stdout = drain(r1, limit) }
-    group.spawn_bg() <| () => { stderr = drain(r2, limit.min(1048576), tasks~) }
+    group.spawn_bg() <| () => {
+      stderr = drain(r2, limit.min(@policy.MAX_STREAM_BYTES), tasks~)
+    }
     exit_code = child.wait()
   }
   {
@@ -181,7 +183,11 @@ fn Tasks::accept(self : Tasks, chunk : BytesView) -> Unit {
           // thousands of successful compilations precede them.
           let critical = s.contains("build failed buildid=") ||
             s.contains("@RunPrebuild_")
-          let cap = if critical { 1048576 } else { 786432 }
+          let cap = if critical {
+            @policy.MAX_TASK_EVENTS_BYTES
+          } else {
+            @policy.MAX_TASK_EVENTS_BYTES - @policy.TASK_FAILURE_RESERVE_BYTES
+          }
           if self.data.length() + bytes.length() + 1 > cap {
             self.truncated = true
           } else {
@@ -192,7 +198,7 @@ fn Tasks::accept(self : Tasks, chunk : BytesView) -> Unit {
       }
       self.line = Buffer()
       self.discard = false
-    } else if self.line.length() < 65536 {
+    } else if self.line.length() < @policy.MAX_TASK_LINE_BYTES {
       self.line.write_byte(c)
     } else {
       self.discard = true
