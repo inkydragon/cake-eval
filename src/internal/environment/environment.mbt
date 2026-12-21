@@ -1,4 +1,24 @@
 ///|
+/// Allowlisted host commands shared by acquisition and offline parsing.
+let utilities_to_probe : ReadOnlyArray[(String, String, String)] = [
+  ("host", "uname", "-srm"),
+  ("bwrap", "bwrap", "--version"),
+  ("prlimit", "prlimit", "--version"),
+  ("timeout", "timeout", "--version"),
+  ("unzip", "unzip", "-v"),
+  ("curl", "curl", "--version"),
+  ("bash", "bash", "--version"),
+  ("setpriv", "setpriv", "--version"),
+  ("unshare", "unshare", "--version"),
+  ("mount", "mount", "--version"),
+  ("find", "find", "--version"),
+  ("sed", "sed", "--version"),
+  ("sha256sum", "sha256sum", "--version"),
+  ("du", "du", "--version"),
+  ("stat", "stat", "--version"),
+]
+
+///|
 /// Version lines can include a commit, build date and installation path.
 /// Do not infer a version from line order.
 pub fn parse(
@@ -34,11 +54,10 @@ pub fn parse(
     }
   }
   let utilities : Map[String, String] = Map([])
-  for
-    key in [
-      "bwrap", "prlimit", "timeout", "unzip", "curl", "bash", "setpriv", "unshare",
-      "mount",
-    ] {
+  for (key, _, _) in utilities_to_probe {
+    if key == "host" {
+      continue
+    }
     if probes.get(key) is Some(data) && data.split("\n").next() is Some(first) {
       utilities[key] = first.to_owned()
     }
@@ -82,23 +101,11 @@ pub async fn probe(moon : String) -> Map[String, String] {
       _ => ()
     }
   }
-  for
-    (key, cmd, arg) in [
-      ("host", "uname", "-srm"),
-      ("bwrap", "bwrap", "--version"),
-      ("prlimit", "prlimit", "--version"),
-      ("timeout", "timeout", "--version"),
-      ("unzip", "unzip", "-v"),
-      ("curl", "curl", "--version"),
-      ("bash", "bash", "--version"),
-      ("setpriv", "setpriv", "--version"),
-      ("unshare", "unshare", "--version"),
-      ("mount", "mount", "--version"),
-    ] {
+  for (key, cmd, arg) in utilities_to_probe {
     let path = "/usr/bin/" + cmd
     if @fs.exists(path) {
       let result = @runner.host([path, arg]).run(
-        3000,
+        @policy.UTILITY_PROBE_MS,
         limit=@policy.MAX_PROBE_OUTPUT_BYTES,
       ) catch {
         _ => continue

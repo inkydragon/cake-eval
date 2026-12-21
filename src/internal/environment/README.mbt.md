@@ -7,3 +7,6 @@
 及 [core 注入逻辑](https://github.com/moonbitlang/moon/blob/454d7df791339b2ef343aaca29903cce401f665c/crates/mooncake/src/pkg/prepare.rs#L39-L73)。
 
 缺少必需的 Moon 组件时停止。可选探测失败时字段留空。每个命令的实际参数和生效预算以其执行记录为准。
+
+[探测清单](environment.mbt)同时用于采集与解析，包含隔离、下载、校验、清单扫描和测量所用的系统命令。
+主机信息单独保存，工具版本只取首行。报告中的版本用于追溯，不据此限制可运行的版本。
