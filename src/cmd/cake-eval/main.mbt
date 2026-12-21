@@ -11,6 +11,7 @@ fn command() -> @argparse.Command {
     about="评测 MoonBit 模块或包，生成离线看板。用 cake-eval <命令> --help 查看参数。",
     subcommand_required=true,
     subcommands=[
+      site_command(),
       Command("prepare", about="准备固定版本归档及离线工具", options=[
         OptionArg(
           "suite",
@@ -117,6 +118,10 @@ fn positive_option(name : String, text : String) -> Int32 raise {
 async fn cli() -> Unit {
   guard command().parse().subcommand is Some((action, options)) else {
     fail("Missing command")
+  }
+  if action == "site" {
+    site(options)
+    return
   }
   let modules = options.values.get("modules")
   let synthetic = options.flags.get("include-synthetic").unwrap_or(false)
