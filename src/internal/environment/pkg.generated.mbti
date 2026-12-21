@@ -1,0 +1,19 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cyhan/cake-eval/internal/environment"
+
+import {
+  "cyhan/cake-eval/internal/model",
+}
+
+// Values
+pub fn parse(Map[String, String], @model.TargetLimits, Int64, Int32?) -> @model.Environment raise
+
+pub async fn probe(String) -> Map[String, String]
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
