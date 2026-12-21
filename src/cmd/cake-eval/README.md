@@ -26,7 +26,7 @@ moon run --target native src/cmd/cake-eval -- run \
   --suite controlled --toolchain "$(command -v moon)" --out run/controlled
 ```
 
-要自动核对九个目标及包源请求，先执行 `moon build --target native`，再运行 [tools/registry.mbtx](../../../tools/registry.mbtx)。
+要自动核对九个目标及包源请求，先执行 `moon build --target native`，再运行 [CLI 验证脚本](../../../tools/README.md)。
 
 ## 查看与重建报告
 
@@ -136,15 +136,15 @@ moon run --target native src/cmd/cake-eval -- run \
 
 ## 复现固定演示
 
-固定演示合并真实模块和九个受控场景，需要回环网络。用 [verify.mbtx](../../../tools/verify.mbtx)
-核对目标、测试计数和日志。浏览器检查选项见该工具的 `--help`。
+固定演示合并真实模块和九个受控场景，需要回环网络。使用 [CLI 验证脚本](../../../tools/tests/cli.mbtx) 核对固定版本、测试计数和合成场景。
 
 ```sh
 moon run --target native src/cmd/cake-eval -- prepare \
   --suite mvp --toolchain "$(command -v moon)"
 moon run --target native src/cmd/cake-eval -- run \
   --suite mvp --toolchain "$(command -v moon)" --out run/mvp
-moon run --target native tools/verify.mbtx -- run/mvp
+moon build --target native
+moon run --target native tools/tests/cli.mbtx -- "$(command -v moon)" --mvp run/mvp
 ```
 
 热缓存重跑只需执行 `run` 并换一个输出目录。更新工具链后重新执行 `prepare`。
@@ -176,4 +176,4 @@ moon run --target native src/cmd/cake-eval -- site index --out run/preview
 ```
 
 两个命令仅写入本地文件。要验证已有报告的导出和浏览器交互，先执行 `moon build --target native`，
-再运行 [tools/site.mbtx](../../../tools/site.mbtx)，用 `--help` 查看参数。
+再运行 [报告验证脚本](../../../tools/tests/report.mbtx)，用 `--help` 查看参数。

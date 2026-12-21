@@ -7,8 +7,7 @@ import {
 }
 ---
 
-// Re-evaluate an existing module report from its lock using the default
-// archive cache. The synthetic registry requires a working loopback interface.
+// Offline first. Executing the complete locked list requires explicit opt-in.
 
 ///|
 fn field_of(item : Json, key : String) -> Json raise {
@@ -58,26 +57,53 @@ fn interrupted_stage(
 ///|
 async fn main {
   let args = @argparse.Command(
-      "moon run --target native tools/modules.mbtx --",
-      about="使用默认缓存重放模块锁文件，追加合成样例并检查结果。需先构建 Native CLI 并启用回环网络。",
-      positionals=[
-        PositionArg(
-          "MOON",
-          num_args=@argparse.ValueRange::single(),
-          about="moon 可执行文件路径",
+      "moon run --target native tools/tests/replay.mbtx --",
+      about="离线重分析并逐字节核对结果和日志。需先构建 Native CLI。",
+      options=[
+        OptionArg(
+          "rerun",
+          about="指定 moon 路径，额外用默认缓存实跑整份真实模块锁。缺少缓存时可能联网。",
         ),
+      ],
+      positionals=[
         PositionArg(
           "REPORT_DIR",
           num_args=@argparse.ValueRange::single(),
-          about="仅含真实模块的报告目录，须包含 results.json 和 modules.lock.json",
+          about="包含原始证据、结果和日志的本地报告目录",
         ),
       ],
     ).parse().values
-  let moon = args["MOON"][0]
   let dir = args["REPORT_DIR"][0]
+  let tmp = @fs.tmpdir(prefix="cake-eval-replay")
+  defer @fs.remove(tmp, recursive=true)
+  let cli = "_build/native/debug/build/cmd/cake-eval/cake-eval.exe"
+  let rebuilt = tmp + "/offline"
+  let offline = @process.run(
+    cli,
+    ["analyze", "--input", dir, "--out", rebuilt],
+    stdout=Collect,
+    stderr=DuplicateStdout,
+  )
+  guard offline.exit_code == 0 else { fail(offline.stdout_text()) }
+  let original = @fs.read_text(dir + "/results.json")
+  guard original == @fs.read_text(rebuilt + "/results.json") else {
+    fail("Offline results differ")
+  }
+  let logs = @fs.readdir(rebuilt + "/logs")
+  assert_eq(logs.length(), @fs.readdir(dir + "/logs").length())
+  for log in logs {
+    let path = "/logs/" + log
+    guard @fs.kind(dir + path, follow_symlink=false) == Regular &&
+      @fs.read_binary(dir + path) == @fs.read_binary(rebuilt + path) else {
+      fail("Different log: " + log)
+    }
+  }
+  println("Offline results and \{logs.length()} logs match")
+  guard args.get("rerun") is Some([moon]) else { return }
+  let out = tmp + "/rerun"
   let lock = @fs.read_text(dir + "/modules.lock.json")
   guard @json.parse(lock) is { "format": 3, "modules": Array(entries), .. } &&
-    @json.parse(@fs.read_text(dir + "/results.json"))
+    @json.parse(original)
     is { "source": "community", "packages": Array(original), .. } &&
     !entries.is_empty() &&
     entries.length() == original.length() else {
@@ -94,9 +120,6 @@ async fn main {
     } else {
     fail("Missing limits")
   }
-  let out = @fs.tmpdir(prefix="cake-eval-replay")
-  defer @fs.remove(out, recursive=true)
-  let cli = "_build/native/debug/build/cmd/cake-eval/cake-eval.exe"
   let r = @process.run(
     cli,
     [
@@ -109,7 +132,6 @@ async fn main {
       moon,
       "--modules",
       dir + "/modules.lock.json",
-      "--include-synthetic",
       "--out",
       out,
     ],
@@ -119,12 +141,11 @@ async fn main {
   guard r.exit_code == 0 else { fail(r.stdout_text()) }
   assert_eq(@fs.read_text(out + "/modules.lock.json"), lock)
   let run_log = @fs.read_text(out + "/run.log")
-  let html = @fs.read_text(out + "/index.html")
   guard @json.parse(@fs.read_text(out + "/results.json"))
-    is { "source": "mixed", "packages": Array(rows), .. } else {
-    fail("Missing mixed run")
+    is { "source": "community", "packages": Array(rows), .. } else {
+    fail("Missing module run")
   }
-  assert_eq(rows.length(), original.length() + 9)
+  assert_eq(rows.length(), original.length())
   for i, before in original {
     guard rows[i]
       is {
@@ -142,7 +163,16 @@ async fn main {
     for field in ["name", "version", "path", "tests", "outcome"] {
       assert_true(field_of(before, field) == field_of(rows[i], field))
     }
-    assert_true(html.contains(request))
+    let commands = out + "/raw/targets/\{i}/commands/"
+    for file in @fs.readdir(commands) {
+      if file.has_suffix(".json") {
+        guard @json.parse(@fs.read_text(commands + file))
+          is { "context": String(context), .. } &&
+          !context.contains("--share-net") else {
+          fail("Expected cached rerun for " + request + " · " + file)
+        }
+      }
+    }
     assert_eq(stages.length(), prior.length())
     for j, stage in stages {
       assert_true(field_of(stage, "name") == field_of(prior[j], "name"))
@@ -171,25 +201,12 @@ async fn main {
           !log.contains("..") else {
           fail("Missing evidence")
         }
-        let evidence = @fs.read_text(out + "/" + log)
-        assert_false(evidence.contains("--share-net"))
-        assert_true(html.contains("./" + log))
+        assert_true(@fs.file_size(out + "/" + log) > 0L)
       }
     }
   }
-  for
-    i, status in [
-      "fetch_error", "dependency_error", "install_error", "compile_error", "passed",
-      "test_failure", "no_tests", "skipped", "test_compile_error",
-    ] {
-    assert_true(
-      rows[original.length() + i]
-      is { "synthetic": true, "outcome": String(actual), .. } &&
-      actual == status,
-    )
-  }
   println(
-    "Verified lock, stages, logs and counts for \{entries.length()} modules plus 9 synthetic targets",
+    "Verified cached lock, stages, logs and counts for \{entries.length()} modules",
   )
 }
 

@@ -1,0 +1,398 @@
+---
+import {
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/json",
+}
+---
+
+// Run after moon build --target native from the repository root.
+
+///|
+async fn check_cli(args : Array[String], error? : String) -> Unit {
+  let result = @process.run(
+    "_build/native/debug/build/cmd/cake-eval/cake-eval.exe",
+    args,
+    stdout=Collect,
+    stderr=DuplicateStdout,
+  )
+  if error is Some(expected) {
+    guard result.exit_code != 0 && result.stdout_text().contains(expected) else {
+      fail(
+        "Expected " +
+        expected +
+        " for " +
+        args.join(" ") +
+        "\n" +
+        result.stdout_text(),
+      )
+    }
+  } else if result.exit_code != 0 {
+    fail(result.stdout_text())
+  }
+}
+
+///|
+async fn main {
+  let args = @argparse.Command(
+      "moon run --target native tools/tests/cli.mbtx --",
+      about="用内置样例验证参数、评测结果、日志和离线重建。需先构建 Native CLI，允许回环网络。",
+      options=[
+        OptionArg("mvp", about="额外核对已有的固定 MVP 报告目录"),
+      ],
+      positionals=[
+        PositionArg(
+          "MOON",
+          num_args=@argparse.ValueRange::single(),
+          about="moon 可执行文件路径",
+        ),
+      ],
+    ).parse().values
+  let moon = args["MOON"][0]
+  for subcommand in [[], ["prepare"], ["run"], ["analyze"], ["report"]] {
+    for flag in ["-h", "--help"] {
+      check_cli([..subcommand, flag])
+    }
+  }
+  let root = @fs.tmpdir(prefix="cake-eval-cli")
+  defer @fs.remove(root, recursive=true)
+  check_limits(moon, root)
+  check_inputs(moon, root)
+  let controlled = check_controlled(moon, root)
+  if args.get("mvp") is Some([dir]) {
+    verify_demo(dir, controlled)
+  }
+  println(
+    "CLI options, input modes, nine controlled outcomes and offline rebuild passed.",
+  )
+}
+
+///|
+async fn check_limits(moon : String, root : String) -> Unit {
+  let out = root + "/one"
+  let common = ["run", "--toolchain", moon, "--out", out]
+  check_cli(common, error="required arguments")
+  check_cli([..common, "--package", "fixtures/ok"])
+  let single = @json.parse(@fs.read_text(out + "/results.json"))
+  assert_true(
+    single
+    is {
+      "packages": [
+        {
+          "outcome": "passed",
+          "limits": { "timeout_ms": 300000, "disk_bytes": 104857600, .. },
+          ..
+        },
+      ],
+      ..
+    },
+  )
+  assert_true(@fs.read_text(out + "/run.log").contains("START run_ms=3600000"))
+  let before = @fs.read_text(out + "/results.json")
+  check_cli([..common, "--package", "fixtures/ok"], error="/raw")
+  assert_eq(before, @fs.read_text(out + "/results.json"))
+  let out = root + "/custom"
+  let common = ["run", "--toolchain", moon, "--out", out]
+  check_cli(
+    [
+      ..common, "--package", "fixtures/ok", "--run-timeout", "unlimited", "--target-timeout",
+      "600", "--target-disk-mib", "512",
+    ],
+  )
+  assert_true(
+    @fs.read_text(out + "/run.log").contains("START run_ms=unlimited"),
+  )
+  let custom = @json.parse(@fs.read_text(out + "/results.json"))
+  assert_true(
+    custom
+    is {
+      "packages": [
+        { "limits": { "timeout_ms": 600000, "disk_bytes": 536870912, .. }, .. },
+      ],
+      ..
+    },
+  )
+}
+
+///|
+async fn check_inputs(moon : String, root : String) -> Unit {
+  let empty = root + "/empty.json"
+  @fs.write_text(empty, "[]")
+  @fs.mkdir(root + "/cache")
+  // Every negative case gets a fresh output path so existing evidence
+  // cannot mask a regression in option or input validation.
+  for
+    i, (args, error) in [
+      (
+        ["--package", "fixtures/ok", "--run-timeout", "0"],
+        "--run-timeout expects",
+      ),
+      (
+        ["--package", "fixtures/ok", "--target-timeout", "0"],
+        "--target-timeout expects",
+      ),
+      (
+        ["--package", "fixtures/ok", "--target-timeout", "2147484"],
+        "--target-timeout expects",
+      ),
+      (
+        ["--package", "fixtures/ok", "--target-disk-mib", "10241"],
+        "--target-disk-mib expects",
+      ),
+      (
+        ["--package", "fixtures/ok", "--target-disk-mib", "0.5"],
+        "--target-disk-mib expects",
+      ),
+      (
+        ["--package", "fixtures/ok", "--target-disk-mib", "4294967297"],
+        "--target-disk-mib expects",
+      ),
+      (["--package", "."], "Only bundled fixtures"),
+      (
+        ["--package", "fixtures/ok", "--include-synthetic"],
+        "required by 'include-synthetic'",
+      ),
+      (
+        ["--modules", empty, "--list", "fixtures/demo.json"],
+        "group conflict input",
+      ),
+      (
+        ["--package", "fixtures/ok", "--list", "fixtures/demo.json"],
+        "group conflict input",
+      ),
+      (
+        ["--suite", "mvp", "--cache", root + "/cache"],
+        "prepare --suite mvp first",
+      ),
+      (["--suite", "mvp", "--package", "fixtures/ok"], "group conflict input"),
+      (["--suite", "custom"], "--suite expects"),
+      (["--suite", "controlled", "--cache", root], "--cache requires"),
+      (["--list", empty], "Empty input list"),
+      (["--modules", empty], "Empty module list"),
+    ] {
+    check_cli(
+      ["run", "--toolchain", moon, "--out", root + "/invalid-\{i}", ..args],
+      error~,
+    )
+  }
+  check_cli([
+    "run",
+    "--toolchain",
+    moon,
+    "--out",
+    root + "/list",
+    "--list",
+    "fixtures/demo.json",
+  ])
+}
+
+///|
+async fn check_controlled(moon : String, root : String) -> Array[Json] {
+  let out = root + "/controlled"
+  check_cli(["run", "--toolchain", moon, "--out", out, "--suite", "controlled"])
+  check_cli(["analyze", "--input", out, "--out", root + "/offline"])
+  assert_eq(
+    @fs.read_text(out + "/results.json"),
+    @fs.read_text(root + "/offline/results.json"),
+  )
+  let input = out + "/results.json"
+  let report = @json.parse(@fs.read_text(input))
+  let page = @fs.read_text(out + "/index.html")
+  guard report
+    is {
+      "packages": Array(rows),
+      "backend": "wasm-gc",
+      "source": "controlled",
+      ..
+    } else {
+    fail("missing run metadata")
+  }
+  assert_eq(rows.length(), 9)
+  check_registry(out, rows)
+  check_packages(out, rows, page)
+  @fs.remove(out + "/index.html")
+  check_cli(["report", "--input", input, "--out", out])
+  assert_eq(@fs.read_text(out + "/index.html"), page)
+  let source = out + "/report #1"
+  @fs.mkdir(source)
+  @fs.write_text(source + "/results.json", report.stringify())
+  let rebuilt = out + "/rebuilt"
+  check_cli(["report", "--input", source + "/results.json", "--out", rebuilt])
+  assert_true(
+    @fs.read_text(rebuilt + "/index.html").contains(
+      "href=\"./../report%20%231/logs/3-build.log\"",
+    ),
+  )
+  rows
+}
+
+///|
+async fn check_registry(out : String, rows : Array[Json]) -> Unit {
+  for i, expected in ["fetch_error", "dependency_error", "install_error"] {
+    guard rows[i]
+      is {
+        "outcome": String(outcome),
+        "synthetic": true,
+        "stages": [
+          {
+            "name": "install",
+            "steps": [
+              {
+                "record": {
+                  "exit_code": Number(code, ..),
+                  "log": String(path),
+                  ..
+                },
+                ..
+              },
+            ],
+            ..
+          },
+          { "status": "not_run", .. },
+          { "status": "not_run", .. },
+        ],
+        ..
+      } else {
+      fail("Missing failure evidence")
+    }
+    assert_true(code != 0)
+    assert_eq(outcome, expected)
+    let text = @fs.read_text(out + "/" + path)
+    assert_true(text.contains("/api/v0/registry/modules/demo/"))
+    if i == 1 {
+      assert_true(
+        text.contains("200 /api/v0/registry/modules/demo/lib?version=0.0.9"),
+      )
+      assert_true(
+        text.contains("404 /api/v0/registry/modules/demo/lib?version=0.1.0"),
+      )
+    }
+    if i == 2 {
+      assert_true(text.contains(".zip") && text.contains("Invalid zip header"))
+    }
+  }
+}
+
+///|
+async fn check_packages(
+  out : String,
+  rows : Array[Json],
+  page : String,
+) -> Unit {
+  let rows = rows[3:]
+  let expected = [
+    "compile_error", "passed", "test_failure", "no_tests", "skipped", "test_compile_error",
+  ]
+  assert_eq(rows.length(), expected.length())
+  for i, row in rows {
+    guard row
+      is {
+        "name": String(name),
+        "synthetic": true,
+        "outcome": String(outcome),
+        "stages": [
+          { "name": "install", "status": "not_run", .. },
+          build,
+          testing,
+        ],
+        ..
+      } else {
+      fail("invalid package")
+    }
+    assert_eq(outcome, expected[i])
+    assert_true(page.contains(">\{name}</button>"))
+    for stage in [build, testing] {
+      if stage
+        is {
+          "record": {
+            "log": String(path),
+            "log_bytes": Number(size, ..),
+            "disk_bytes": Number(_, ..),
+            "disk_delta_bytes": Number(_, ..),
+            ..
+          },
+          ..
+        } {
+        assert_eq(size, @fs.file_size(out + "/" + path).to_double())
+        assert_true(page.contains("href=\"./\{path}\""))
+        assert_true(@fs.read_text(out + "/" + path).contains("[stderr]"))
+      } else {
+        assert_true(
+          i == 0 && stage is { "name": "test", "status": "not_run", .. },
+        )
+      }
+    }
+  }
+  assert_true(rows[1] is { "tests": { "passed": 1, .. }, .. })
+  assert_true(rows[2] is { "tests": { "failed": 1, .. }, .. })
+  assert_true(rows[3] is { "tests": { "total": 0, .. }, .. })
+  assert_true(rows[4] is { "tests": { "skipped": 1, .. }, .. })
+  assert_true(page.contains("4 != 5") && page.contains("Expr Type Mismatch"))
+}
+
+///|
+/// Independent regression baseline, confined to the pinned demo.
+async fn verify_demo(root : String, controlled : Array[Json]) -> Unit {
+  let report = @json.parse(@fs.read_text(root + "/results.json"))
+  guard report
+    is {
+      "source": "mixed",
+      "backend": "wasm-gc",
+      "packages": Array(rows),
+      "community_ms": Number(time, ..),
+      "elapsed_ms": Number(run_time, ..),
+      "preparation_ms": Number(prep, ..),
+      ..
+    } else {
+    fail("Expected an MVP report")
+  }
+  guard prep >= 0 && time >= 0 && run_time >= time else {
+    fail(
+      "Inconsistent elapsed times for preparation, evaluation or real modules",
+    )
+  }
+  let modules = [
+    ("moonbit-community/prettyprinter", "0.4.12", 7, 0),
+    ("Milky2018/xml", "0.6.1", 1821, 1),
+    ("moonbitlang/lexer", "0.4.5", 30, 0),
+    ("moonbitlang/moon_config", "0.4.6", 68, 0),
+  ]
+  assert_eq(rows.length(), modules.length() + controlled.length())
+  for i, expected in controlled {
+    guard expected is { "name": String(name), "outcome": String(status), .. } &&
+      rows[modules.length() + i]
+      is {
+        "synthetic": true,
+        "name": String(actual),
+        "outcome": String(outcome),
+        ..
+      } &&
+      actual == name &&
+      status == outcome else {
+      fail("Unexpected synthetic target at index " + i.to_string())
+    }
+  }
+  for i, (name, version, passed, skipped) in modules {
+    guard rows[i]
+      is {
+        "name": String(actual),
+        "version": String(v),
+        "outcome": "passed",
+        "synthetic": false,
+        "tests": {
+          "passed": Number(ok, ..),
+          "skipped": Number(skip, ..),
+          "failed": 0,
+          ..
+        },
+        ..
+      } else {
+      fail("Unexpected demo result for " + name)
+    }
+    assert_eq(actual, name)
+    assert_eq(v, version)
+    assert_eq(ok, passed.to_double())
+    assert_eq(skip, skipped.to_double())
+  }
+}

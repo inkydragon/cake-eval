@@ -33,18 +33,56 @@ let probe =
   #|   check(all("article a").length === 2 && all(".history").length === 1);
   #|   check(all("article a").every(a => a.protocol === "file:" && a.href.endsWith("/index.html")));
   #| } else if (rows.length) {
+  #|   const change = (el,value) => {
+  #|     el.value=value;
+  #|     el.dispatchEvent(new Event("input",{bubbles:true}));
+  #|   };
   #|   const input = document.querySelector("input");
   #|   const status = document.querySelector("select:last-of-type");
-  #|   status.value=rows[0].dataset.status;
-  #|   status.dispatchEvent(new Event("input",{bubbles:true}));
+  #|   const steps = all(".flow .step");
+  #|   check(steps.length===rows.length*3);
+  #|   check(steps.every(s=>s.dataset.status && !s.textContent.includes(s.dataset.status) &&
+  #|     s.getAttribute("aria-label")===s.textContent+" · "+s.dataset.status));
+  #|   const failed = document.querySelector(".step.failed");
+  #|   const passed = document.querySelector(".step.passed");
+  #|   if (failed && passed) check(getComputedStyle(failed).color!==getComputedStyle(passed).color);
+  #|   const focus = failed || steps[0];
+  #|   if(document.readyState!=="complete") await new Promise(resolve=>window.addEventListener("load",resolve,{once:true}));
+  #|   focus.focus({preventScroll:true});
+  #|   const tip=()=>getComputedStyle(focus,"::after").content;
+  #|   for(let i=0;i<20 && !tip().includes(focus.dataset.status);i++)
+  #|     await new Promise(resolve=>setTimeout(resolve,16));
+  #|   check(document.activeElement===focus && focus.matches(":focus-visible") && tip().includes(focus.dataset.status));
+  #|   focus.blur();
+  #|   change(status,rows[0].dataset.status);
   #|   check(rows.every(r=>r.hidden === (r.dataset.status!==status.value)));
-  #|   input.value="no-match-test-000";
-  #|   input.dispatchEvent(new Event("input",{bubbles:true}));
+  #|   if(all("select").length===2) {
+  #|     const origin=document.querySelector("select");
+  #|     change(origin,rows[0].dataset.origin);
+  #|     change(input,rows[0].dataset.name.toUpperCase());
+  #|     check(rows.every(r=>r.hidden===(r.dataset.status!==status.value || r.dataset.origin!==origin.value ||
+  #|       !r.dataset.name.toUpperCase().includes(input.value))));
+  #|   }
+  #|   change(input,"no-match-test-000");
   #|   check(rows.every(r=>r.hidden));
-  #|   document.querySelector('.failures a[href="#'+rows[0].id+'"]').click();
+  #|   const jump=document.querySelector('.failures a[href^="#target-"]');
+  #|   if(jump) {
+  #|     jump.click();
+  #|     await Promise.resolve();
+  #|     const row=document.getElementById(jump.hash.slice(1));
+  #|     check(!row.hidden && !row.querySelector(".evidence").hidden);
+  #|     row.querySelector("button").click();
+  #|     check(row.querySelector(".evidence").hidden);
+  #|   }
+  #|   document.querySelector("button[type=reset]").click();
   #|   await Promise.resolve();
-  #|   check(!rows[0].hidden && !rows[0].querySelector(".evidence").hidden);
-  #|   rows.slice(1).forEach(r=>r.querySelector("button").click());
+  #|   check(rows.every(r=>!r.hidden));
+  #|   rows.forEach(r=>{
+  #|     if(r.querySelector(".evidence").hidden) r.querySelector("button").click();
+  #|     const labels=[...r.querySelectorAll(".evidence td > section > h4 > span")];
+  #|     const stages=r.querySelectorAll(".flow .step");
+  #|     check(labels.length===3 && labels.every((s,i)=>getComputedStyle(s).color===getComputedStyle(stages[i]).color));
+  #|   });
   #|   check(all("tbody a").every(a=>a.protocol==="file:"));
   #| } else {check(document.body.innerText.includes("没有异常目标"));}
   #| check(document.documentElement.scrollWidth<=innerWidth);
@@ -94,8 +132,8 @@ async fn browser(bin : String, dir : String) -> Unit {
 ///|
 async fn main {
   let args = @argparse.Command(
-      "moon run --target native tools/site.mbtx --",
-      about="构建 Native CLI 后，使用已有评测目录验证临时发布、索引与离线浏览。",
+      "moon run --target native tools/tests/report.mbtx --",
+      about="构建 Native CLI 后，使用已有评测目录验证本地报告、临时发布、索引与离线浏览。",
       positionals=[
         PositionArg(
           "REPORT_DIR",
@@ -179,6 +217,10 @@ async fn main {
     assert_false(text.contains("/home/") || text.contains(src))
   }
   if args.get("CHROMIUM") is Some([bin]) {
+    let preview = out + "/preview"
+    @fs.mkdir(preview)
+    @fs.write_text(preview + "/index.html", @fs.read_text(src + "/index.html"))
+    browser(bin, preview)
     browser(bin, out)
     browser(bin, dir)
   }
