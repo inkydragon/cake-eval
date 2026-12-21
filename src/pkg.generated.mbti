@@ -2,6 +2,7 @@
 package "cyhan/cake-eval"
 
 import {
+  "cyhan/cake-eval/internal/plan",
   "moonbitlang/core/json",
 }
 
@@ -10,7 +11,7 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit
 
 pub async fn report(String, out~ : String) -> Unit
 
-pub async fn run(toolchain~ : String, input~ : Input, out~ : String, unlimited? : Bool, limits? : TargetLimits, on_package? : (Package) -> Unit) -> Run
+pub async fn run(toolchain~ : String, input~ : @plan.Input, out~ : String, unlimited? : Bool, limits? : TargetLimits, on_package? : (Package) -> Unit) -> Run
 
 pub fn target_limits(timeout_seconds? : Int32, disk_mib? : Int32) -> TargetLimits raise
 
@@ -30,14 +31,6 @@ pub struct Counts {
 pub struct FailureReason {
   code : String
   subject : String?
-}
-
-pub(all) enum Input {
-  Single(String)
-  ListFile(String)
-  Controlled
-  Mvp(String)
-  Modules(String, String, Bool)
 }
 
 #derive(@json.FromJson)
@@ -102,5 +95,6 @@ pub struct TargetLimits {
 pub impl @json.ToJson for TargetLimits
 
 // Type aliases
+pub using @plan {type Input}
 
 // Traits

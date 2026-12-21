@@ -1,0 +1,87 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cyhan/cake-eval/internal/plan"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub let bootstrap : Array[Archive]
+
+pub let community : Array[Archive]
+
+pub fn generator_for(Array[Archive]) -> Array[Archive]
+
+pub fn graph_dependencies(String, Archive) -> Array[String] raise
+
+pub async fn inputs(Input) -> Array[String]
+
+pub fn module_spec(String) -> (String, String?) raise
+
+pub fn read_modules(String) -> Array[LockedModule] raise
+
+pub fn root_packages(String, Archive, String?) -> Array[String] raise
+
+pub fn schedule(Array[String], Bool, Array[String]) -> Plan
+
+pub fn valid_token(StringView) -> Bool
+
+pub fn verify_workspace(String, Array[Archive]) -> Unit raise
+
+// Errors
+
+// Types and methods
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Archive {
+  name : String
+  version : String
+  checksum : String
+}
+pub fn Archive::file(Self) -> String
+pub fn Archive::short(Self) -> String
+pub fn Archive::spec(Self) -> String
+pub fn Archive::validate(Self) -> Unit raise
+
+pub(all) enum Input {
+  Single(String)
+  ListFile(String)
+  Controlled
+  Mvp(String)
+  Modules(String, String, Bool)
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct LockedModule {
+  requested : String
+  selected : Archive?
+  source_dir : String?
+  dependencies : Array[Archive]
+  tools : Array[Archive]
+  error : String?
+  failure : String?
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct ModuleLock {
+  format : Int32
+  toolchain : String
+  modules : Array[LockedModule]
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Plan {
+  format : Int32
+  targets : Array[Target]
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Target {
+  id : Int32
+  request : String
+  synthetic : Bool
+  scope : String
+}
+
+// Type aliases
+
+// Traits

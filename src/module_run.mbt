@@ -359,7 +359,7 @@ async fn run_modules(
       record(pkg)
     }
   }
-  let lock : ModuleLock = { format: 1, toolchain, modules, }
+  let lock : ModuleLock = { format: 2, toolchain, modules, }
   @fs.write_text(
     out + "/modules.lock.json",
     @json.ToJson::to_json(lock).stringify(indent=2) + "\n",

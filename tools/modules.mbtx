@@ -71,7 +71,7 @@ async fn main {
   let moon = args["MOON"][0]
   let dir = args["REPORT_DIR"][0]
   let lock = @fs.read_text(dir + "/modules.lock.json")
-  guard @json.parse(lock) is { "format": 1, "modules": Array(entries), .. } &&
+  guard @json.parse(lock) is { "format": 2, "modules": Array(entries), .. } &&
     @json.parse(@fs.read_text(dir + "/results.json"))
     is { "source": "community", "packages": Array(original), .. } &&
     !entries.is_empty() &&
