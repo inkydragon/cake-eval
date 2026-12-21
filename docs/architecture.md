@@ -1,6 +1,6 @@
 # CakeEval 架构
 
-CakeEval 使用一个 MoonBit Module `cyhan/cake-eval`，运行时包含 CLI、评测库和内部 Runner 三个 Package。[示例包](../src/examples) 仅在测试时调用评测库的公开 API。CLI 和评测器使用 Native 编译，当前被测目标使用 `wasm-gc`。运行命令见 [示例](../examples/README.md)。
+CakeEval 使用一个 MoonBit Module `cyhan/cake-eval`，运行时包含 CLI、评测库和内部 Runner 三个 Package。[示例包](../src/examples) 仅在测试时调用评测库的公开 API。CLI 和评测器使用 Native 编译，当前被测目标使用 `wasm-gc`。运行命令见 [CLI 使用指南](../src/cmd/cake-eval/README.md)。
 
 ## 依赖与职责
 
@@ -39,7 +39,7 @@ flowchart TD
 
 准备阶段失败后，剩余阶段标为 `not_run`。构建失败时跳过测试。单项目标失败通常不影响后续目标。锁定名单保留精确版本、摘要及未解析条目的失败信息，重放时仍要验证归档。缓存缺失时可能需要联网。
 
-[固定演示](../examples/cli.md#复现固定演示)（`--suite mvp`）使用预先准备的缓存。`prepare` 生成可复用的源码树、工具和 `ready.json`，`run` 校验工具链与归档信息后使用该目录。两条路径最终共用 [evaluate.mbt](../src/evaluate.mbt) 和 [results.mbt](../src/results.mbt)。
+[固定演示](../src/cmd/cake-eval/README.md#复现固定演示)（`--suite mvp`）使用预先准备的缓存。`prepare` 生成可复用的源码树、工具和 `ready.json`，`run` 校验工具链与归档信息后使用该目录。两条路径最终共用 [evaluate.mbt](../src/evaluate.mbt) 和 [results.mbt](../src/results.mbt)。
 
 ## Runner 的边界
 

@@ -1,15 +1,52 @@
-# 用 CLI 评测真实模块
+# CakeEval CLI
 
-在[基础环境](README.md)上还需要 Bubblewrap、util-linux（prlimit、unshare、mount、setpriv）、
-Bash、curl、CA 证书、unzip、find 和 sed。内核须允许非特权用户命名空间。
-在项目根目录执行命令，`--toolchain` 可换成另一套可信工具链的绝对路径。
+在 Linux 或 WSL2 的项目根目录执行。需要 MoonBit 工具链（含 core 和 moonrun）、C 编译器和 GNU coreutils。
+`--toolchain` 可换成另一套可信工具链的绝对路径。
 
 ```sh
 moon version --all
 moon run --target native src/cmd/cake-eval -- run --help
 ```
 
+## 验证本地评测
+
+用内置样本评测单个 Package，保留报告。
+
+```sh
+moon run --target native src/cmd/cake-eval -- run \
+  --package fixtures/ok --toolchain "$(command -v moon)" --out run/one
+```
+
+`--package` 和 `--list` 只接受仓库内预设的可信样本。[最小名单](../../../fixtures/demo.json) 有三个目标，
+[扩展名单](../../../fixtures/extended.json) 还包含无测试、全部跳过和测试编译失败。
+要加上获取、依赖解析和安装失败三个场景，运行受控套件。临时包源需要本机回环网络。
+
+```sh
+moon run --target native src/cmd/cake-eval -- run \
+  --suite controlled --toolchain "$(command -v moon)" --out run/controlled
+```
+
+要自动核对九个目标及包源请求，见[回归验证](../../../docs/architecture.md#回归验证)中的 `tools/registry.mbtx`。
+
+## 查看与重建报告
+
+打开输出目录中的 `index.html`，按来源或结论筛选，展开目标查看日志。
+单个目标失败仍可生成报告。整批中止会返回非零退出码，请检查 `run.log` 中的停止原因。
+同一目录请勿并发写入。
+
+以下命令使用上面单包评测保存的结果，无需重新编译被测包。
+
+```sh
+moon run --target native src/cmd/cake-eval -- report \
+  --input run/one/results.json --out run/rebuilt
+```
+
+重建页面的日志链接仍指向原目录。分享时建议复制原始输出目录，先检查日志中的本机路径。
+
 ## 评测真实模块
+
+真实模块还需要 Bubblewrap、util-linux（prlimit、unshare、mount、setpriv）、
+Bash、curl、CA 证书、unzip、find 和 sed。内核须允许非特权用户命名空间。
 
 下面的名单混合了两种写法。`owner/module` 由被测工具链的
 `moon view --json` 选择版本，`owner/module@1.2.3` 固定版本。
@@ -44,7 +81,7 @@ moon run --target native src/cmd/cake-eval -- run \
 ```
 
 复现原环境还需核对工具链和资源设置。例如排查磁盘超限时，可对本轮所有目标放宽工作区和时间预算。
-`unlimited` 只取消整批时限，其他[资源限制](../docs/architecture.md#已生效的资源限制)仍生效。
+`unlimited` 只取消整批时限，其他[资源限制](../../../docs/architecture.md#已生效的资源限制)仍生效。
 
 ```sh
 moon run --target native src/cmd/cake-eval -- run \
@@ -71,7 +108,7 @@ moon run --target native src/cmd/cake-eval -- run \
 
 ## 复现固定演示
 
-固定演示合并真实模块和九个受控场景，需要回环网络。用 [verify.mbtx](../tools/verify.mbtx)
+固定演示合并真实模块和九个受控场景，需要回环网络。用 [verify.mbtx](../../../tools/verify.mbtx)
 核对目标、测试计数和日志。浏览器检查选项见该工具的 `--help`。
 
 ```sh
