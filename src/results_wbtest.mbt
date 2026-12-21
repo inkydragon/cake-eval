@@ -299,3 +299,26 @@ fn decode(text : String) -> Run raise {
   )
   @json.from_json(data)
 }
+
+///|
+test "ge70: distinguish graph and extern backend failures from ordinary diagnostics" {
+  let graph = "1: Selected backend 'wasm-gc' is incompatible with the dependency graph. Dependency path: a -> b"
+  assert_eq(
+    assess("build", 1, "", "Caused by:\n    " + graph, false, 5000).outcome,
+    "unsupported_backend",
+  )
+  for (stage, lang) in [("build", "C"), ("test", "js")] {
+    let diagnostic = "{\"$message_type\":\"diagnostic\",\"level\":\"error\",\"path\":\"ffi.mbt\",\"loc\":\"1:1\",\"message\":\"extern \\\"" +
+      lang +
+      "\\\" is unsupported in wasm-gc backend.\"}"
+    let result = assess(stage, 1, diagnostic, "", false, 5000)
+    assert_eq(result.outcome, "unsupported_backend")
+    assert_true(result.diagnosis.has_prefix("ffi.mbt:1:1"))
+  }
+  assert_eq(
+    assess(
+      "test", 2, "Total tests: 1, passed: 0, failed: 1.", graph, false, 5000,
+    ).outcome,
+    "test_failure",
+  )
+}

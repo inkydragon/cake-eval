@@ -308,11 +308,23 @@ fn assess(
   }
   let counts = if name == "test" { summary(stdout) } else { None }
   let (compiler_error, message) = diagnostic(stdout + "\n" + stderr)
+  if code != 0 &&
+    counts is None &&
+    compiler_error &&
+    (
+      message.has_suffix(" extern \"js\" is unsupported in wasm-gc backend.") ||
+      message.has_suffix(" extern \"C\" is unsupported in wasm-gc backend.")
+    ) {
+    return { outcome: "unsupported_backend", diagnosis: message, tests: None, }
+  }
   if code != 0 && !compiler_error && counts is None {
     for line in stderr.split("\n") {
       let s = line.trim()
       if s.contains("does not support target backend") ||
-        s.has_prefix("Selected package(s) do not support target backend") {
+        s.has_prefix("Selected package(s) do not support target backend") ||
+        s.contains(
+          "Selected backend 'wasm-gc' is incompatible with the dependency graph.",
+        ) {
         return {
           outcome: "unsupported_backend",
           diagnosis: s.to_owned(),
