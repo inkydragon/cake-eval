@@ -468,11 +468,7 @@ fn render(run : Run, base : String, full? : Overview) -> String {
   let mut stats = "<div>评测目标<b>\{total}</b></div>"
   let mut bar = ""
   let mut options = ""
-  for
-    key in [
-      "passed", "failed", "resources", "unsupported_backend", "environment_error",
-      "no_tests", "skipped", "unknown",
-    ] {
+  for key in categories {
     let n = counts.get(key).unwrap_or(0)
     stats += "<div class=\"\{key}\">\{label(key)}<b>\{n}</b></div>"
     if n > 0 {

@@ -122,7 +122,13 @@ fn Redactor::header(self : Redactor, run : Run) -> Run {
     cake_eval_version: run.cake_eval_version.map(v => self.field(v)),
     toolchain: run.toolchain
     .split("\n")
-    .map(line => self.field(line.to_owned()))
+    .map(line => {
+      let info = line
+        .split_once(")")
+        .map(pair => pair.0.to_owned() + ")")
+        .unwrap_or(line.to_owned())
+      self.field(info)
+    })
     .collect()
     .join("\n"),
   }

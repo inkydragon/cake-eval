@@ -6,6 +6,11 @@ fn site_command() -> @argparse.Command {
     subcommand_required=true,
     subcommands=[
       Command(
+        "index",
+        about="扫描报告元信息并重建网站主页和 JSON 索引。",
+        options=[OptionArg("out", required=true, about="网站根目录")],
+      ),
+      Command(
         "export",
         about="导出异常目标详情和脱敏日志，统计保留全部目标。公开前请人工检查。",
         options=[
@@ -44,6 +49,12 @@ fn site_command() -> @argparse.Command {
 
 ///|
 async fn site(options : @argparse.Matches) -> Unit {
+  if options.subcommand is Some(("index", args)) {
+    let out = args.values["out"][0]
+    @report.site_index(out~)
+    println(out + "/index.html")
+    return
+  }
   guard options.subcommand is Some(("export", args)) else {
     fail("Missing site command")
   }

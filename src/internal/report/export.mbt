@@ -241,6 +241,15 @@ pub async fn export_report(
       fail(e.to_string())
     }
   }
+  rebuild(root) catch {
+    e => {
+      @fs.rename(dest, stage, replace=false)
+      if replace {
+        @fs.rename(backup, dest, replace=false)
+      }
+      fail(e.to_string())
+    }
+  }
   if replace {
     @fs.remove(backup, recursive=true)
   }
