@@ -6,13 +6,20 @@
 ## 依赖与职责
 
 [CLI](../src/cmd/cake-eval/main.mbt) 解析参数，调用[评测库](../src/run.mbt)协调批次。
-内部包共享[模型](../src/internal/model/model.mbt)，按数据流划分职责。
+内部包共享[模型](../src/internal/model/model.mbt)，按数据流划分职责。各包的假设、参数和证据来源见[包内索引](../src/README.mbt.md#包内假设索引)。
 
 ```mermaid
 flowchart LR
   Plan["plan · 输入与锁"] --> Run["run · 串行调度"]
   Env["environment · 探测和解析"] --> Run
+  Policy["policy · 参数快照"] --> Env
+  Run --> Prepare["prepare · 真实模块与工具"]
+  Run --> Fixtures["fixtures · 固定演示与探针"]
+  Prepare --> Collect
+  Fixtures --> Collect
   Run --> Collect["collect · 命令采集"]
+  Collect --> Budget["budget · 采样与取消"]
+  Budget --> Runner
   Collect --> Runner["runner · 隔离执行"]
   Collect --> Store["store · 文件封存"]
   Run --> Store
@@ -30,11 +37,11 @@ flowchart LR
 
 [分析](../src/internal/analysis/README.mbt.md)按[阶段契约](evaluation-stages.md)生成每个目标的
 `analysis/<id>.json`。报告包只读取分析结果，发布时额外读取允许公开的日志。
-结果、模块锁和网站元信息均采用格式 2，旧格式不混用。
+结果和网站元信息采用格式 2，模块锁采用格式 3。各自独立演进。
 
 ## 评测流程与结果边界
 
-[真实名单](../src/module_run.mbt) 按输入顺序逐项评测。锁定名单记录精确版本、依赖和归档摘要，重放时仍校验归档。
+[真实名单](../src/module_run.mbt) 按输入顺序逐项评测。[准备流程](../src/internal/prepare/README.mbt.md)先锁定源码和依赖，工作区检查后再锁定预构建工具的发布资产。重跑时复验摘要。
 固定演示借用预先准备的源码树和工具。两种路径共用[构建与测试流程](../src/evaluate.mbt)。
 
 | 目标 | 结果粒度 |
@@ -62,7 +69,7 @@ flowchart LR
 
 ## 资源预算与结果发布
 
-[评测库](../src/resources.mbt) 同时管理单目标和整批预算。每个目标的可用时间受自身时限和整批剩余时间共同约束。
+[评测库](../src/resources.mbt)建立批次，[预算包](../src/internal/budget/README.mbt.md)负责采样和取消。每个目标的可用时间受自身时限和整批剩余时间共同约束。
 单目标磁盘预算覆盖工作区，整批预算还计入缓存、输出及日志的新增占用。
 
 CLI 评测真实名单时借助限容挂载约束工作区，直接调用库、固定演示及本地样本采用目录监测。

@@ -86,8 +86,9 @@ moon run --target native src/cmd/cake-eval -- run \
 
 ## 锁定重跑
 
-上一步的 `modules.lock.json` 记录已解析的版本、依赖、工具和归档摘要。
-使用相同缓存且归档完整时可以离线重跑。归档缺失或损坏时会重新下载。
+上一步的 `modules.lock.json` 使用格式 3，记录模块与依赖的精确版本、源码 ZIP 摘要，以及
+[可识别的 moonx 请求](../../internal/prepare/README.mbt.md)对应的版本与 Wasm 摘要。旧锁请从原始名单重新生成。
+完成工具扫描且缓存完整时可以离线重跑。缺失的文件需联网下载，工具摘要不符时停止该目标。
 未成功解析的目标请用原始名单重试。
 
 ```sh

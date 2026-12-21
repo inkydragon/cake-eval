@@ -2,7 +2,7 @@
 
 [结果类型](../src/internal/model/model.mbt)和[阶段枚举](../src/internal/model/kinds.mbt)定义格式。
 证据来源及对应的 Moon 源码见[环境探测](../src/internal/environment/README.mbt.md)、
-[命令采集](../src/internal/collect/README.mbt.md)和[判定规则](../src/internal/analysis/README.mbt.md)。
+[工具准备](../src/internal/prepare/README.mbt.md)、[命令采集](../src/internal/collect/README.mbt.md)和[判定规则](../src/internal/analysis/README.mbt.md)。
 
 ## 阶段划分与展示
 
@@ -16,8 +16,8 @@
 | | `dependencies` | 依赖解析 | 模块依赖图、版本选择、不可用来源 |
 | | `fetch` | 获取源码 | 归档下载、缓存读写、完整性校验 |
 | | `extract` | 解压安装 | 归档格式、文件写入、成员目录 |
-| | `tools` | 工具准备 | 评测器预先获取或构建的工具及其依赖 |
 | | `workspace` | 工作区检查 | 成员清单、锁定身份、根模块选包 |
+| | `tools` | 工具准备 | 发现工具请求、解析版本、获取并校验发布资产 |
 | 编译 `build` | `plan` | 构建规划 | 目标选择、后端约束、构建图生成 |
 | | `prebuild` | 预构建 | 生成规则、输入输出、工具调用 |
 | | `compile` | 源码编译 | 源码、类型、外部代码编译 |
