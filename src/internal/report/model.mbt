@@ -25,6 +25,7 @@ priv struct Stage {
 ///|
 #derive(@json.FromJson)
 priv struct Package {
+  limits : Limits?
   // Older results did not record provenance or evaluation scope per row.
   synthetic : Bool?
   scope : String?
@@ -39,6 +40,7 @@ priv struct Package {
 ///|
 #derive(@json.FromJson)
 priv struct Run {
+  cake_eval_version : String?
   termination : String?
   source : String
   toolchain : String

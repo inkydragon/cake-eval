@@ -50,6 +50,7 @@ test "round trip null fields, count packages and escape text" {
     "skipped", "unknown",
   ]
   let run : Run = {
+    cake_eval_version: None,
     termination: None,
     source: "controlled",
     elapsed_ms: None,

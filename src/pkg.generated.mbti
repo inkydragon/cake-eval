@@ -50,6 +50,7 @@ pub struct Package {
 
 #derive(@json.FromJson, @json.ToJson)
 pub struct Run {
+  cake_eval_version : String?
   termination : String?
   source : String
   toolchain : String

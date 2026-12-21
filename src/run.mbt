@@ -164,6 +164,7 @@ async fn execute(
     )
   }
   let run : Run = {
+    cake_eval_version: Some(@report.VERSION),
     termination: batch.stop,
     source: if input is Modules(_, _, false) {
       "community"

@@ -168,6 +168,7 @@ fn classify(
 ///|
 #derive(@json.ToJson, @json.FromJson)
 pub struct Run {
+  cake_eval_version : String?
   termination : String?
   source : String
   toolchain : String

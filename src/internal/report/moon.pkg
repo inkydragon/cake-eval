@@ -4,3 +4,7 @@ import {
   "moonbitlang/core/path",
   "moonbitlang/core/string",
 }
+
+import {
+  "moonbitlang/core/async",
+} for "wbtest"
