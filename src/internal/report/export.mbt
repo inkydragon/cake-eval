@@ -119,7 +119,7 @@ async fn export_into(
     stats,
   )
   let data = @json.ToJson::to_json(meta).stringify(indent=2) + "\n"
-  let page = render(visible, "", full=summary)
+  let page = render(visible, "", full=summary, name~)
   if policy.redact.rejects(page) || policy.redact.rejects(data) {
     fail("Publication contains local paths or sensitive data")
   }

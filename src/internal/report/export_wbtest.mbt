@@ -33,6 +33,7 @@ async test "export with site symlink, filtering, collision and replacement" {
   assert_eq(meta.logs.files, 1)
   assert_eq(meta.logs.bytes, 4.0)
   let html = @fs.read_text(dir + "/index.html")
+  assert_true(html.contains("demo · 评测报告"))
   assert_true(html.contains("&lt;error&gt;") && html.contains("logs/1-1.log"))
   assert_false(html.contains("hidden-ok"))
   assert_true(

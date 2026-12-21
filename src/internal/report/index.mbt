@@ -74,8 +74,10 @@ fn card(m : Metadata, latest : Bool) -> String {
   let kind = if latest { "latest" } else { "history" }
   let ratio = if m.real == 0 {
     "无真实模块"
-  } else {
+  } else if latest {
     "真实模块通过率"
+  } else {
+    "通过率"
   }
   let source = if m.synthetic > 0 {
     " · \{m.synthetic} 个合成样例"
@@ -104,7 +106,15 @@ let home_styles =
   #|.legend{margin:14px 0}
   #|.spec{border-top:1px solid var(--line);padding-top:12px;justify-content:space-between;font-size:13px}
   #|.history .metrics b,.history .identity a{font-size:17px}
-  #|.history .metrics{margin:10px 0}
+  #|@media(min-width:900px){
+  #|  .history{display:grid;grid-template-columns:minmax(190px,1fr) 2.3fr;gap:10px 25px;padding:16px 24px}
+  #|  .history .identity{display:block;grid-row:1/4;align-self:center}
+  #|  .history .identity time{display:block;margin-top:4px}
+  #|  .history .metrics,.history .legend{margin:0}.history .metrics{gap:8px;grid-template-columns:repeat(4,auto)}
+  #|  .history .legend{gap:4px 16px}
+  #|  .history .spec{grid-column:1/-1;padding-top:8px}
+  #|}
+  #|@media(max-width:899px){.history .metrics{margin:10px 0}}
   #|.history .metrics div{display:flex;align-items:center;gap:8px}
   #|@media(max-width:740px){.panel{padding:16px}.metrics{grid-template-columns:1fr 1fr}.metrics b{font-size:20px}.identity time{margin:0}.history .metrics div{display:block}.spec code{min-width:0}}
 

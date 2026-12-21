@@ -415,13 +415,17 @@ fn budget_note(run : Run) -> String {
 }
 
 ///|
-fn render(run : Run, base : String, full? : Overview) -> String {
+fn render(run : Run, base : String, full? : Overview, name? : String) -> String {
   let stop = match run.termination {
     Some(msg) =>
       "<p class=failed>评测已中止，仅展示已记录目标 · " +
       html(msg) +
       "</p>"
     None => ""
+  }
+  let title = match name {
+    Some(n) => html(n) + " · 评测报告"
+    None => "评测报告"
   }
   let published = full is Some(_)
   let overview = match full {
@@ -461,7 +465,7 @@ fn render(run : Run, base : String, full? : Overview) -> String {
     "没有匹配的目标，请调整筛选条件。"
   }
   let back = if published {
-    "<a href=\"../../index.html\">← 报告首页</a>"
+    "<p class=note><a href=\"../../index.html\">← 报告首页</a></p>"
   } else {
     ""
   }
@@ -509,9 +513,9 @@ fn render(run : Run, base : String, full? : Overview) -> String {
   }
   (
     $|<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    $|<title>CakeEval · 评测报告</title><style>\{styles}</style></head><body>
+    $|<title>CakeEval · \{title}</title><style>\{styles}</style></head><body>
     $|<header><div><strong><i></i>CakeEval</strong><span>MoonBit　/　\{html(run.backend)}</span><time>\{utc(run.started_ms)}</time></div></header>
-    $|<main>\{back}<article class="intro"><div><h1>评测报告</h1><p>\{overview.context}</p></div>
+    $|<main>\{back}<article class="intro"><div><h1>\{title}</h1><p>\{overview.context}</p></div>
     $|<details class="tool"><summary>\{html(run.toolchain.split("\n").collect()[0].to_owned())}</summary><pre>\{html(run.toolchain)}\{timings}</pre></details></article>
     $|<div class="panel"><aside>\{stats}</aside><div class="bar" aria-hidden="true">\{bar}</div></div>
     $|<div class="note"><span>\{overview.headline}</span><span>\{elapsed}　\{real_time}　\{prep}</span></div>
