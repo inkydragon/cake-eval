@@ -10,8 +10,7 @@
 - [ ] ci: 配置 Github Actions
 - [ ] test: 完善测试，补充执行隔离、异常中止和结果完整性的回归用例
 - [ ] release: 发布到 mooncakes.io
-- [ ] site: 发布本地测评结果到 `cake-eval-reports` 仓库
-- [ ] report: 报告脱敏
+- [ ] site: 审阅发布产物并在 GitHub Pages 上线 `cake-eval-reports`
 - [ ] report: 支持离线比较两份基线报告
 
 
@@ -21,7 +20,6 @@
 
 - results: 从评测结果生成超限目标的复测名单，保留锁定的版本和依赖
 - results: 分析包实际的空间占用和改进建议
-- site: 支持按评测结论选择公开的日志 (排除掉一切正常的日志、过大的日志)
 - report: 允许合并多份结果，生成一份报告（用例：调整资源约束后重跑；二次确认问题）
 - eval: 断点续跑
 

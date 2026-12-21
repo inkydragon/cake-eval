@@ -1,6 +1,6 @@
 # CakeEval 架构
 
-`cyhan/cake-eval` 的运行时由三个 Package 组成。CLI 和评测库编译为 Native，被测目标使用 `wasm-gc`。
+`cyhan/cake-eval` 的运行时由四个 Package 组成。CLI 和评测库编译为 Native，被测目标使用 `wasm-gc`。
 评测库的[可执行文档](../src/README.mbt.md) 通过黑盒测试验证公开 API。
 
 ## 依赖与职责
@@ -11,14 +11,18 @@ flowchart TD
   CLI -->|为真实名单挂载工作区| Runner["internal/runner"]
   Eval -->|委托执行命令| Runner
   Eval -->|判定与汇总| Results["results.json"]
-  Results --> Report["报告生成器"]
-  Report --> HTML["index.html"]
+  CLI -->|导出与索引| Report["internal/report"]
+  Eval -->|生成完整报告| Report
+  Results --> Report
+  Report --> HTML["本地完整报告"]
+  Report --> Public["发布报告与元信息"]
+  Public --> Site["网站首页与索引"]
 ```
 
 - [CLI](../src/cmd/cake-eval/main.mbt) 解析参数并选择输入、工具链和缓存目录。
 - [评测库](../src/run.mbt) 调度目标、管理预算，依据执行证据[判定结果](../src/results.mbt)。
 - [Runner](../src/internal/runner/pkg.generated.mbti) 管理工作区、沙盒和子进程，返回执行证据。它不解释注册表元数据或测试结论。
-- [报告生成器](../src/report.mbt) 属于评测库，只读取序列化结果。重建页面无需执行被测代码。
+- [报告子包](../src/internal/report/pkg.generated.mbti) 读取序列化结果，负责统计、渲染、脱敏和网站生成。它不依赖评测库或 Runner。
 
 ## 评测流程与结果边界
 
@@ -58,3 +62,12 @@ CLI 评测真实名单时借助限容挂载约束工作区，直接调用库、�
 
 单目标超限时记录结果并继续。整批超限时停止调度，将原因写入独立追加的 `run.log` 和 `Run.termination`。
 清理与发布不受评测计时器取消。阶段日志、锁定名单、结果和页面先暂存再发布，受控中止时仅发布已记录的目标。
+
+## 静态网站
+
+本地报告与发布版共用全量统计。发布版另选出异常目标，对命令、诊断和日志执行脱敏与筛选。
+每份报告使用评测开始时间和任务名标识，独立保存页面、元信息及允许公开的日志。
+首页和 JSON 索引由各报告的 `metadata.json` 重建，无需原始评测目录。
+
+导出先在网站根目录暂存产物，校验后替换报告并更新索引。普通写入失败时尝试回滚。
+同一网站只支持单进程写入，跨文件更新不保证断电或强制终止时的原子性。

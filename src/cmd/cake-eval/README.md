@@ -135,3 +135,29 @@ moon run --target native tools/verify.mbtx -- run/mvp
 使用自定义缓存时，两条命令需指定相同的 `--cache` 路径。
 要清理本地样本的构建产物，可执行 `for dir in fixtures/*/; do moon -C "$dir" clean; done`。
 清空项目根目录的 `_build` 还会移除默认归档缓存和 CLI。
+
+## 生成静态报告网站
+
+使用[快速开始](../../../README.md#快速开始)生成的报告，在本地预览发布效果。
+
+```sh
+moon run --target native src/cmd/cake-eval -- site export \
+  --input run/demo --out run/preview --name demo
+```
+
+打开 `run/preview/index.html`。首页按评测开始时间倒序排列，真实模块通过率不计合成样例。
+每份报告保留全部目标的汇总统计，详情仅展示异常目标。默认仅附上脱敏前后都小于 1 MiB 的失败阶段日志。
+导出会移除原始命令、编译诊断中的源码片段及已知本机路径，无法安全处理的日志会省略。
+第三方输出仍可能包含敏感信息，上传前请人工核对网站目录。
+
+将 `--out` 换成独立的静态网站目录（例如指向报告仓库的 `site/`），可连续导出多次评测。
+相同评测开始时间与任务名会生成相同 ID，确认替换时使用 `--overwrite`。同一网站请勿并发写入。
+手动移除或迁入整份报告目录后，可从元信息重建首页与 `reports.json`。
+
+```sh
+moon run --target native src/cmd/cake-eval -- site export --help
+moon run --target native src/cmd/cake-eval -- site index --out run/preview
+```
+
+两个命令仅写入本地文件。要验证已有报告的导出和浏览器交互，先执行 `moon build --target native`，
+再运行 [tools/site.mbtx](../../../tools/site.mbtx)，用 `--help` 查看参数。
