@@ -1,0 +1,22 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cyhan/cake-eval/internal/collect"
+
+import {
+  "cyhan/cake-eval/internal/runner",
+}
+
+// Values
+pub fn session(String) -> Session
+
+// Errors
+
+// Types and methods
+pub struct Session {
+  // private fields
+}
+pub fn Session::position(Self) -> Int32
+pub async fn Session::run(Self, @runner.Command, Int32, archive_limit? : Int32) -> @runner.Capture
+
+// Type aliases
+
+// Traits

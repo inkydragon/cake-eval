@@ -61,6 +61,10 @@ pub struct Capture {
   stdout : Bytes
   stderr : Bytes
   truncated : Bool
+  stdout_truncated : Bool
+  stderr_truncated : Bool
+  tasks : Bytes
+  tasks_truncated : Bool
 }
 pub fn Capture::expired(Self) -> Bool
 pub fn Capture::stderr_text(Self) -> String

@@ -215,10 +215,10 @@ pub fn Workspace::moon(
   }
   if observe {
     // Keep normal stdout intact. Drop verbose n2 bookkeeping before the
-    // capture limit, retaining prebuild events and all ordinary diagnostics.
+    // capture limit, retaining task events and all ordinary diagnostics.
     let script =
       #|exec 3>&1
-      #|RUST_LOG=n2::work=info "$@" 2>&1 >&3 | /usr/bin/sed '/^[0-9-]*T[^ ]*  INFO .*n2::work:/ { /@RunPrebuild_/!d; }' >&2
+      #|RUST_LOG=n2::work=info "$@" 2>&1 >&3 | /usr/bin/sed '/^[0-9-]*T[^ ]*  INFO .*n2::work:/ { /buildid=/!d; }' >&2
       #|exit "${PIPESTATUS[0]}"
     prefix.push("/bin/bash")
     prefix.push("-c")

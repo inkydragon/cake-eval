@@ -75,6 +75,7 @@ pub(all) struct CommandInfo {
   exit_code : Int32?
   stdout_truncated : Bool
   stderr_truncated : Bool
+  tasks_truncated : Bool
   archive_bytes : Int64?
 }
 

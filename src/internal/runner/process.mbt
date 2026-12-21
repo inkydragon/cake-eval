@@ -27,6 +27,10 @@ pub struct Capture {
   stdout : Bytes
   stderr : Bytes
   truncated : Bool
+  stdout_truncated : Bool
+  stderr_truncated : Bool
+  tasks : Bytes
+  tasks_truncated : Bool
 }
 
 ///|
@@ -45,12 +49,16 @@ pub fn Capture::stderr_text(self : Capture) -> String {
 async fn drain(
   reader : @process.ReadFromProcess,
   limit : Int32,
+  tasks? : Tasks,
 ) -> (Bytes, Bool) {
   guard limit > 0 else { fail("Invalid capture limit") }
   let buf = Buffer()
   let mut tail = Buffer()
   let size = (limit / 2).max(1).min(limit).min(8192)
   while reader.read() is Some(chunk) {
+    if tasks is Some(t) {
+      t.accept(chunk)
+    }
     let keep = (limit - buf.length()).min(chunk.length())
     buf.write_bytesview(chunk[:keep])
     if keep < chunk.length() {
@@ -96,6 +104,12 @@ async fn timed(
   let (r2, w2) = @process.read_from_process()
   defer r2.close()
   defer w2.close()
+  let tasks : Tasks = {
+    line: Buffer(),
+    discard: false,
+    truncated: false,
+    data: Buffer(),
+  }
   let mut stdout = (b"", false)
   let mut stderr = (b"", false)
   let mut exit_code = -1
@@ -115,13 +129,17 @@ async fn timed(
     w1.close()
     w2.close()
     group.spawn_bg() <| () => { stdout = drain(r1, limit) }
-    group.spawn_bg() <| () => { stderr = drain(r2, limit) }
+    group.spawn_bg() <| () => { stderr = drain(r2, limit.min(1048576), tasks~) }
     exit_code = child.wait()
   }
   {
     exit_code,
     stdout: stdout.0,
     stderr: stderr.0,
+    stdout_truncated: stdout.1,
+    stderr_truncated: stderr.1,
+    tasks: tasks.data.to_bytes(),
+    tasks_truncated: tasks.truncated,
     truncated: stdout.1 || stderr.1,
   }
 }
@@ -130,4 +148,41 @@ async fn timed(
 pub fn Capture::expired(result : Capture) -> Bool {
   (result.exit_code == 124 || result.exit_code == 137 || result.exit_code < 0) &&
   @utf8.decode_lossy(result.stderr).contains("timeout: sending signal")
+}
+
+///|
+/// Capture task events independently of the head/tail stream window.
+/// A very long non-event line must not consume unbounded memory.
+priv struct Tasks {
+  mut line : Buffer
+  mut discard : Bool
+  mut truncated : Bool
+  data : Buffer
+}
+
+///|
+fn Tasks::accept(self : Tasks, chunk : BytesView) -> Unit {
+  for c in chunk {
+    if c == 10 {
+      if !self.discard && self.line.length() > 0 {
+        let bytes = self.line.to_bytes()
+        let s = @utf8.decode_lossy(bytes)
+        if s.contains("n2::work:") && s.contains("buildid=") {
+          if self.data.length() + bytes.length() + 1 > 1048576 {
+            self.truncated = true
+          } else {
+            self.data.write_bytesview(bytes)
+            self.data.write_byte(10)
+          }
+        }
+      }
+      self.line = Buffer()
+      self.discard = false
+    } else if self.line.length() < 65536 {
+      self.line.write_byte(c)
+    } else {
+      self.discard = true
+      self.truncated = true
+    }
+  }
 }
