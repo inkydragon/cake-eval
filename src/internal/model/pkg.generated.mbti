@@ -1,0 +1,276 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cyhan/cake-eval/internal/model"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn[T : @json.FromJson] decode(String) -> T raise
+
+pub fn empty_record() -> ExecutionRecord
+
+pub fn[T : @json.ToJson] encode(T) -> String
+
+pub fn read_run(String) -> Run raise
+
+pub fn reason(FailureCode, source? : EvidenceSource, subject? : String) -> FailureReason
+
+// Errors
+
+// Types and methods
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Action {
+  kind : MoonActionKind
+  raw_id : String
+  package_name : String?
+  target : String?
+  status : Status
+  elapsed_ms : Int32?
+  exit_code : Int32?
+  diagnosis : String?
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Counts {
+  total : Int32
+  passed : Int32
+  failed : Int32
+  skipped : Int32
+  unsupported : Int32?
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Environment {
+  toolchain : String
+  moon : String
+  moonc : String
+  moonrun : String
+  core : String?
+  host : String?
+  utilities : Map[String, String]
+  backend : String
+  options : Array[String]
+  limits : TargetLimits
+  run_bytes : Int64
+  run_ms : Int32?
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum EvidenceSource {
+  CakeEval
+  MoonAction
+  MoonDiagnostic
+  MoonTest
+  LogPattern
+}
+pub fn EvidenceSource::key(Self) -> String
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct ExecutionRecord {
+  command : Array[String]
+  elapsed_ms : Int32?
+  exit_code : Int32?
+  diagnosis : String
+  log : String?
+  truncated : Bool
+  disk_bytes : Int64?
+  disk_delta_bytes : Int64?
+  log_bytes : Int64?
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum FailureCode {
+  CompilerDiagnostic
+  CommandFailed
+  UnsupportedManifest
+  ManifestError
+  MissingTool
+  UnsupportedTool
+  MissingInput
+  PrebuildError
+  DependencyError
+  FetchError
+  ResolutionError
+  InstallError
+  WorkspaceError
+  AcquireError
+  TestFailure
+  UnsupportedBackend
+  EnvironmentError
+  Timeout
+  TargetTimeout
+  RunTimeout
+  TargetDiskLimit
+  RunDiskLimit
+  InvalidSummary
+}
+pub fn FailureCode::key(Self) -> String
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct FailureReason {
+  code : FailureCode
+  source : EvidenceSource
+  subject : String?
+  module_name : String?
+  version : String?
+  package_name : String?
+  error_code : Int32?
+  file : String?
+  location : String?
+}
+
+#derive(Eq)
+pub(all) enum MoonActionKind {
+  RunPrebuild
+  BuildCore
+  BuildCStub
+  CompileGeneratedC
+  LinkCore
+  LinkWasmObjects
+  MakeExecutable
+  GenerateTestInfo
+  GenerateTestDriver
+  Other(String)
+}
+pub fn MoonActionKind::parse(String) -> Self
+pub impl @json.FromJson for MoonActionKind
+pub impl @json.ToJson for MoonActionKind
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum Outcome {
+  Passed
+  Skipped
+  NoTests
+  Unknown
+  ResolutionError
+  DependencyError
+  FetchError
+  InstallError
+  AcquireError
+  WorkspaceError
+  BuildError
+  CompileError
+  TestCompileError
+  ExecutionError
+  TestFailure
+  UnsupportedBackend
+  EnvironmentError
+  Timeout
+  TargetTimeout
+  RunTimeout
+  TargetDiskLimit
+  RunDiskLimit
+}
+pub fn Outcome::category(Self) -> String
+pub fn Outcome::key(Self) -> String
+pub fn Outcome::status(Self) -> Status
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Package {
+  synthetic : Bool?
+  scope : String?
+  version : String?
+  name : String
+  path : String
+  outcome : Outcome
+  limits : TargetLimits?
+  disk_peak_bytes : Int64?
+  stages : Array[Stage]
+  tests : Counts?
+  termination : Termination?
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Run {
+  format : Int32
+  analyzer_version : String?
+  environment : Environment?
+  cake_eval_version : String?
+  termination : String?
+  source : String
+  toolchain : String
+  backend : String
+  started_ms : String
+  elapsed_ms : Int32?
+  preparation_ms : Int32?
+  archive_ms : Int32?
+  unpack_ms : Int32?
+  bootstrap_ms : Int32?
+  community_ms : Int32?
+  cache_state : String?
+  packages : Array[Package]
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Stage {
+  name : StageKind
+  status : Status
+  record : ExecutionRecord
+  reason : FailureReason?
+  steps : Array[Step]
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum StageKind {
+  Install
+  Build
+  Test
+}
+pub fn StageKind::allows(Self, StepKind) -> Bool
+pub fn StageKind::key(Self) -> String
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum Status {
+  Passed
+  Failed
+  Skipped
+  NotRun
+  Unknown
+}
+pub fn Status::key(Self) -> String
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Step {
+  name : StepKind
+  status : Status
+  record : ExecutionRecord
+  reason : FailureReason?
+  actions : Array[Action]
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum StepKind {
+  Resolve
+  Dependencies
+  Fetch
+  Extract
+  Tools
+  Workspace
+  Plan
+  Prebuild
+  Compile
+  Link
+  Execute
+  Collect
+}
+pub fn StepKind::key(Self) -> String
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct TargetLimits {
+  timeout_ms : Int32
+  disk_bytes : Int64
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Termination {
+  code : Outcome
+  stage : StageKind?
+  detail : String
+  limit : Int64?
+  observed : Int64?
+}
+
+// Type aliases
+
+// Traits
