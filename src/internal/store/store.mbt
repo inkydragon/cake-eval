@@ -16,7 +16,11 @@ pub async fn require_dir(path : String) -> Unit {
 }
 
 ///|
-pub async fn bytes(path : String, truncated~ : Bool = false) -> Bytes {
+pub async fn bytes(
+  path : String,
+  limit~ : Int32 = @policy.MAX_STREAM_BYTES,
+  truncated~ : Bool = false,
+) -> Bytes {
   guard @fs.kind(path, follow_symlink=false) == Regular else {
     fail("Expected regular file: " + path)
   }
@@ -26,7 +30,9 @@ pub async fn bytes(path : String, truncated~ : Bool = false) -> Bytes {
   } else {
     0L
   }
-  guard @fs.file_size(path) <= @policy.MAX_STREAM_BYTES.to_int64() + extra else {
+  guard limit > 0 &&
+    limit <= MAX_REPLAY_STREAM_BYTES &&
+    @fs.file_size(path) <= limit.to_int64() + extra else {
     fail("Oversized captured stream: " + path)
   }
   @fs.read_binary(path)
@@ -90,3 +96,7 @@ pub async fn completed(out : String, id : Int32) -> @model.RawTarget? {
   }
   Some(t)
 }
+
+///|
+/// Independent defensive ceiling on a historical or edited capture policy.
+const MAX_REPLAY_STREAM_BYTES = 33_554_432

@@ -122,9 +122,18 @@ fn command(
   o : @model.Observation,
   e : Evidence,
   ms : Int32,
+  backend~ : String = @policy.BACKEND,
 ) -> (@model.Stage, Assessment) {
   let code = o.exit_code.unwrap_or(-1)
-  let result = assess(o.stage, code, e.stdout, e.stderr, o.timed_out, ms)
+  let result = assess(
+    o.stage,
+    code,
+    e.stdout,
+    e.stderr,
+    o.timed_out,
+    ms,
+    backend~,
+  )
   let outcome = result.outcome
   let status = outcome.status()
   let timing = generator_time(e.stderr)
@@ -247,6 +256,7 @@ fn command(
 pub fn analyze(
   t : @model.RawTarget,
   inputs : Array[Evidence],
+  backend~ : String = @policy.BACKEND,
 ) -> @model.Package raise {
   guard inputs.length() == t.observations.length() else {
     fail("Missing evidence")
@@ -283,7 +293,7 @@ pub fn analyze(
         stages[0] = { ..s, status, record: r, reason, }
       }
     } else {
-      let (s, a) = command(o, e, t.limits.timeout_ms)
+      let (s, a) = command(o, e, t.limits.timeout_ms, backend~)
       stages[if o.stage == Build { 1 } else { 2 }] = s
       outcome = a.outcome
       tests = a.tests

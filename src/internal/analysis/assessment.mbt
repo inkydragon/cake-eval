@@ -162,6 +162,7 @@ fn assess(
   stderr : String,
   timeout : Bool,
   budget_ms : Int32,
+  backend~ : String = @policy.BACKEND,
 ) -> Assessment {
   if timeout {
     return {
@@ -176,8 +177,8 @@ fn assess(
     counts is None &&
     compiler_error &&
     (
-      message.has_suffix(" extern \"js\" is unsupported in wasm-gc backend.") ||
-      message.has_suffix(" extern \"C\" is unsupported in wasm-gc backend.")
+      message.has_suffix(" extern \"js\" is unsupported in \{backend} backend.") ||
+      message.has_suffix(" extern \"C\" is unsupported in \{backend} backend.")
     ) {
     return { outcome: UnsupportedBackend, diagnosis: message, tests: None, }
   }
@@ -187,7 +188,7 @@ fn assess(
       if s.contains("does not support target backend") ||
         s.has_prefix("Selected package(s) do not support target backend") ||
         s.contains(
-          "Selected backend 'wasm-gc' is incompatible with the dependency graph.",
+          "Selected backend '\{backend}' is incompatible with the dependency graph.",
         ) {
         return {
           outcome: UnsupportedBackend,

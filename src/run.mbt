@@ -47,6 +47,13 @@ async fn execute(
     batch.limits,
     batch.limit,
     batch.deadline.map(_ => @policy.DEFAULT_RUN_TIMEOUT_MS),
+    workspaces=match input {
+      Mvp(_) => ["prepared", "loopback", "bundled"]
+      Modules(_, _, true) => ["reconstructed", "loopback", "bundled"]
+      Modules(_, _, false) => ["reconstructed"]
+      Controlled => ["loopback", "bundled"]
+      _ => ["bundled"]
+    },
   )
   let toolchain = environment.toolchain
   let rows = if input is Modules(file, _, _) {

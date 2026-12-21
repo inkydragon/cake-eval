@@ -6,7 +6,7 @@ import {
 }
 
 // Values
-pub fn analyze(@model.RawTarget, Array[Evidence]) -> @model.Package raise
+pub fn analyze(@model.RawTarget, Array[Evidence], backend? : String) -> @model.Package raise
 
 // Errors
 

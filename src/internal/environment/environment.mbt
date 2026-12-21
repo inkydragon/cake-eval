@@ -6,6 +6,7 @@ pub fn parse(
   limits : @model.TargetLimits,
   run_bytes : Int64,
   run_ms : Int32?,
+  workspaces~ : Array[String] = [],
 ) -> @model.Environment raise {
   let text = probes.get("toolchain").unwrap_or("")
   let components : Map[String, String] = Map([])
@@ -43,6 +44,15 @@ pub fn parse(
     }
   }
   {
+    policy: Some(
+      @policy.snapshot(
+        limits.timeout_ms,
+        limits.disk_bytes,
+        run_bytes,
+        run_ms,
+        workspaces,
+      ),
+    ),
     toolchain: text,
     moon,
     moonc,

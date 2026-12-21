@@ -18,12 +18,13 @@ pub async fn analyze(input : String, out~ : String) -> Run {
   let probes : Map[String, String] = @store.read(
     raw + "/environment/probes.json",
   )
-  let environment = @environment.parse(
-    probes,
-    env.limits,
-    env.run_bytes,
-    env.run_ms,
-  )
+  let parsed = @environment.parse(probes, env.limits, env.run_bytes, env.run_ms)
+  let environment = {
+    ..parsed,
+    policy: env.policy,
+    backend: env.backend,
+    options: env.options,
+  }
   guard !out.trim().is_empty() && !("/" + out + "/").contains("/../") else {
     fail("Invalid analysis destination")
   }
@@ -41,7 +42,14 @@ pub async fn analyze(input : String, out~ : String) -> Run {
   @fs.mkdir(out + "/analysis")
   let packages = []
   for id in 0..<manifest.expected {
-    if materialize(root, out, id) is Some(pkg) {
+    if materialize(
+        root,
+        out,
+        id,
+        backend=env.backend,
+        capture=env.policy.map(p => p.capture),
+      )
+      is Some(pkg) {
       packages.push(pkg)
     }
   }

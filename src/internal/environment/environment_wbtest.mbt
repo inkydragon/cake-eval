@@ -20,3 +20,29 @@ test "parse reordered toolchain, optional core and absent tools" {
     },
   )
 }
+
+///|
+test "snapshot round trips actual limits and unlimited mode" {
+  let env = parse(
+    { "toolchain": "moon a\nmoonc b\nmoonrun c" },
+    { timeout_ms: 9876, disk_bytes: 123456L, },
+    87654321L,
+    None,
+    workspaces=["reconstructed"],
+  )
+  let saved : @model.Environment = @model.decode(@model.encode(env))
+  assert_true(saved == env)
+  let p = saved.policy.unwrap()
+  assert_true(
+    p.resources
+    is {
+      target_timeout_ms: 9876,
+      target_disk_bytes: 123456L,
+      run_bytes: 87654321L,
+      run_ms: None,
+      ..
+    },
+  )
+  assert_eq(p.execution.workspaces, ["reconstructed"])
+  assert_eq(p.execution.backend, env.backend)
+}

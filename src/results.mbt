@@ -24,9 +24,21 @@ pub using @model {
 ///|
 /// Read only numbered files in the sealed target directory. Rebuild logs
 /// from streams, never from paths or shell commands contained in evidence.
-async fn materialize(input : String, out : String, id : Int32) -> Package? {
+async fn materialize(
+  input : String,
+  out : String,
+  id : Int32,
+  backend~ : String = @policy.BACKEND,
+  capture~ : @policy.Capture? = None,
+) -> Package? {
   guard @store.completed(input, id) is Some(t) else { return None }
   let dir = @store.target(input, id) + "/commands/"
+  let stream_limit = capture
+    .map(c => c.max_stream_bytes.to_int())
+    .unwrap_or(@policy.MAX_STREAM_BYTES)
+  let task_limit = capture
+    .map(c => c.max_task_events_bytes.to_int())
+    .unwrap_or(@policy.MAX_TASK_EVENTS_BYTES)
   let evidence : Array[@analysis.Evidence] = []
   for o in t.observations {
     let buf = Buffer()
@@ -54,13 +66,23 @@ async fn materialize(input : String, out : String, id : Int32) -> Package? {
       let a = if info.archive_bytes is Some(size) {
         @utf8.encode("archive: \{size} bytes")
       } else {
-        @store.bytes(prefix + ".stdout", truncated=info.stdout_truncated)
+        @store.bytes(
+          prefix + ".stdout",
+          limit=stream_limit,
+          truncated=info.stdout_truncated,
+        )
       }
-      let b = @store.bytes(prefix + ".stderr", truncated=info.stderr_truncated)
+      let b = @store.bytes(
+        prefix + ".stderr",
+        limit=stream_limit,
+        truncated=info.stderr_truncated,
+      )
       if o.stage != Install || o.requests is Some(_) {
         stdout = @utf8.decode_lossy(a)
         stderr = @utf8.decode_lossy(b)
-        tasks = @utf8.decode_lossy(@store.bytes(prefix + ".tasks"))
+        tasks = @utf8.decode_lossy(
+          @store.bytes(prefix + ".tasks", limit=task_limit),
+        )
       }
       truncated = truncated ||
         info.stdout_truncated ||
@@ -92,7 +114,7 @@ async fn materialize(input : String, out : String, id : Int32) -> Package? {
       log_bytes: log.map(_ => buf.length().to_int64()),
     })
   }
-  let pkg = @analysis.analyze(t, evidence)
+  let pkg = @analysis.analyze(t, evidence, backend~)
   @store.put(out + "/analysis/\{id}.json", pkg)
   Some(pkg)
 }

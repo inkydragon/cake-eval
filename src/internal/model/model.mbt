@@ -261,6 +261,8 @@ pub(all) struct Termination {
 /// Fixed host observations captured before the first target.
 #derive(@json.ToJson, @json.FromJson, Eq)
 pub(all) struct Environment {
+  // Effective execution policy, absent from early format-2 captures.
+  policy : @policy.Snapshot?
   toolchain : String
   moon : String
   moonc : String

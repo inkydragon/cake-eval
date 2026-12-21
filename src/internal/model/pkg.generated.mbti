@@ -2,6 +2,7 @@
 package "cyhan/cake-eval/internal/model"
 
 import {
+  "cyhan/cake-eval/internal/policy",
   "moonbitlang/core/json",
 }
 
@@ -60,6 +61,7 @@ pub(all) struct Counts {
 
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Environment {
+  policy : @policy.Snapshot?
   toolchain : String
   moon : String
   moonc : String
