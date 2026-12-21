@@ -54,9 +54,9 @@ async fn materialize(input : String, out : String, id : Int32) -> Package? {
       let a = if info.archive_bytes is Some(size) {
         @utf8.encode("archive: \{size} bytes")
       } else {
-        @store.bytes(prefix + ".stdout")
+        @store.bytes(prefix + ".stdout", truncated=info.stdout_truncated)
       }
-      let b = @store.bytes(prefix + ".stderr")
+      let b = @store.bytes(prefix + ".stderr", truncated=info.stderr_truncated)
       if o.stage != Install || o.requests is Some(_) {
         stdout = @utf8.decode_lossy(a)
         stderr = @utf8.decode_lossy(b)

@@ -9,7 +9,7 @@ import {
 // Values
 pub async fn[T : @json.ToJson] begin(String, Int32, T) -> String
 
-pub async fn bytes(String) -> Bytes
+pub async fn bytes(String, truncated? : Bool) -> Bytes
 
 pub async fn completed(String, Int32) -> @model.RawTarget?
 

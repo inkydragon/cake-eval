@@ -16,11 +16,17 @@ pub async fn require_dir(path : String) -> Unit {
 }
 
 ///|
-pub async fn bytes(path : String) -> Bytes {
+pub async fn bytes(path : String, truncated~ : Bool = false) -> Bytes {
   guard @fs.kind(path, follow_symlink=false) == Regular else {
     fail("Expected regular file: " + path)
   }
-  guard @fs.file_size(path) <= 1048576L else {
+  // Raw format 1 allows the separator in addition to the retained bytes.
+  let extra = if truncated {
+    b"\n[CakeEval: output truncated] ".length().to_int64()
+  } else {
+    0L
+  }
+  guard @fs.file_size(path) <= 1048576L + extra else {
     fail("Oversized captured stream: " + path)
   }
   @fs.read_binary(path)
