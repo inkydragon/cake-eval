@@ -19,7 +19,7 @@ CakeEval 使用指定的工具链，在隔离环境中批量编译和测试真�
 
 ```sh
 moon run --target native src/cmd/cake-eval -- run \
-  --package examples/ok --toolchain "$(command -v moon)" --out run/one
+  --package fixtures/ok --toolchain "$(command -v moon)" --out run/one
 ```
 
 用浏览器打开 `run/one/index.html`。

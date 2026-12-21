@@ -20,12 +20,12 @@ cli="$PWD/_build/native/debug/build/cmd/cake-eval/cake-eval.exe"
 ## 运行内置样例
 
 ```sh
-"$cli" run --package examples/ok --toolchain "$moonbin" --out run/one
-"$cli" run --list examples/demo.json --toolchain "$moonbin" --out run/demo
+"$cli" run --package fixtures/ok --toolchain "$moonbin" --out run/one
+"$cli" run --list fixtures/demo.json --toolchain "$moonbin" --out run/demo
 "$cli" run --suite controlled --toolchain "$moonbin" --out run/controlled
 ```
 
-[最小名单](../examples/demo.json) 展示成功、编译失败和测试失败。[扩展名单](../examples/extended.json) 还包含无测试、全部跳过和测试编译失败。受控套件额外启动临时包源，验证获取、依赖解析和安装失败。只允许直接运行仓库内预设的可信样例。
+[最小名单](../fixtures/demo.json) 展示成功、编译失败和测试失败。[扩展名单](../fixtures/extended.json) 还包含无测试、全部跳过和测试编译失败。受控套件额外启动临时包源，验证获取、依赖解析和安装失败。只允许直接运行仓库内预设的可信样例。
 
 ## 评测真实模块
 
@@ -70,7 +70,7 @@ moon run --target native tools/verify.mbtx -- run/mvp
 
 - **热缓存**　再次执行 `run`，换一个输出目录以便比较。
 - **重新准备**　更新工具链或希望重新构建真实模块时，重新执行 `prepare`。它会校验已有归档并生成新的工作目录。若使用自定义缓存，两个命令需指定同一路径。
-- **重置内置样例**　在项目根目录运行 `for dir in examples/*/; do moon -C "$dir" clean; done`。清空整个项目的 `_build` 也会移除默认归档缓存和 CLI。
+- **重置内置样例**　在项目根目录运行 `for dir in fixtures/*/; do moon -C "$dir" clean; done`。清空整个项目的 `_build` 也会移除默认归档缓存和 CLI。
 
 ## 查看与重建报告
 

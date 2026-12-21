@@ -89,7 +89,7 @@ fn command() -> @argparse.Command {
           ),
           OptionArg(
             "package",
-            about="仓库内单个样例目录，如 examples/ok",
+            about="仓库内单个样例目录，如 fixtures/ok",
           ),
           OptionArg(
             "out",

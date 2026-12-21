@@ -45,7 +45,7 @@ async fn main {
   defer @fs.remove(out, recursive=true)
   let common = ["run", "--toolchain", moon, "--out", out]
   check_cli(common, success=false)
-  check_cli([..common, "--package", "examples/ok"])
+  check_cli([..common, "--package", "fixtures/ok"])
   let single = @json.parse(@fs.read_text(out + "/results.json"))
   assert_true(
     single
@@ -63,7 +63,7 @@ async fn main {
   assert_true(@fs.read_text(out + "/run.log").contains("START run_ms=3600000"))
   check_cli(
     [
-      ..common, "--package", "examples/ok", "--run-timeout", "unlimited", "--target-timeout",
+      ..common, "--package", "fixtures/ok", "--run-timeout", "unlimited", "--target-timeout",
       "600", "--target-disk-mib", "512",
     ],
   )
@@ -71,7 +71,7 @@ async fn main {
     @fs.read_text(out + "/run.log").contains("START run_ms=unlimited"),
   )
   check_cli(
-    [..common, "--package", "examples/ok", "--run-timeout", "0"],
+    [..common, "--package", "fixtures/ok", "--run-timeout", "0"],
     success=false,
   )
   let custom = @json.parse(@fs.read_text(out + "/results.json"))
@@ -93,18 +93,18 @@ async fn main {
       ("--target-disk-mib", "4294967297"),
     ] {
     check_cli(
-      [..common, "--package", "examples/ok", option, invalid],
+      [..common, "--package", "fixtures/ok", option, invalid],
       success=false,
     )
   }
   check_cli([..common, "--package", "."], success=false)
   check_cli(
-    [..common, "--package", "examples/ok", "--include-synthetic"],
+    [..common, "--package", "fixtures/ok", "--include-synthetic"],
     success=false,
   )
   check_cli(
     [
-      ..common, "--modules", "examples/modules.json", "--list", "examples/demo.json",
+      ..common, "--modules", "examples/modules.json", "--list", "fixtures/demo.json",
     ],
     success=false,
   )
@@ -112,13 +112,13 @@ async fn main {
   let single = @json.parse(@fs.read_text(out + "/results.json"))
   let build_log = @fs.read_text(out + "/logs/0-build.log")
   @fs.mkdir(out + "/logs/1-build.log")
-  check_cli([..common, "--list", "examples/demo.json"], success=false)
+  check_cli([..common, "--list", "fixtures/demo.json"], success=false)
   assert_eq(@fs.read_text(out + "/index.html"), original)
   assert_eq(@fs.read_text(out + "/logs/0-build.log"), build_log)
   assert_true(single == @json.parse(@fs.read_text(out + "/results.json")))
   @fs.remove(out + "/logs/1-build.log", recursive=true)
   check_cli(
-    [..common, "--package", "examples/ok", "--list", "examples/demo.json"],
+    [..common, "--package", "fixtures/ok", "--list", "fixtures/demo.json"],
     success=false,
   )
   check_cli(
@@ -126,7 +126,7 @@ async fn main {
     success=false,
   )
   check_cli(
-    [..common, "--suite", "mvp", "--package", "examples/ok"],
+    [..common, "--suite", "mvp", "--package", "fixtures/ok"],
     success=false,
   )
   check_cli([..common, "--suite", "custom"], success=false)
@@ -134,7 +134,7 @@ async fn main {
   @fs.write_text(out + "/empty.json", "[]")
   check_cli([..common, "--list", out + "/empty.json"], success=false)
   check_cli([..common, "--modules", out + "/empty.json"], success=false)
-  check_cli([..common, "--list", "examples/extended.json"])
+  check_cli([..common, "--list", "fixtures/extended.json"])
   let input = out + "/results.json"
   let report = @json.parse(@fs.read_text(input))
   let page = @fs.read_text(out + "/index.html")

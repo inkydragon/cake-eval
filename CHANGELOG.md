@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `cli` 内置样本和本地名单从 `examples/` 移至 `fixtures/`，使用 `--package` 或 `--list` 时请更新路径。
 - `cli` 新增 `--target-timeout`（秒）和 `--target-disk-mib`（MiB），统一设置每个目标的时限和工作区容量。
 - `results` 记录实际生效的预算、磁盘占用观测峰值，以及各阶段的累计占用、净增量和日志大小。
 

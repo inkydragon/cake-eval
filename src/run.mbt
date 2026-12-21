@@ -1,6 +1,6 @@
 ///|
 /// Choose one source for a run. Single and ListFile only accept bundled
-/// examples. A list resolves paths relative to its own directory.
+/// fixtures. A list resolves paths relative to its own directory.
 /// Controlled adds loopback registry probes. Mvp uses the cache from prepare.
 /// Modules takes a JSON list or lock file, an archive cache directory, and
 /// a flag selecting whether to append the controlled suite.
@@ -17,7 +17,7 @@ async fn inputs(input : Input) -> Array[String] {
   let (base, entries) : (String, Array[String]) = match input {
     Modules(_, _, false) => return []
     Modules(_, _, true) | Controlled | Mvp(_) =>
-      return inputs(ListFile("examples/extended.json"))
+      return inputs(ListFile("fixtures/extended.json"))
     Single(path) => (".", [path])
     ListFile(path) =>
       (
@@ -26,7 +26,7 @@ async fn inputs(input : Input) -> Array[String] {
       )
   }
   guard !entries.is_empty() else { fail("Empty input list") }
-  let root = @fs.realpath("examples")
+  let root = @fs.realpath("fixtures")
   let paths = []
   for entry in entries {
     let path = @fs.realpath(
@@ -41,7 +41,7 @@ async fn inputs(input : Input) -> Array[String] {
       [
         "compile-error", "ok", "test-failure", "no-tests", "skipped", "test-compile-error",
       ].contains(name) else {
-      fail("Only bundled examples supported: " + path)
+      fail("Only bundled fixtures supported: " + path)
     }
     paths.push(path)
   }
@@ -69,7 +69,7 @@ async fn inputs(input : Input) -> Array[String] {
 ///   let moon = home + "/bin/moon"
 ///   let out = @fs.tmpdir(prefix="cake-eval-example")
 ///   defer @fs.remove(out, recursive=true)
-///   let result = @eval.run(toolchain=moon, input=Single("examples/ok"), out~)
+///   let result = @eval.run(toolchain=moon, input=Single("fixtures/ok"), out~)
 ///   assert_eq(result.packages[0].outcome, "passed")
 ///   @eval.report(out + "/results.json", out=out + "/rebuilt")
 /// }
