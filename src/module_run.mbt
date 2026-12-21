@@ -230,7 +230,17 @@ async fn Resolution::evaluate_entry(
     })
     meter.snapshot()
     if !ok {
-      let msg = stages[stages.length() - 1].diagnosis
+      let last = stages.length() - 1
+      if phase == "workspace" && item.selected is Some(root) {
+        stages[last] = {
+          ..stages[last],
+          diagnosis: workspace_diagnosis(
+            stages[last].diagnosis,
+            [root, ..item.dependencies],
+          ),
+        }
+      }
+      let msg = stages[last].diagnosis
       outcome = match phase {
         "resolve" => "resolution_error"
         "dependencies" => "dependency_error"

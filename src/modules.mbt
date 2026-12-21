@@ -419,3 +419,24 @@ fn verify_workspace(text : String, archives : Array[Archive]) -> Unit raise {
   }
   guard expected.is_empty() else { fail("Incomplete locked workspace") }
 }
+
+///|
+/// Decode moon tree failures without changing the raw command log. Match a
+/// complete member path so m1 cannot accidentally identify m11.
+fn workspace_diagnosis(raw : String, members : Array[Archive]) -> String {
+  let parsed = @json.parse(raw) catch { _ => Json::null() }
+  let message = match parsed {
+    { "status": "failure", "error": String(error), .. } => error
+    _ => raw
+  }
+  for i, archive in members {
+    let dir = "/work/m\{i}"
+    if message.contains(dir + "/moon.mod`") ||
+      message.contains(dir + "/moon.mod.json`") ||
+      message.contains("`moon.mod.json` at '" + dir + "'") {
+      let role = if i == 0 { "目标" } else { "依赖" }
+      return role + " " + archive.spec() + " · " + message
+    }
+  }
+  message
+}

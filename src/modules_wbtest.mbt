@@ -210,3 +210,26 @@ test "selected packages can collectively reject wasm-gc" {
   assert_eq(result.outcome, "unsupported_backend")
   assert_eq(result.diagnosis, msg)
 }
+
+///|
+test "moon tree manifest failures identify the locked member and retain evidence" {
+  let members = Array::make(12, community[0])
+  members[11] = community[1]
+  let raw =
+    #|{"status":"failure","error":"failed to load `/work/m11/moon.mod`: `exclude` is no longer supported"}
+  assert_eq(
+    workspace_diagnosis(raw, members),
+    "依赖 Milky2018/xml@0.6.1 · failed to load `/work/m11/moon.mod`: `exclude` is no longer supported",
+  )
+  let old = "`moon.mod.json` at '/work/m0' is no longer supported."
+  assert_eq(
+    workspace_diagnosis(old, members),
+    "目标 moonbit-community/prettyprinter@0.4.12 · " + old,
+  )
+  let unknown = "failed to load `/work/m12/moon.mod`"
+  assert_eq(workspace_diagnosis(unknown, members), unknown)
+  assert_eq(
+    workspace_diagnosis("Timeout during workspace", members),
+    "Timeout during workspace",
+  )
+}
