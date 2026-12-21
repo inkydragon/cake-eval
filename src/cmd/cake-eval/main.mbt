@@ -28,6 +28,18 @@ fn command() -> @argparse.Command {
           about="moon 可执行文件，默认使用 MOON_HOME 或 ~/.moon",
         ),
       ]),
+      Command(
+        "analyze",
+        about="从 raw/ 离线重分析，跳过未封存目标并标记不完整",
+        options=[
+          OptionArg("input", required=true, about="包含 raw/ 的评测目录"),
+          OptionArg(
+            "out",
+            required=true,
+            about="输入目录外的新目录，保存结果、日志与看板",
+          ),
+        ],
+      ),
       Command("report", about="从 results.json 离线重建看板", options=[
         OptionArg("input", required=true, about="已保存的 results.json"),
         OptionArg(
@@ -148,7 +160,12 @@ async fn cli() -> Unit {
     return
   }
   let out = options.values["out"][0]
-  if action == "report" {
+  if action == "analyze" {
+    let run = @eval.analyze(options.values["input"][0], out~)
+    if run.termination is Some(detail) {
+      println("cake-eval: " + detail)
+    }
+  } else if action == "report" {
     @eval.report(options.values["input"][0], out~)
   } else {
     let input : @eval.Input = if modules is Some([file]) {

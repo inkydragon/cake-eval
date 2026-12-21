@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub async fn analyze(String, out~ : String) -> @model.Run
+
 pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit
 
 pub async fn report(String, out~ : String) -> Unit
