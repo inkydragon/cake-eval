@@ -54,6 +54,46 @@ pub impl @json.FromJson for MoonActionKind with fn from_json(j, ctx) {
 }
 
 ///|
+/// Moon may introduce new target kinds without changing our stage vocabulary.
+#derive(Eq)
+pub(all) enum MoonTargetKind {
+  Source
+  InlineTest
+  WhiteboxTest
+  BlackboxTest
+  Other(String)
+}
+
+///|
+pub fn MoonTargetKind::parse(s : String) -> MoonTargetKind {
+  match s {
+    "Source" => Source
+    "InlineTest" => InlineTest
+    "WhiteboxTest" => WhiteboxTest
+    "BlackboxTest" => BlackboxTest
+    _ => Other(s)
+  }
+}
+
+///|
+pub impl @json.ToJson for MoonTargetKind with fn to_json(self) {
+  Json::string(
+    match self {
+      Source => "Source"
+      InlineTest => "InlineTest"
+      WhiteboxTest => "WhiteboxTest"
+      BlackboxTest => "BlackboxTest"
+      Other(s) => s
+    },
+  )
+}
+
+///|
+pub impl @json.FromJson for MoonTargetKind with fn from_json(j, ctx) {
+  MoonTargetKind::parse(@json.FromJson::from_json(j, ctx))
+}
+
+///|
 /// One test summary. Unsupported cases are separate from skipped cases.
 #derive(@json.ToJson, @json.FromJson, Eq)
 pub(all) struct Counts {
@@ -113,10 +153,11 @@ pub fn reason(
 #derive(@json.ToJson, @json.FromJson)
 pub(all) struct Action {
   kind : MoonActionKind
+  // Original n2 location, including task index and target when present.
   raw_id : String
   package_name : String?
   // Moon target identity, including future target kinds.
-  target : String?
+  target : MoonTargetKind?
   status : Status
   elapsed_ms : Int32?
   exit_code : Int32?
@@ -128,14 +169,20 @@ pub(all) struct Action {
 /// Disk usage is sampled at completion. The signed delta may be negative.
 #derive(@json.ToJson, @json.FromJson)
 pub(all) struct ExecutionRecord {
+  // Logical command for this operation. Empty for aggregate records.
   command : Array[String]
   elapsed_ms : Int32?
   exit_code : Int32?
   diagnosis : String
+  // Relative to results.json. Only the owner has a path.
   log : String?
+  // At least one stream or task journal reached its retention cap.
   truncated : Bool
+  // Workspace bytes measured at the end of the operation.
   disk_bytes : Int64?
+  // Signed change since the previous boundary, excluding shared cache.
   disk_delta_bytes : Int64?
+  // Actual byte length of the materialized local log.
   log_bytes : Int64?
 }
 
@@ -205,6 +252,7 @@ pub(all) struct Termination {
   code : Outcome
   stage : StageKind?
   detail : String
+  // Milliseconds for a timeout, bytes for a disk limit.
   limit : Int64?
   observed : Int64?
 }
@@ -233,6 +281,7 @@ pub(all) struct Environment {
 #derive(@json.ToJson, @json.FromJson)
 pub(all) struct Run {
   format : Int32
+  // Version which derived these conclusions, independent of the collector.
   analyzer_version : String?
   environment : Environment?
   cake_eval_version : String?

@@ -252,13 +252,14 @@ test "moon tree manifest failures identify the locked member and retain evidence
     "依赖 Milky2018/xml@0.6.1 · failed to load `/work/m11/moon.mod`: `exclude` is no longer supported",
   )
   assert_true(
-    workspace_diagnosis(raw, members).1 ==
-    Some(
-      @model.reason(
-        UnsupportedManifest,
-        source=LogPattern,
-        subject="Milky2018/xml@0.6.1",
-      ),
+    workspace_diagnosis(raw, members).1
+    is Some(
+      {
+        code: UnsupportedManifest,
+        module_name: Some("Milky2018/xml"),
+        version: Some("0.6.1"),
+        ..
+      },
     ),
   )
   let old = "`moon.mod.json` at '/work/m0' is no longer supported."
@@ -317,4 +318,23 @@ test "linking belongs to test compilation and ambiguous failures stay on parent"
   let (ambiguous, _) = command(o, { ..e, tasks: events + extra, }, 100)
   assert_true(ambiguous.reason is Some(_))
   assert_true(ambiguous.actions is [{ kind: Other("Future"), .. }])
+}
+
+///|
+test "indexed C tasks and future target identifiers round trip" {
+  let items = actions(
+    "n2::work:841: build failed buildid=BuildId(1) location=a/b@FutureTarget@BuildCStub_2:0",
+  )
+  let restored : Array[@model.Action] = @model.decode(@model.encode(items))
+  assert_true(
+    restored
+    is [
+      {
+        kind: BuildCStub,
+        target: Some(Other("FutureTarget")),
+        raw_id: "a/b@FutureTarget@BuildCStub_2:0",
+        ..
+      },
+    ],
+  )
 }

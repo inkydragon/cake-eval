@@ -26,7 +26,7 @@ pub(all) struct Action {
   kind : MoonActionKind
   raw_id : String
   package_name : String?
-  target : String?
+  target : MoonTargetKind?
   status : Status
   elapsed_ms : Int32?
   exit_code : Int32?
@@ -160,6 +160,18 @@ pub(all) enum MoonActionKind {
 pub fn MoonActionKind::parse(String) -> Self
 pub impl @json.FromJson for MoonActionKind
 pub impl @json.ToJson for MoonActionKind
+
+#derive(Eq)
+pub(all) enum MoonTargetKind {
+  Source
+  InlineTest
+  WhiteboxTest
+  BlackboxTest
+  Other(String)
+}
+pub fn MoonTargetKind::parse(String) -> Self
+pub impl @json.FromJson for MoonTargetKind
+pub impl @json.ToJson for MoonTargetKind
 
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct Observation {

@@ -40,6 +40,8 @@ pub using @plan {type Input}
 
 pub using @model {type MoonActionKind}
 
+pub using @model {type MoonTargetKind}
+
 pub using @model {type Outcome}
 
 pub using @model {type Package}

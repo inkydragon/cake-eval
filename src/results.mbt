@@ -18,6 +18,7 @@ pub using @model {
   type FailureCode,
   type EvidenceSource,
   type MoonActionKind,
+  type MoonTargetKind,
 }
 
 ///|

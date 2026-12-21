@@ -10,6 +10,8 @@ pub fn parse(Map[String, String], @model.TargetLimits, Int64, Int32?) -> @model.
 
 pub async fn probe(String) -> Map[String, String]
 
+pub async fn tool_digests(String) -> Map[String, String]
+
 // Errors
 
 // Types and methods

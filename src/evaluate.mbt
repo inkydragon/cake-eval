@@ -35,6 +35,9 @@ async fn evaluate(
   meter.name = target.name
   meter.version = target.version
   meter.path = target.path
+  if target.execution is Sandboxed(_, Some(bin)) {
+    meter.session.save_tools(@environment.tool_digests(bin))
+  }
   let budget = @runner.budget(budget_ms)
   let phases : Array[StageKind] = [Build, Test]
   for stage in phases {

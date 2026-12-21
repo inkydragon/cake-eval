@@ -80,3 +80,12 @@ pub async fn Session::run(
   })
   r
 }
+
+///|
+/// Snapshot fixed adapter identities before the read-only bind mount.
+pub async fn Session::save_tools(
+  self : Session,
+  tools : Map[String, String],
+) -> Unit {
+  @store.put(self.dir + "/tools.json", tools)
+}

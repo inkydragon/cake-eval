@@ -97,3 +97,24 @@ pub async fn probe(moon : String) -> Map[String, String] {
   }
   probes
 }
+
+///|
+/// Hash only the installed adapter and its actual payload. They can differ
+/// even when reconstructed from the same pinned source archives.
+pub async fn tool_digests(dir : String) -> Map[String, String] {
+  let result : Map[String, String] = Map([])
+  for name in ["moonx", "stage", "yacc.wasm"] {
+    let path = dir + "/" + name
+    guard @fs.kind(path, follow_symlink=false) == Regular else {
+      fail("Unexpected tool file: " + name)
+    }
+    let r = @runner.host(["/usr/bin/sha256sum", "--", name], cwd=dir).run(5000)
+    guard r.exit_code == 0 &&
+      r.stdout_text().split_once(" ") is Some((digest, _)) &&
+      digest.length() == 64 else {
+      fail("Cannot identify " + name)
+    }
+    result[name] = digest.to_owned()
+  }
+  result
+}

@@ -68,10 +68,17 @@ fn workspace_diagnosis(
       } else {
         ManifestError
       }
-      return (
-        role + " " + archive + " · " + message,
-        Some(@model.reason(code, source=LogPattern, subject=archive)),
-      )
+      let reason = @model.reason(code, source=LogPattern, subject=archive)
+      let reason = if archive.split_once("@") is Some((name, version)) {
+        {
+          ..reason,
+          module_name: Some(name.to_owned()),
+          version: Some(version.to_owned()),
+        }
+      } else {
+        reason
+      }
+      return (role + " " + archive + " · " + message, Some(reason))
     }
   }
   (message, None)

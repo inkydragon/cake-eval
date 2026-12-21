@@ -24,8 +24,15 @@ fn actions(text : String) -> Array[@model.Action] {
     let parts = loc.split(":").collect()[0].split("@").collect()
     guard parts.length() >= 2 else { continue }
     let token = parts[parts.length() - 1]
-    let kind = if token.has_prefix("RunPrebuild_") {
+    fn numbered(prefix : String) -> Bool {
+      token.strip_prefix(prefix) is Some(n) &&
+      !n.is_empty() &&
+      n.iter().all(c => c >= '0' && c <= '9')
+    }
+    let kind = if numbered("RunPrebuild_") {
       @model.MoonActionKind::RunPrebuild
+    } else if numbered("BuildCStub_") {
+      @model.MoonActionKind::BuildCStub
     } else {
       @model.MoonActionKind::parse(token.to_owned())
     }
@@ -35,7 +42,7 @@ fn actions(text : String) -> Array[@model.Action] {
       kind,
       package_name: Some(parts[0].to_owned()),
       target: if parts.length() == 3 {
-        Some(parts[1].to_owned())
+        Some(@model.MoonTargetKind::parse(parts[1].to_owned()))
       } else {
         None
       },

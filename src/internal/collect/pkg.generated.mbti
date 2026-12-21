@@ -16,6 +16,7 @@ pub struct Session {
 }
 pub fn Session::position(Self) -> Int32
 pub async fn Session::run(Self, @runner.Command, Int32, archive_limit? : Int32) -> @runner.Capture
+pub async fn Session::save_tools(Self, Map[String, String]) -> Unit
 
 // Type aliases
 
