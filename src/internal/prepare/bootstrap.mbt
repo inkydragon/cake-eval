@@ -1,5 +1,5 @@
 ///|
-let unpack =
+pub let unpack =
   #|set -eu
   #|mkdir bin
   #|for m in prettyprinter lexer xml; do unzip -q "/input/$m.zip" -d "$m"; done
@@ -11,7 +11,7 @@ let unpack =
 ///|
 /// Only the pinned generator uses its published, already generated sources.
 /// The lexer itself still runs its actual dev_build rule, via the offline shim.
-let build_generator =
+pub let build_generator =
   #|set -eu
   #|mkdir /tmp/bootstrap
   #|cd /tmp/bootstrap

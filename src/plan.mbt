@@ -9,10 +9,5 @@ using @plan {
   community,
   bootstrap,
   read_modules,
-  module_spec,
-  generator_for,
-  graph_dependencies,
-  root_packages,
-  verify_workspace,
   inputs,
 }

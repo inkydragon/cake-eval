@@ -1,0 +1,43 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cyhan/cake-eval/internal/prepare"
+
+import {
+  "cyhan/cake-eval/internal/collect",
+  "cyhan/cake-eval/internal/model",
+  "cyhan/cake-eval/internal/plan",
+  "cyhan/cake-eval/internal/runner",
+}
+
+// Values
+pub let build_generator : String
+
+pub fn check_success(@runner.Capture, String) -> Unit raise
+
+pub async fn download(@plan.Archive, trace? : Trace) -> Bytes
+
+pub async fn prepare_entry(String, String, String, @plan.LockedModule, @runner.Workspace, async (@plan.LockedModule) -> Unit, meter~ : @collect.Trial) -> Ready?
+
+pub let unpack : String
+
+pub async fn verify(@plan.Archive, String, trace? : Trace) -> Unit
+
+// Errors
+
+// Types and methods
+pub struct Ready {
+  options : Array[String]
+  tools : String?
+}
+
+pub struct Trace {
+  stage : @model.StepKind
+  session : @collect.Session
+  mut expired : Bool
+  mut command : Array[String]
+  mut exit : Int32?
+  log : StringBuilder
+}
+
+// Type aliases
+
+// Traits

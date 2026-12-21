@@ -1,4 +1,7 @@
 ///|
+using @plan {community, bootstrap, read_modules, type ModuleLock}
+
+///|
 async test "an interruption after resolution preserves the replayable graph" {
   let dir = @fs.tmpdir(prefix="cake-eval-lock")
   defer @fs.remove(dir, recursive=true)
@@ -37,7 +40,10 @@ async test "an interruption after resolution preserves the replayable graph" {
       meter=@collect.trial(
         work.directory(),
         true,
-        default_limits(),
+        {
+          timeout_ms: @policy.DEFAULT_TARGET_TIMEOUT_MS,
+          disk_bytes: @policy.DEFAULT_TARGET_DISK_BYTES,
+        },
         evidence=dir,
       ),
     ),

@@ -15,7 +15,7 @@ priv struct Resolution {
 }
 
 ///|
-priv struct Trace {
+pub struct Trace {
   stage : StepKind
   session : @collect.Session
   mut expired : Bool
