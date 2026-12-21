@@ -136,7 +136,7 @@ fn generator_time(stderr : String) -> Int32? {
   for line in stderr.split("\n") {
     if line.strip_prefix("cake-eval:yacc-ms=") is Some(value) {
       let ms = count_field(value, "") catch { _ => return None }
-      if ms > 15000 {
+      if ms > 2147483647 - total.unwrap_or(0) {
         return None
       }
       total = Some(total.unwrap_or(0) + ms)

@@ -62,6 +62,10 @@ test "prebuild is optional and measured within one command" {
     generator_time("warning\ncake-eval:yacc-ms=17\ncake-eval:yacc-ms=34\n"),
     Some(51),
   )
+  assert_eq(generator_time("cake-eval:yacc-ms=20000"), Some(20000))
+  assert_true(
+    generator_time("cake-eval:yacc-ms=2147483647\ncake-eval:yacc-ms=1") is None,
+  )
   assert_true(generator_time("no generator") is None)
   assert_true(generator_time("cake-eval:yacc-ms=bad") is None)
 }

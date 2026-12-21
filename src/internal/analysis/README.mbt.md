@@ -40,3 +40,5 @@
 [tests]: https://github.com/moonbitlang/moon/blob/454d7df791339b2ef343aaca29903cce401f665c/docs/dev/reference/tests.md
 [events]: https://github.com/moonbitlang/moon/blob/454d7df791339b2ef343aaca29903cce401f665c/crates/moon/src/run/runtest.rs#L868-L985
 [counts]: https://github.com/moonbitlang/moon/blob/454d7df791339b2ef343aaca29903cce401f665c/crates/moon/src/cli/test.rs#L203-L243
+
+计时仅汇总有效的工具事件。累计值超出毫秒字段范围时省略，不能用任意耗时阈值丢弃较慢的任务。
