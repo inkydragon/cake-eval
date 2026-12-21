@@ -119,3 +119,16 @@ async test "evaluate a list and rebuild its report" {
 ```
 
 `report` 只读取已保存的结果。新页面仍引用原目录的阶段日志，分享时请保留相对路径。
+
+## 包内假设索引
+
+| 包 | 约束与依据 |
+| --- | --- |
+| [plan](internal/plan/README.mbt.md) | 目标选择、版本和依赖范围 |
+| [environment](internal/environment/README.mbt.md) | 工具链、主机及可选探测 |
+| [runner](internal/runner/README.mbt.md) | 隔离、网络和工作区权限 |
+| [collect](internal/collect/README.mbt.md) | 输出保留、事件及截断 |
+| [store](internal/store/README.mbt.md) | 封存、路径和重放 |
+| [model](internal/model/README.mbt.md) | 序列化契约与阶段关系 |
+| [analysis](internal/analysis/README.mbt.md) | 任务归因与证据可信度 |
+| [report](internal/report/README.mbt.md) | 统计、日志和发布边界 |
