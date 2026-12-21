@@ -31,7 +31,7 @@ moon run --target native src/cmd/cake-eval -- run \
 - [使用指南](docs/usage.md) · 真实模块、固定演示、锁定重跑和报告重建
 - [资源限制与中止](docs/architecture.md#已生效的资源限制) · 时间、磁盘和停止原因
 - [项目架构](docs/architecture.md) · 执行隔离、结果判定和回归验证
-- [开发计划](https://github.com/inkydragon/cake-eval/blob/dev/TODO.md) · 版本目标、功能范围与待评估事项
+- [开发计划](https://github.com/inkydragon/cake-eval/blob/dev/TODO.md) · 版本目标、改进项与功能范围
 
 ## 设计参考
 
