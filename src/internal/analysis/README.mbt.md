@@ -30,6 +30,9 @@
 - [日志模式](reason.mbt)只在对应操作失败后解释。缺少工具、输入或依赖等消息
   只能辅助归因，目标程序也能打印相似文本。清单路径按当次工作区成员索引精确匹配。
   [包源探针](registry.mbt)结合实际请求与诊断，不按样本名称推断。
+- 预构建失败时，只有适配器拒绝的请求与安装阶段记录的不可用工具完全匹配，才归入环境异常。
+  单独的日志标记只能作为原因线索。
+- 计时仅汇总有效的工具事件。累计值超出毫秒字段范围时省略，不能用任意耗时阈值丢弃较慢的任务。
 - 预算监测优先于命令判定。阶段之间触发限制时单独保留终止记录。
 
 [moon]: https://github.com/moonbitlang/moon/tree/454d7df791339b2ef343aaca29903cce401f665c
@@ -40,5 +43,3 @@
 [tests]: https://github.com/moonbitlang/moon/blob/454d7df791339b2ef343aaca29903cce401f665c/docs/dev/reference/tests.md
 [events]: https://github.com/moonbitlang/moon/blob/454d7df791339b2ef343aaca29903cce401f665c/crates/moon/src/run/runtest.rs#L868-L985
 [counts]: https://github.com/moonbitlang/moon/blob/454d7df791339b2ef343aaca29903cce401f665c/crates/moon/src/cli/test.rs#L203-L243
-
-计时仅汇总有效的工具事件。累计值超出毫秒字段范围时省略，不能用任意耗时阈值丢弃较慢的任务。

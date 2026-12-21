@@ -114,6 +114,7 @@ async fn Resolution::install(
         t.version
       script.write_string("shift; set -- '\{exact}' \"$@\" ;;\n")
     } else {
+      trace.unavailable_tools.push(r.raw)
       script.write_string(
         "echo 'cake-eval:unsupported-moonx=\{r.raw}' >&2; exit 2 ;;\n",
       )

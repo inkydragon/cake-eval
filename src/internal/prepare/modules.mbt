@@ -21,6 +21,7 @@ pub struct Trace {
   mut expired : Bool
   mut command : Array[String]
   mut exit : Int32?
+  unavailable_tools : Array[String]
   log : StringBuilder
 }
 

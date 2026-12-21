@@ -122,6 +122,7 @@ fn command(
   o : @model.Observation,
   e : Evidence,
   ms : Int32,
+  unavailable_tools~ : Array[String] = [],
   backend~ : String = @policy.BACKEND,
 ) -> (@model.Stage, Assessment) {
   let code = o.exit_code.unwrap_or(-1)
@@ -183,6 +184,20 @@ fn command(
     })
   } else {
     failure(outcome)
+  }
+  // A target can print the same marker. Require our own matching
+  // installation observation as well as a failed prebuild.
+  let result = if reason
+    is Some({ code: UnsupportedTool, subject: Some(tool), .. }) &&
+    unavailable_tools.contains(tool) &&
+    outcome is (BuildError | ExecutionError) {
+    {
+      ..result,
+      outcome: EnvironmentError,
+      diagnosis: "预构建工具不可用 · " + tool,
+    }
+  } else {
+    result
   }
   let steps : Array[@model.Step] = []
   let order : Array[@model.StepKind] = if o.stage == Build {
@@ -264,9 +279,13 @@ pub fn analyze(
   let stages = [blank(Install), blank(Build), blank(Test)]
   let mut outcome : @model.Outcome = Unknown
   let mut tests = None
+  let mut unavailable_tools = []
   for i, o in t.observations {
     let e = inputs[i]
     if o.stage == Install {
+      if o.step == Some(Tools) {
+        unavailable_tools = o.unavailable_tools.unwrap_or([])
+      }
       let (step, result, msg, reason) = install(o, e, t.members)
       outcome = result
       let r = record(o, e, msg)
@@ -293,7 +312,13 @@ pub fn analyze(
         stages[0] = { ..s, status, record: r, reason, }
       }
     } else {
-      let (s, a) = command(o, e, t.limits.timeout_ms, backend~)
+      let (s, a) = command(
+        o,
+        e,
+        t.limits.timeout_ms,
+        backend~,
+        unavailable_tools~,
+      )
       stages[if o.stage == Build { 1 } else { 2 }] = s
       outcome = a.outcome
       tests = a.tests

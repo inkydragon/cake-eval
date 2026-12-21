@@ -19,3 +19,5 @@
 
 [tree]: https://github.com/moonbitlang/moon/blob/454d7df791339b2ef343aaca29903cce401f665c/crates/moon/src/cli/tree.rs#L141-L177
 [moonx]: https://github.com/moonbitlang/moon/blob/454d7df791339b2ef343aaca29903cce401f665c/docs/dev/reference/moonx.md
+
+安装时 `unavailable_tools` 记录当前适配器无法提供的工具请求。工具未被使用时，这项观测不影响结论。

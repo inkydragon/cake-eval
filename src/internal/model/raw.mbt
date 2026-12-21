@@ -16,6 +16,8 @@ pub(all) struct Observation {
   // Registry observations exclude the independent positive control.
   requests : Array[String]?
   control : String?
+  // Literal requests for which the offline adapter has no verified asset.
+  unavailable_tools : Array[String]?
   // Command IDs, inclusive start and exclusive end.
   first : Int32
   end : Int32
@@ -42,6 +44,7 @@ pub fn observation(
     disk_delta_bytes: None,
     requests: None,
     control: None,
+    unavailable_tools: None,
     notes: "",
   }
 }

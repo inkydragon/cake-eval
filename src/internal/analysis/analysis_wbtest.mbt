@@ -342,3 +342,33 @@ test "indexed C tasks and future target identifiers round trip" {
     ],
   )
 }
+
+///|
+test "only a matching offline adapter refusal changes prebuild failure ownership" {
+  let e : Evidence = {
+    stdout: "",
+    stderr: "Error: failed to run script a/b out.mbt (prebuild): tool exec\ncake-eval:unsupported-moonx=a/tool@1.0.0",
+    tasks: "",
+    truncated: false,
+    log: None,
+    log_bytes: None,
+  }
+  for stage in [@model.StageKind::Build, Test] {
+    let o = { ..@model.observation(stage, 0), exit_code: Some(1), }
+    let (_, other) = command(o, e, 100, unavailable_tools=["a/tool@2.0.0"])
+    assert_false(other.outcome == EnvironmentError)
+    let (s, a) = command(o, e, 100, unavailable_tools=["a/tool@1.0.0"])
+    assert_true(a.outcome == EnvironmentError)
+    assert_true(
+      s.steps
+      is [
+        {
+          name: Prebuild,
+          status: Failed,
+          reason: Some({ code: UnsupportedTool, .. }),
+          ..
+        },
+      ],
+    )
+  }
+}

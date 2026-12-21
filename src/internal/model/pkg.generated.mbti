@@ -190,6 +190,7 @@ pub(all) struct Observation {
   disk_delta_bytes : Int64?
   requests : Array[String]?
   control : String?
+  unavailable_tools : Array[String]?
   first : Int32
   end : Int32
   notes : String

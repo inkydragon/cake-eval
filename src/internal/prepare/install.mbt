@@ -127,6 +127,7 @@ async fn attempt(
     command: [],
     exit: None,
     log: StringBuilder(),
+    unavailable_tools: [],
     expired: false,
   }
   let o = @model.observation(Install, session.position(), step~)
@@ -146,6 +147,11 @@ async fn attempt(
     error,
     timed_out: trace.expired,
     notes: trace.log.to_string(),
+    unavailable_tools: if step == Tools {
+      Some(trace.unavailable_tools)
+    } else {
+      None
+    },
   }
   error is None
 }
