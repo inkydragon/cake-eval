@@ -1,0 +1,25 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cyhan/cake-eval/internal/analysis"
+
+import {
+  "cyhan/cake-eval/internal/model",
+}
+
+// Values
+pub fn analyze(@model.RawTarget, Array[Evidence]) -> @model.Package raise
+
+// Errors
+
+// Types and methods
+pub(all) struct Evidence {
+  stdout : String
+  stderr : String
+  tasks : String
+  truncated : Bool
+  log : String?
+  log_bytes : Int64?
+}
+
+// Type aliases
+
+// Traits

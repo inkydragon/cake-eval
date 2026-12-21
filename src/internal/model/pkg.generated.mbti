@@ -266,6 +266,7 @@ pub(all) struct Stage {
   record : ExecutionRecord
   reason : FailureReason?
   steps : Array[Step]
+  actions : Array[Action]
 }
 
 #derive(Eq, @json.FromJson, @json.ToJson)

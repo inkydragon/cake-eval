@@ -175,6 +175,8 @@ pub(all) struct Stage {
   // Only for failures not localized to one step.
   reason : FailureReason?
   steps : Array[Step]
+  // Unmapped tasks stay attached to the command.
+  actions : Array[Action]
 }
 
 ///|
