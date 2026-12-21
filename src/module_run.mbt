@@ -13,7 +13,7 @@ async fn run_modules(
     fail("Expected the toolchain bin/moon executable")
   }
   guard !cache.trim().is_empty() else { fail("Empty cache path") }
-  check_success(
+  @prepare.check_success(
     @runner.probe(moon).run(@policy.TOOLCHAIN_PROBE_MS),
     "Sandbox toolchain unavailable",
   )

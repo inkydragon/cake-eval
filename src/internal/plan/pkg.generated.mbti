@@ -9,10 +9,6 @@ import {
 // Values
 pub const LOCK_FORMAT : Int32 = 3
 
-pub let bootstrap : Array[Archive]
-
-pub let community : Array[Archive]
-
 pub fn graph_dependencies(String, Archive) -> Array[String] raise
 
 pub async fn inputs(Input) -> Array[String]

@@ -9,15 +9,11 @@ import {
 }
 
 // Values
-pub let build_generator : String
-
 pub fn check_success(@runner.Capture, String) -> Unit raise
 
 pub async fn download(@plan.Archive, trace? : Trace) -> Bytes
 
 pub async fn prepare_entry(String, String, String, @plan.LockedModule, @runner.Workspace, async (@plan.LockedModule) -> Unit, meter~ : @collect.Trial) -> Ready?
-
-pub let unpack : String
 
 pub async fn verify(@plan.Archive, String, trace? : Trace) -> Unit
 

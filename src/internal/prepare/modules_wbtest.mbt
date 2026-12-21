@@ -1,5 +1,5 @@
 ///|
-using @plan {community, read_modules, type ModuleLock}
+using @plan {read_modules, type ModuleLock}
 
 ///|
 async test "an interruption after resolution preserves the replayable graph" {
@@ -8,7 +8,12 @@ async test "an interruption after resolution preserves the replayable graph" {
   @fs.mkdir(dir + "/logs")
   let work = @runner.temporary()
   defer work.close()
-  let root = community[3]
+  let root : Archive = {
+    name: "demo/app",
+    version: "1.0.0",
+    checksum: "a".repeat(64),
+  }
+  let dep : Archive = { ..root, name: "demo/lib", checksum: "b".repeat(64), }
   let row = read_modules("[\"" + root.spec() + "\"]")[0]
   let resolver : Resolution = {
     moon: "/unused",
@@ -22,7 +27,7 @@ async test "an interruption after resolution preserves the replayable graph" {
     has_deps: true,
     source_dir: None,
   }
-  resolver.graphs[root.spec()] = [community[2]]
+  resolver.graphs[root.spec()] = [dep]
   let mut partial = row
   let mut saved = row
   ignore(
@@ -59,7 +64,7 @@ async test "an interruption after resolution preserves the replayable graph" {
   assert_true(restored.selected == Some(root))
   assert_true(restored.failure == Some(Dependencies))
   assert_true(saved.selected == Some(root))
-  assert_true(saved.dependencies == [community[2]])
+  assert_true(saved.dependencies == [dep])
   assert_true(saved.tools is None)
   assert_true(saved.failure is None)
   assert_false(@fs.exists(dir + "/logs/0-fetch.log"))

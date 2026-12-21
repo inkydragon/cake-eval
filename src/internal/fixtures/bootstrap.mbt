@@ -1,5 +1,5 @@
 ///|
-pub let unpack =
+let unpack =
   #|set -eu
   #|mkdir bin
   #|for m in prettyprinter lexer xml; do unzip -q "/input/$m.zip" -d "$m"; done
@@ -11,7 +11,7 @@ pub let unpack =
 ///|
 /// Only the pinned generator uses its published, already generated sources.
 /// The lexer itself still runs its actual dev_build rule, via the offline shim.
-pub let build_generator =
+let build_generator =
   #|set -eu
   #|mkdir /tmp/bootstrap
   #|cd /tmp/bootstrap
@@ -25,7 +25,7 @@ pub let build_generator =
   #|cat >/output/moonx <<'SH'
   #|#!/bin/bash
   #|set -eu
-  #|if [ "$1" != moonbitlang/yacc@0.7.26 ]; then
+  #|if [ "$1" != @DEMO_GENERATOR@ ]; then
   #|  printf 'cake-eval:unsupported-moonx=%s\n' "$1" >&2
   #|  exit 2
   #|fi

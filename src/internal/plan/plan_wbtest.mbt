@@ -1,4 +1,32 @@
 ///|
+let other_archive : Archive = {
+  name: "other/other",
+  version: "1.0.0",
+  checksum: "0".repeat(64),
+}
+
+///|
+let xml_archive : Archive = {
+  name: "Milky2018/xml",
+  version: "0.6.1",
+  checksum: "0".repeat(64),
+}
+
+///|
+let lexer_archive : Archive = {
+  name: "moonbitlang/lexer",
+  version: "0.4.5",
+  checksum: "0".repeat(64),
+}
+
+///|
+let config_archive : Archive = {
+  name: "moonbitlang/moon_config",
+  version: "0.4.6",
+  checksum: "0".repeat(64),
+}
+
+///|
 test "module specs accept exact versions and reject paths or version ranges" {
   assert_eq(module_spec("Milky2018/xml"), ("Milky2018/xml", None))
   assert_eq(
@@ -25,15 +53,15 @@ test "root index can follow registry nodes and transitives must survive" {
     #|{"name":"cake-eval/probe","source":{"kind":"local"}},
     #|{"name":"x/m","version":"0.3.0","source":{"kind":"registry"}},
     #|{"name":"y/n","version":"1.0.0","source":{"kind":"registry"}}]}
-  assert_eq(graph_dependencies(text, community[1]), ["x/m@0.3.0", "y/n@1.0.0"])
+  assert_eq(graph_dependencies(text, xml_archive), ["x/m@0.3.0", "y/n@1.0.0"])
   assert_true(
-    (Some(graph_dependencies(text, community[0])) catch { _ => None }) is None,
+    (Some(graph_dependencies(text, other_archive)) catch { _ => None }) is None,
   )
   assert_true(
     (Some(
       graph_dependencies(
         text.replace_all(old="registry", new="git"),
-        community[1],
+        xml_archive,
       ),
     ) catch {
       _ => None
@@ -49,11 +77,11 @@ test "package selection is scoped to the module and respects source directories"
     #|{"module":"Milky2018/xml","version":"0.6.1","rel":"","source":{"path":"/work/m0"}},
     #|{"module":"other/dep","version":"1.0.0","rel":"","source":{"path":"/work/m1"}},
     #|{"module":"Milky2018/xml","version":"0.6.1","rel":"sub","source":{"path":"/work/m0"}}]}
-  assert_eq(root_packages(text, community[1], Some("src")), [
+  assert_eq(root_packages(text, xml_archive, Some("src")), [
     "/work/m0/src/", "/work/m0/src/sub",
   ])
   assert_true(
-    (Some(root_packages(text, community[1], Some("../outside"))) catch {
+    (Some(root_packages(text, xml_archive, Some("../outside"))) catch {
       _ => None
     })
     is None,
@@ -69,17 +97,18 @@ test "locked archives keep exact versions, digests and independent tool pins" {
   let lock : ModuleLock = {
     format: LOCK_FORMAT,
     toolchain: "moon",
-    modules: [{ ..row, selected: Some(community[2]), tools: Some(tools), }],
+    modules: [{ ..row, selected: Some(lexer_archive), tools: Some(tools), }],
   }
   let text = @json.ToJson::to_json(lock).stringify()
   let decoded = read_modules(text)
   assert_true(
-    decoded[0].selected == Some(community[2]) && decoded[0].tools == Some(tools),
+    decoded[0].selected == Some(lexer_archive) &&
+    decoded[0].tools == Some(tools),
   )
   for
     invalid in [
       text.replace_all(old="lexer@0.4.5", new="lexer@0.4.4"),
-      text.replace_all(old=community[2].checksum, new="../invalid"),
+      text.replace_all(old=lexer_archive.checksum, new="../invalid"),
       text.replace_all(old="tool@1.2.0", new="tool@1.2.3"),
     ] {
     assert_true((Some(read_modules(invalid)) catch { _ => None }) is None)
@@ -92,10 +121,10 @@ test "a matching digest does not substitute for verifying workspace names" {
     #|{"status":"success","root":1,"modules":[
     #|{"name":"moonbitlang/lexer","version":"0.4.5","source":{"kind":"local","path":"/work/m1"}},
     #|{"name":"moonbitlang/moon_config","version":"0.4.6","source":{"kind":"local","path":"/work/m0"}}]}
-  verify_workspace(text, [community[3], community[2]])
+  verify_workspace(text, [config_archive, lexer_archive])
   assert_false(
     try {
-      verify_workspace(text, [community[2], community[3]])
+      verify_workspace(text, [lexer_archive, config_archive])
       true
     } catch {
       _ => false
@@ -124,7 +153,7 @@ test "tool locks keep independent versions and reject ambiguous requests" {
     let lock : ModuleLock = {
       format: LOCK_FORMAT,
       toolchain: "moon",
-      modules: [{ ..row, selected: Some(community[2]), tools: Some(tools), }],
+      modules: [{ ..row, selected: Some(lexer_archive), tools: Some(tools), }],
     }
     ignore(read_modules(@json.ToJson::to_json(lock).stringify()))
   }

@@ -1,5 +1,5 @@
 ///|
-using @prepare {check_success, download, verify, unpack, build_generator}
+using @prepare {check_success, download, verify}
 
 ///|
 async fn fetch_archive(archive : Archive, cache : String) -> Unit {
@@ -14,7 +14,7 @@ async fn fetch_archive(archive : Archive, cache : String) -> Unit {
 
 ///|
 #derive(@json.FromJson, @json.ToJson)
-priv struct Prepared {
+pub struct Prepared {
   generation : String
   toolchain : String
   preparation_ms : Int32
@@ -71,7 +71,7 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
     moon,
     archive_inputs(cache, bootstrap),
     root + "/bin",
-    build_generator,
+    build_generator.replace_all(old="@DEMO_GENERATOR@", new=generator.spec()),
   ).run(@policy.TOOL_BUILD_TIMEOUT_MS)
   check_success(built, "Build offline generator")
   let bootstrap_ms = @runner.elapsed_ms(bootstrap_start)
@@ -96,11 +96,21 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
 }
 
 ///|
-async fn community_targets(
+pub struct Demo {
+  name : String
+  path : String
+  version : String?
+  work : @runner.Workspace
+  tools : String
+  options : Array[String]
+}
+
+///|
+pub async fn community_targets(
   moon : String,
   toolchain : String,
   cache : String,
-) -> (Prepared, Array[Target], String) {
+) -> (Prepared, Array[Demo], String) {
   guard @fs.exists(cache + "/ready.json") else {
     fail("Run cake-eval prepare --suite mvp first")
   }
@@ -129,11 +139,12 @@ async fn community_targets(
     }
     let workspace = archive.short() == "moon_config"
     let work = @runner.prepared(dir, app=workspace)
-    targets.push(Target::{
+    targets.push(Demo::{
       name: archive.name,
       path: archive.name + "@" + archive.version,
       version: Some(archive.version),
-      execution: Sandboxed(work, Some(tools)),
+      work,
+      tools,
       options: if workspace {
         [".", @policy.FROZEN_FLAG]
       } else {
@@ -141,7 +152,7 @@ async fn community_targets(
       },
     })
   }
-  let probe = @runner.probe(moon).run(@policy.CHECKSUM_TIMEOUT_MS)
+  let probe = @runner.probe(moon).run(@policy.TOOLCHAIN_PROBE_MS)
   check_success(probe, "Bubblewrap unavailable")
   let cache_state = if cached == 0 {
     "cold"

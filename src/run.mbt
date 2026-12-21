@@ -134,12 +134,17 @@ async fn execute(
     prepared = Some(state)
     cache_state = Some(cache_kind)
     let begin = @bench.monotonic_clock_start()
-    for i, target in targets {
+    for i, demo in targets {
       if batch.stop is Some(_) {
         break
       }
-      guard target.execution is Sandboxed(work, _) else {
-        fail("Expected prepared workspace")
+      let work = demo.work
+      let target : Target = {
+        name: demo.name,
+        path: demo.path,
+        version: demo.version,
+        execution: Sandboxed(work, Some(demo.tools)),
+        options: demo.options,
       }
       record(
         batch.target(plan.targets[i], work.directory(), meter => {

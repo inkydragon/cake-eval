@@ -1,4 +1,8 @@
 import {
+  "cyhan/cake-eval/internal/plan",
+  "cyhan/cake-eval/internal/prepare",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
   "cyhan/cake-eval/internal/model",
   "cyhan/cake-eval/internal/runner",
   "cyhan/cake-eval/internal/policy",

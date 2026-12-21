@@ -3,14 +3,44 @@ package "cyhan/cake-eval/internal/fixtures"
 
 import {
   "cyhan/cake-eval/internal/collect",
+  "cyhan/cake-eval/internal/plan",
+  "cyhan/cake-eval/internal/runner",
+  "moonbitlang/core/json",
 }
 
 // Values
+pub let bootstrap : Array[@plan.Archive]
+
+pub let community : Array[@plan.Archive]
+
+pub async fn community_targets(String, String, String) -> (Prepared, Array[Demo], String)
+
+pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit
+
 pub async fn registry_probe(String, String, String, @collect.Trial) -> Unit
 
 // Errors
 
 // Types and methods
+pub struct Demo {
+  name : String
+  path : String
+  version : String?
+  work : @runner.Workspace
+  tools : String
+  options : Array[String]
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub struct Prepared {
+  generation : String
+  toolchain : String
+  preparation_ms : Int32
+  archive_ms : Int32
+  unpack_ms : Int32
+  bootstrap_ms : Int32
+  archives : Array[String]
+}
 
 // Type aliases
 
