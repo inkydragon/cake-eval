@@ -203,7 +203,7 @@ async fn rebuild(root : String) -> Unit {
     items.push(meta)
   }
   // IDs start with a fixed-width UTC timestamp including milliseconds.
-  items.sort_by((a, b) => b.id.compare(a.id))
+  items.sort_by((a, b) => b.id.lexical_compare(a.id))
   let index : Json = { "generator": "CakeEval", "format": 1, "reports": items }
   let data = index.stringify(indent=2) + "\n"
   let page = homepage(items)

@@ -8,7 +8,7 @@ async test "rebuild a deterministic newest-first index, including partial and em
   let home = out + "/index.html"
   assert_true(@fs.read_text(home).contains("暂无评测报告"))
   let a = export_report(src, out~, name="a")
-  let b = export_report(src, out~, name="b")
+  let b = export_report(src, out~, name="before-latest")
   @fs.write_text(
     src + "/results.json",
     (
