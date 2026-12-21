@@ -11,13 +11,21 @@ moon run --target native src/cmd/cake-eval -- run --help
 
 ## 评测真实模块
 
-[modules.json](modules.json) 混合了两种写法。`owner/module` 由被测工具链的
+下面的名单混合了两种写法。`owner/module` 由被测工具链的
 `moon view --json` 选择版本，`owner/module@1.2.3` 固定版本。
 名单按输入顺序执行，保留重复项，不接受版本范围、Git 地址或本地路径。
 
 ```sh
+mkdir -p run
+cat > run/modules.json <<'EOF'
+[
+  "moonbit-community/prettyprinter",
+  "moonbitlang/lexer@0.4.5"
+]
+EOF
+
 moon run --target native src/cmd/cake-eval -- run \
-  --modules examples/modules.json --toolchain "$(command -v moon)" --out run/community
+  --modules run/modules.json --toolchain "$(command -v moon)" --out run/community
 ```
 
 首次解析需要联网，无需执行 `prepare`。CakeEval 解析常规注册表依赖，在断网沙盒中用

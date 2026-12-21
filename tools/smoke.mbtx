@@ -102,10 +102,10 @@ async fn main {
     [..common, "--package", "fixtures/ok", "--include-synthetic"],
     success=false,
   )
+  let modules = out + "/modules.json"
+  @fs.write_text(modules, "[\"demo/app@0.1.0\"]")
   check_cli(
-    [
-      ..common, "--modules", "examples/modules.json", "--list", "fixtures/demo.json",
-    ],
+    [..common, "--modules", modules, "--list", "fixtures/demo.json"],
     success=false,
   )
   let original = @fs.read_text(out + "/index.html")
