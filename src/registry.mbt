@@ -53,7 +53,10 @@ async fn registry_probe(
   out : String,
   index : Int32,
   dir : String,
+  meter : Meter,
 ) -> Package {
+  let stages = meter.stages
+  stages.push({ ..not_run("acquire"), status: "running", })
   @fs.write_text(
     dir + "/moon.mod",
     "name = \"demo/app\"\nimport { \"demo/lib@0.1.0\" }\n",
@@ -152,6 +155,9 @@ async fn registry_probe(
     exit_code: Some(result.exit_code),
     prebuild_ms: None,
     log: Some(evidence.log),
+    log_bytes: Some(evidence.log_bytes),
+    disk_bytes: None,
+    disk_delta_bytes: None,
     diagnosis: if outcome == "dependency_error" &&
       control != "" &&
       requests.any(p => p.has_prefix("404 ") && p.has_suffix("version=0.1.0")) {
@@ -162,7 +168,8 @@ async fn registry_probe(
     },
     status: category(outcome),
   }
-  let stages = [stage]
+  stages[0] = stage
+  meter.snapshot()
   if outcome != "unknown" {
     stages.push(not_run("build"))
   }
@@ -177,6 +184,8 @@ async fn registry_probe(
     synthetic: Some(true),
     scope: Some("module"),
     version: None,
+    limits: None,
+    disk_peak_bytes: None,
     tests: None,
     outcome,
     stages,

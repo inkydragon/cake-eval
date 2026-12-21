@@ -126,14 +126,30 @@ async fn main {
     assert_eq(outcome, expected[i])
     assert_true(page.contains(">\{name}</button>"))
     for stage in [build, testing] {
-      if stage is { "log": String(path), .. } {
+      if stage
+        is {
+          "log": String(path),
+          "log_bytes": Number(size, ..),
+          "disk_bytes": Number(_, ..),
+          "disk_delta_bytes": Number(_, ..),
+          ..
+        } {
+        assert_eq(size, @fs.file_size(out + "/" + path).to_double())
         assert_true(page.contains("href=\"./\{path}\""))
         assert_true(@fs.read_text(out + "/" + path).contains("[stderr]"))
       } else {
         assert_true(
           i == 0 &&
           stage
-          is { "name": "test", "status": "not_run", "exit_code": Null, .. },
+          is {
+            "name": "test",
+            "status": "not_run",
+            "exit_code": Null,
+            "log_bytes": Null,
+            "disk_bytes": Null,
+            "disk_delta_bytes": Null,
+            ..
+          },
         )
       }
     }

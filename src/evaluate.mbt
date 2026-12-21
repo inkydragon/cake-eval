@@ -35,12 +35,16 @@ fn not_run(name : String) -> Stage {
     prebuild_ms: None,
     diagnosis: "",
     log: None,
+    disk_bytes: None,
+    disk_delta_bytes: None,
+    log_bytes: None,
   }
 }
 
 ///|
 priv struct Evidence {
   log : String
+  log_bytes : Int64
   stdout : String
   stderr : String
 }
@@ -65,6 +69,7 @@ async fn save_evidence(
   @fs.write_binary(out + "/" + log, buf.to_bytes())
   {
     log,
+    log_bytes: buf.length().to_int64(),
     stdout: @utf8.decode_lossy(stdout),
     stderr: @utf8.decode_lossy(stderr),
   }
@@ -76,9 +81,10 @@ async fn evaluate(
   target : Target,
   out : String,
   index : Int32,
-  stages~ : Array[Stage] = [],
-  budget_ms~ : Int32 = @runner.TARGET_MS,
+  meter~ : Meter = meter_for(target.path, false),
+  budget_ms~ : Int32 = meter.limits.timeout_ms,
 ) -> Package {
+  let stages = meter.stages
   let mut outcome = "unknown"
   let mut tests = None
   let budget = @runner.budget(budget_ms)
@@ -148,7 +154,11 @@ async fn evaluate(
         assessment.diagnosis
       },
       log: Some(evidence.log),
+      log_bytes: Some(evidence.log_bytes),
+      disk_bytes: None,
+      disk_delta_bytes: None,
     }
+    meter.snapshot()
   }
   {
     name: target.name,
@@ -158,6 +168,8 @@ async fn evaluate(
     scope: Some(if synthetic { "package" } else { "module" }),
     outcome,
     stages,
+    limits: None,
+    disk_peak_bytes: None,
     tests,
   }
 }

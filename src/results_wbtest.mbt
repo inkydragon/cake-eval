@@ -69,6 +69,8 @@ test "round trip null fields, count packages and escape text" {
       version: None,
       path: "\"dir\"",
       outcome,
+      limits: None,
+      disk_peak_bytes: None,
       tests: None,
       stages: [
         {
@@ -80,6 +82,9 @@ test "round trip null fields, count packages and escape text" {
           prebuild_ms: None,
           diagnosis: "<img src=x>",
           log: None,
+          disk_bytes: None,
+          disk_delta_bytes: None,
+          log_bytes: None,
         },
       ],
     }),

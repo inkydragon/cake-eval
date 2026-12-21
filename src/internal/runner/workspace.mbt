@@ -62,7 +62,7 @@ pub fn Workspace::directory(self : Workspace) -> String {
 /// member tree exists at a time. Cache, tools and reports stay outside.
 pub async fn mount_for_modules(out : String, cache : String) -> Int32? {
   if @env.get_env_var("CAKE_EVAL_SCRATCH") is Some(path) {
-    ignore(scratch_usage(path))
+    ignore(scratch_usage(path, max_bytes=TARGET_BYTES))
     return None
   }
   guard !out.trim().is_empty() && !cache.trim().is_empty() else {

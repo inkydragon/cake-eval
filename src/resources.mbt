@@ -2,7 +2,7 @@
 /// The main log is independent of staged reports and survives cancellation.
 priv struct Batch {
   deadline : @runner.Budget?
-  target_ms : Int32
+  limits : TargetLimits
   limit : Int64
   roots : Array[String]
   baseline : Int64
@@ -27,6 +27,7 @@ async fn start_batch(
   out : String,
   paths : Array[String],
   deadline : @runner.Budget?,
+  limits~ : TargetLimits = default_limits(),
 ) -> Batch {
   let log = out + "/run.log"
   if @fs.exists(log) {
@@ -55,7 +56,7 @@ async fn start_batch(
     log,
     roots,
     deadline,
-    target_ms: @runner.TARGET_MS,
+    limits,
     limit: @runner.disk_limit(available),
     baseline: @runner.usage(roots),
     stop: None,
@@ -66,7 +67,7 @@ async fn start_batch(
     "unlimited"
   }
   batch.write(
-    "START run_ms=\{time} run_bytes=\{batch.limit} available_bytes=\{available} target_ms=\{@runner.TARGET_MS} target_bytes=\{@runner.TARGET_BYTES}",
+    "START run_ms=\{time} run_bytes=\{batch.limit} available_bytes=\{available} target_ms=\{limits.timeout_ms} target_bytes=\{limits.disk_bytes}",
   )
   batch
 }
@@ -80,28 +81,24 @@ async fn Batch::stop_run(self : Batch, reason : String) -> Unit {
 }
 
 ///|
-async fn Batch::check_disk(
-  self : Batch,
-  target : String,
-  external : Bool,
-) -> String? {
-  let (size, capacity) = if external &&
-    @env.get_env_var("CAKE_EVAL_SCRATCH") is Some(_) {
-    @runner.scratch_usage(target)
-  } else {
-    (@runner.usage([target]), @runner.TARGET_BYTES)
+async fn Batch::check_disk(self : Batch, meter : Meter) -> String? {
+  let size = meter.measure()
+  if meter.previous is None {
+    meter.previous = Some(size)
   }
+  let capacity = meter.limits.disk_bytes
   let persistent = @runner.usage(self.roots)
   let used = (persistent - self.baseline).max(0L) +
-    (if external { size } else { 0L })
-  if used >= self.limit || (size >= capacity && capacity < @runner.TARGET_BYTES) {
+    (if meter.external { size } else { 0L })
+  if used >= self.limit ||
+    (size >= capacity && capacity < self.limits.disk_bytes) {
     return Some("run_disk_limit used_bytes=\{used} limit_bytes=\{self.limit}")
   }
   // Cache misses and shared tool preparation must not change a target's
   // allowance. Their allocation is still charged to the batch above.
-  if size >= @runner.TARGET_BYTES {
+  if size >= self.limits.disk_bytes {
     return Some(
-      "target_disk_limit used_bytes=\{size} limit_bytes=\{@runner.TARGET_BYTES}",
+      "target_disk_limit used_bytes=\{size} limit_bytes=\{self.limits.disk_bytes}",
     )
   }
   None
@@ -163,6 +160,8 @@ fn interrupted(
     scope: Some(scope),
     synthetic: Some(synthetic),
     version,
+    limits: None,
+    disk_peak_bytes: None,
     tests: None,
     outcome: code,
     stages: evidence,
@@ -176,50 +175,56 @@ async fn Batch::target(
   self : Batch,
   name : String,
   dir : String,
-  action : async (Array[Stage]) -> Package,
+  action : async (Meter) -> Package,
   external~ : Bool = false,
   synthetic~ : Bool = false,
   scope~ : String = "module",
 ) -> Package {
   let start = @bench.monotonic_clock_start()
-  let left = self.deadline.map(d => d.remaining()).unwrap_or(self.target_ms + 1)
-  let ms = left.min(self.target_ms)
+  let left = self.deadline
+    .map(d => d.remaining())
+    .unwrap_or(self.limits.timeout_ms + 1)
+  let ms = left.min(self.limits.timeout_ms)
   let mut stopped : String? = None
-  let stages = []
+  let meter = meter_for(dir, external, limits={ ..self.limits, timeout_ms: ms, })
+  let stages = meter.stages
   let mut result : Package? = None
   let completed = if ms <= 0 {
     None
   } else {
     @async.with_timeout_opt(ms, () => {
-      stopped = self.check_disk(dir, external)
+      stopped = self.check_disk(meter)
       if stopped is None {
         @async.with_task_group() <| group => {
           group.spawn_bg(no_wait=true, () => {
             while true {
               @async.sleep(250)
-              if self.check_disk(dir, external) is Some(reason) {
+              if self.check_disk(meter) is Some(reason) {
                 stopped = Some(reason)
                 group.return_immediately()
                 break
               }
             }
           })
-          result = Some(action(stages))
+          result = Some(action(meter))
         }
         if stopped is None {
-          stopped = self.check_disk(dir, external)
+          stopped = self.check_disk(meter)
         }
       }
     })
   }
   if completed is None {
     stopped = Some(
-      if left <= self.target_ms {
+      if left <= self.limits.timeout_ms {
         "run_timeout limit_ms=\{@runner.RUN_MS}"
       } else {
-        "target_timeout limit_ms=\{self.target_ms}"
+        "target_timeout limit_ms=\{self.limits.timeout_ms}"
       },
     )
+  }
+  fn measured(pkg : Package) -> Package {
+    { ..pkg, limits: Some(meter.limits), disk_peak_bytes: meter.peak, }
   }
   if stopped is Some(reason) {
     let elapsed = @runner.elapsed_ms(start)
@@ -229,9 +234,18 @@ async fn Batch::target(
     } else {
       self.write("STOP " + detail)
     }
-    return interrupted(name, scope, synthetic, detail, elapsed, stages, result)
+    if stages.last() is Some({ status, disk_bytes: None, .. }) &&
+      status != "not_run" {
+      // Preserve the interruption even when the workspace is no longer readable.
+      meter.snapshot() catch {
+        _ => ()
+      }
+    }
+    return measured(
+      interrupted(name, scope, synthetic, detail, elapsed, stages, result),
+    )
   }
-  let pkg = result.unwrap()
+  let pkg = measured(result.unwrap())
   if pkg.outcome == "timeout" {
     let stage = pkg.stages
       .filter(s => s.status == "failed")

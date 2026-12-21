@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub const MAX_TARGET_MIB : Int32 = 10240
+
 pub const RUN_MS : Int32 = 3600000
 
 pub const TARGET_BYTES : Int64 = 104857600
@@ -38,7 +40,7 @@ pub fn probe(String) -> Command
 
 pub fn registry(String, Array[String]) -> Command
 
-pub async fn scratch_usage(String) -> (Int64, Int64)
+pub async fn scratch_usage(String, max_bytes~ : Int64) -> (Int64, Int64)
 
 pub async fn temporary() -> Workspace
 

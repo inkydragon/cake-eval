@@ -105,7 +105,8 @@ async fn attempt(
   }
   let log = "logs/\{index}-\{name}.log"
   let diagnosis = clean_error(error.unwrap_or(""))
-  @fs.write_text(out + "/" + log, trace.log.to_string() + diagnosis)
+  let content = @utf8.encode(trace.log.to_string() + diagnosis)
+  @fs.write_binary(out + "/" + log, content)
   stages[stages.length() - 1] = {
     name,
     status: if error is None {
@@ -119,6 +120,9 @@ async fn attempt(
     prebuild_ms: None,
     diagnosis,
     log: Some(log),
+    log_bytes: Some(content.length().to_int64()),
+    disk_bytes: None,
+    disk_delta_bytes: None,
   }
   error is None
 }
@@ -131,8 +135,9 @@ async fn Resolution::evaluate_entry(
   index : Int32,
   work : @runner.Workspace,
   save_lock : (LockedModule) -> Unit raise,
-  stages~ : Array[Stage] = [],
+  meter~ : Meter = meter_for(work.directory(), true),
 ) -> Package {
+  let stages = meter.stages
   let (name, _) = module_spec(row.requested)
   let mut item = row
   let mut meta : Metadata? = None
@@ -208,6 +213,7 @@ async fn Resolution::evaluate_entry(
         }
       }
     })
+    meter.snapshot()
     if !ok {
       let msg = stages[stages.length() - 1].diagnosis
       outcome = match phase {
@@ -249,6 +255,8 @@ async fn Resolution::evaluate_entry(
       version: item.selected.map(a => a.version),
       outcome,
       stages,
+      limits: None,
+      disk_peak_bytes: None,
       tests: None,
     }
   }
@@ -260,7 +268,7 @@ async fn Resolution::evaluate_entry(
     execution: Sandboxed(work, tools),
     options: [..paths, "--frozen"],
   }
-  evaluate(self.moon, target, out, index, stages~)
+  evaluate(self.moon, target, out, index, meter~)
 }
 
 ///|
@@ -301,14 +309,14 @@ async fn run_modules(
     let pkg = batch.target(
       row.requested,
       work.directory(),
-      stages => {
+      meter => {
         resolver.evaluate_entry(
           row,
           out,
           i,
           work,
           resolved => entry = resolved,
-          stages~,
+          meter~,
         )
       },
       external=true,

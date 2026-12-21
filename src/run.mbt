@@ -52,7 +52,8 @@ async fn inputs(input : Input) -> Array[String] {
 /// Evaluate targets in order and publish one offline report in `out`.
 /// `on_package` receives each recorded result. Check `Run.termination` for
 /// batch interruption and each target's outcome for evaluation failures.
-/// `unlimited` only removes the batch deadline.
+/// `unlimited` only removes the batch deadline. Use `target_limits`
+/// to override the workspace and time budgets for every target.
 ///
 /// ```mbt check
 /// async test {
@@ -78,6 +79,7 @@ pub async fn run(
   input~ : Input,
   out~ : String,
   unlimited~ : Bool = false,
+  limits~ : TargetLimits = default_limits(),
   on_package~ : (Package) -> Unit = _ => (),
 ) -> Run {
   guard !out.trim().is_empty() else { fail("Empty output path") }
@@ -91,7 +93,7 @@ pub async fn run(
     Some(@runner.budget(@runner.RUN_MS))
   }
   let paths = inputs(input)
-  let batch = start_batch(input, stage, out, paths, deadline)
+  let batch = start_batch(input, stage, out, paths, deadline, limits~)
   let run = execute(toolchain~, input~, out=stage, on_package~, batch~, paths~)
   report(stage + "/results.json", out=stage)
   publish(stage, out)
@@ -139,8 +141,8 @@ async fn execute(
         fail("Expected prepared workspace")
       }
       record(
-        batch.target(target.name, work.directory(), stages => {
-          evaluate(moon, target, out, packages.length(), stages~)
+        batch.target(target.name, work.directory(), meter => {
+          evaluate(moon, target, out, packages.length(), meter~)
         }),
       )
     }
@@ -158,7 +160,9 @@ async fn execute(
         batch.target(
           scenario + "-error",
           dir,
-          _ => registry_probe(moon, scenario, out, packages.length(), dir),
+          meter => {
+            registry_probe(moon, scenario, out, packages.length(), dir, meter)
+          },
           synthetic=true,
         ),
       )
@@ -173,7 +177,7 @@ async fn execute(
       batch.target(
         target.name,
         path,
-        stages => evaluate(moon, target, out, packages.length(), stages~),
+        meter => evaluate(moon, target, out, packages.length(), meter~),
         synthetic=true,
         scope="package",
       ),

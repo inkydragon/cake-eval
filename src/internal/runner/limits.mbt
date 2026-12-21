@@ -29,12 +29,15 @@ pub const TARGET_MS : Int32 = 300000
 pub const TARGET_BYTES : Int64 = 104857600L
 
 ///|
+pub const MAX_TARGET_MIB : Int32 = 10240
+
+///|
 pub const RUN_MS : Int32 = 3600000
 
 ///|
 pub fn disk_limit(available : Int64) -> Int64 {
   // Cap before multiplying, even for very large volumes.
-  let cap = 10737418240L
+  let cap = MAX_TARGET_MIB.to_int64() * 1048576L
   (available.min(cap * 2L) * 9L / 10L).min(cap)
 }
 
@@ -71,7 +74,7 @@ pub async fn usage(paths : Array[String]) -> Int64 {
 
 ///|
 /// Inspect the dedicated mount, including unlinked files still held open.
-pub async fn scratch_usage(path : String) -> (Int64, Int64) {
+pub async fn scratch_usage(path : String, max_bytes~ : Int64) -> (Int64, Int64) {
   let stat = host(["/usr/bin/stat", "-f", "-c", "%T %b %a %S", "--", path]).run(
     5000,
   )
@@ -82,8 +85,6 @@ pub async fn scratch_usage(path : String) -> (Int64, Int64) {
   }
   let size = @string.parse_int64(block)
   let cap = @string.parse_int64(total) * size
-  guard cap > 0L && cap <= TARGET_BYTES else {
-    fail("Invalid scratch capacity")
-  }
+  guard cap > 0L && cap <= max_bytes else { fail("Invalid scratch capacity") }
   (cap - @string.parse_int64(free) * size, cap)
 }

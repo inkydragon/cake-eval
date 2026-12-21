@@ -19,6 +19,9 @@ pub struct Stage {
   exit_code : Int32?
   diagnosis : String
   log : String?
+  disk_bytes : Int64?
+  disk_delta_bytes : Int64?
+  log_bytes : Int64?
 }
 
 ///|
@@ -31,6 +34,8 @@ pub struct Package {
   name : String
   path : String
   outcome : String
+  limits : TargetLimits?
+  disk_peak_bytes : Int64?
   stages : Array[Stage]
   tests : Counts?
 }
@@ -191,6 +196,9 @@ impl @json.ToJson for Stage with fn to_json(s) {
     "exit_code": nullable(s.exit_code),
     "diagnosis": s.diagnosis,
     "log": nullable(s.log),
+    "disk_bytes": byte_count(s.disk_bytes),
+    "disk_delta_bytes": byte_count(s.disk_delta_bytes),
+    "log_bytes": byte_count(s.log_bytes),
   }
 }
 
@@ -205,6 +213,18 @@ impl @json.ToJson for Package with fn to_json(p) {
     "outcome": p.outcome,
     "stages": p.stages,
     "tests": nullable(p.tests),
+    "limits": nullable(p.limits),
+    "disk_peak_bytes": byte_count(p.disk_peak_bytes),
+  }
+}
+
+///|
+// Counts within the batch budget are exact JSON numbers. MoonBit's
+// default Int64 codec expects decimal strings when reading them back.
+fn byte_count(value : Int64?) -> Json {
+  match value {
+    Some(n) => Json::number(n.to_double())
+    None => Json::null()
   }
 }
 
@@ -220,7 +240,16 @@ fn[T : @json.ToJson] nullable(v : T?) -> Json {
 fn decode(text : String) -> Run raise {
   // Derived FromJson expects absent optional fields for None.
   let data = @json.parse(text).transform(
-    Replacer((_, v) => if v is Null { None } else { Some(v) }),
+    Replacer((key, v) => {
+      match v {
+        Null => None
+        Number(_, ..) if key == "disk_bytes" ||
+          key == "disk_delta_bytes" ||
+          key == "log_bytes" ||
+          key == "disk_peak_bytes" => Some(Json::string(v.stringify()))
+        _ => Some(v)
+      }
+    }),
   )
   @json.from_json(data)
 }
