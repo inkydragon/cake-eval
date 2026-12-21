@@ -1,0 +1,32 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cyhan/cake-eval/internal/store"
+
+import {
+  "cyhan/cake-eval/internal/model",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub async fn[T : @json.ToJson] begin(String, Int32, T) -> String
+
+pub async fn bytes(String) -> Bytes
+
+pub async fn completed(String, Int32) -> @model.RawTarget?
+
+pub async fn initialize(String) -> Unit
+
+pub async fn[T : @json.ToJson] put(String, T) -> Unit
+
+pub async fn[T : @json.FromJson] read(String) -> T
+
+pub async fn require_dir(String) -> Unit
+
+pub fn target(String, Int32) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

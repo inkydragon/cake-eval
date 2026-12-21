@@ -1,0 +1,83 @@
+///|
+/// One writer per logical file. Rename in the same directory so readers
+/// never see a partial JSON object.
+pub async fn[T : @json.ToJson] put(path : String, value : T) -> Unit {
+  let tmp = path + ".tmp"
+  @fs.write_text(tmp, @model.encode(value) + "\n", create_mode=CreateNew)
+  defer @fs.remove(tmp, allow_missing=true)
+  @fs.rename(tmp, path, replace=true)
+}
+
+///|
+pub async fn require_dir(path : String) -> Unit {
+  guard @fs.kind(path, follow_symlink=false) == Directory else {
+    fail("Expected directory: " + path)
+  }
+}
+
+///|
+pub async fn bytes(path : String) -> Bytes {
+  guard @fs.kind(path, follow_symlink=false) == Regular else {
+    fail("Expected regular file: " + path)
+  }
+  @fs.read_binary(path)
+}
+
+///|
+pub async fn[T : @json.FromJson] read(path : String) -> T {
+  guard @fs.kind(path, follow_symlink=false) == Regular else {
+    fail("Expected regular file: " + path)
+  }
+  @model.decode(@fs.read_text(path))
+}
+
+///|
+pub async fn initialize(out : String) -> Unit {
+  @fs.mkdir(out + "/raw", allow_existing=false)
+  @fs.mkdir(out + "/raw/targets")
+  @fs.mkdir(out + "/raw/environment")
+}
+
+///|
+pub fn target(out : String, id : Int32) -> String {
+  out + "/raw/targets/\{id}"
+}
+
+///|
+pub async fn[T : @json.ToJson] begin(
+  out : String,
+  id : Int32,
+  input : T,
+) -> String {
+  let dir = target(out, id)
+  @fs.mkdir(dir, allow_existing=false)
+  @fs.mkdir(dir + "/commands")
+  put(dir + "/input.json", input)
+  @fs.write_text(dir + "/events.jsonl", "", create_mode=CreateNew)
+  dir
+}
+
+///|
+pub async fn completed(out : String, id : Int32) -> @model.RawTarget? {
+  let dir = target(out, id)
+  if !@fs.exists(dir) {
+    return None
+  }
+  require_dir(dir)
+  if !@fs.exists(dir + "/complete.json") {
+    return None
+  }
+  require_dir(dir + "/commands")
+  let t : @model.RawTarget = read(dir + "/complete.json")
+  guard t.id == id else { fail("Target ID mismatch") }
+  let mut next = 0
+  for o in t.observations {
+    guard o.first == next &&
+      o.end >= next &&
+      (o.step is None || o.stage.allows(o.step.unwrap())) else {
+      fail("Invalid command span")
+    }
+    next = o.end
+  }
+  Some(t)
+}

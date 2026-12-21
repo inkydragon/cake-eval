@@ -12,6 +12,8 @@ pub fn empty_record() -> ExecutionRecord
 
 pub fn[T : @json.ToJson] encode(T) -> String
 
+pub fn observation(StageKind, Int32, step? : StepKind) -> Observation
+
 pub fn read_run(String) -> Run raise
 
 pub fn reason(FailureCode, source? : EvidenceSource, subject? : String) -> FailureReason
@@ -29,6 +31,19 @@ pub(all) struct Action {
   elapsed_ms : Int32?
   exit_code : Int32?
   diagnosis : String?
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct CommandInfo {
+  id : Int32
+  argv : Array[String]
+  context : String
+  timeout_ms : Int32
+  elapsed_ms : Int32?
+  exit_code : Int32?
+  stdout_truncated : Bool
+  stderr_truncated : Bool
+  archive_bytes : Int64?
 }
 
 #derive(Eq, @json.FromJson, @json.ToJson)
@@ -120,6 +135,14 @@ pub(all) struct FailureReason {
   location : String?
 }
 
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Manifest {
+  format : Int32
+  header : Run
+  expected : Int32
+  finished : Bool
+}
+
 #derive(Eq)
 pub(all) enum MoonActionKind {
   RunPrebuild
@@ -136,6 +159,24 @@ pub(all) enum MoonActionKind {
 pub fn MoonActionKind::parse(String) -> Self
 pub impl @json.FromJson for MoonActionKind
 pub impl @json.ToJson for MoonActionKind
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Observation {
+  stage : StageKind
+  step : StepKind?
+  command : Array[String]
+  elapsed_ms : Int32?
+  exit_code : Int32?
+  timed_out : Bool
+  error : String?
+  disk_bytes : Int64?
+  disk_delta_bytes : Int64?
+  requests : Array[String]?
+  control : String?
+  first : Int32
+  end : Int32
+  notes : String
+}
 
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) enum Outcome {
@@ -178,6 +219,21 @@ pub(all) struct Package {
   disk_peak_bytes : Int64?
   stages : Array[Stage]
   tests : Counts?
+  termination : Termination?
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct RawTarget {
+  id : Int32
+  name : String
+  path : String
+  scope : String
+  synthetic : Bool
+  version : String?
+  members : Array[String]
+  limits : TargetLimits
+  disk_peak_bytes : Int64?
+  observations : Array[Observation]
   termination : Termination?
 }
 
