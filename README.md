@@ -6,11 +6,12 @@ CakeEval 用 Mooncakes 上已发布的模块及其测试用例，为 MoonBit 工
 CakeEval 使用指定的工具链，在隔离环境中批量编译和测试真实模块，生成离线 HTML 报告。
 展开目标即可查看各阶段的命令、耗时和日志，区分编译或测试失败、资源超限和后端不支持等情况。
 
-## 使用场景
+## 功能
 
-- **工具链开发**：用开发版工具链运行依赖相关语言特性或 API 的模块（包），检查修改是否影响这些用法。
-- **版本发布**：用候选工具链评测一批真实模块（包），排查影响多个下游项目的兼容性问题。
-- **问题复现**：用锁定名单固定模块和依赖版本，在相同工具链下重跑，结合阶段日志定位失败原因。
+- **批量评测**　按名单测试 Mooncakes 模块，可混用指定版本和自动选择的版本。
+- **锁定重跑**　保存模块版本、依赖和归档摘要，便于用不同工具链比较同一批目标。
+- **资源控制**　限制单目标和整批的时间、磁盘占用。单目标超限后继续评测下一项。
+- **结果分析**　在离线看板查看失败阶段，从 JSON 读取测试计数、阶段磁盘占用和日志大小。
 
 ## 快速开始
 
@@ -19,18 +20,19 @@ CakeEval 使用指定的工具链，在隔离环境中批量编译和测试真�
 
 ```sh
 moon run --target native src/cmd/cake-eval -- run \
-  --package fixtures/ok --toolchain "$(command -v moon)" --out run/one
+  --list fixtures/demo.json --toolchain "$(command -v moon)" --out run/demo
 ```
 
-用浏览器打开 `run/one/index.html`。
+用浏览器打开 `run/demo/index.html`。三个样本预期依次为编译失败、通过、测试失败。
 
 运行 `moon run --target native src/cmd/cake-eval -- --help` 查看可用命令。
 
 ## 相关文档
 
-- [使用指南](docs/usage.md) · 真实模块、固定演示、锁定重跑和报告重建
+- [示例](examples/README.md) · 真实模块、固定演示、锁定重跑和报告重建
 - [资源限制与中止](docs/architecture.md#已生效的资源限制) · 时间、磁盘和停止原因
 - [项目架构](docs/architecture.md) · 执行隔离、结果判定和回归验证
+- [版本记录](CHANGELOG.md) · 已发布和开发中的变更
 - [开发计划](https://github.com/inkydragon/cake-eval/blob/dev/TODO.md) · 版本目标、改进项与功能范围
 
 ## 设计参考

@@ -1,0 +1,80 @@
+# 用 CLI 评测真实模块
+
+在[基础环境](README.md)上还需要 Bubblewrap、util-linux（prlimit、unshare、mount、setpriv）、
+Bash、curl、CA 证书、unzip、find 和 sed。内核须允许非特权用户命名空间。
+在项目根目录执行命令，`--toolchain` 可换成另一套可信工具链的绝对路径。
+
+```sh
+moon version --all
+moon run --target native src/cmd/cake-eval -- run --help
+```
+
+## 评测真实模块
+
+[modules.json](modules.json) 混合了两种写法。`owner/module` 由被测工具链的
+`moon view --json` 选择版本，`owner/module@1.2.3` 固定版本。
+名单按输入顺序执行，保留重复项，不接受版本范围、Git 地址或本地路径。
+
+```sh
+moon run --target native src/cmd/cake-eval -- run \
+  --modules examples/modules.json --toolchain "$(command -v moon)" --out run/community
+```
+
+首次解析需要联网，无需执行 `prepare`。CakeEval 解析常规注册表依赖，在断网沙盒中用
+`wasm-gc` 构建和测试。依赖的测试不计入目标。打开 `run/community/index.html`，
+从阶段日志排查缺少构建工具或后端不兼容等问题。
+
+## 锁定重跑
+
+上一步的 `modules.lock.json` 记录已解析的版本、依赖、工具和归档摘要。
+使用相同缓存且归档完整时可以离线重跑。归档缺失或损坏时会重新下载。
+未成功解析的目标请用原始名单重试。
+
+```sh
+moon run --target native src/cmd/cake-eval -- run \
+  --modules run/community/modules.lock.json --toolchain "$(command -v moon)" --out run/replay
+```
+
+复现原环境还需核对工具链和资源设置。例如排查磁盘超限时，可对本轮所有目标放宽工作区和时间预算。
+`unlimited` 只取消整批时限，其他[资源限制](../docs/architecture.md#已生效的资源限制)仍生效。
+
+```sh
+moon run --target native src/cmd/cake-eval -- run \
+  --modules run/community/modules.lock.json --toolchain "$(command -v moon)" \
+  --target-disk-mib 512 --target-timeout 600 --run-timeout unlimited --out run/retry
+```
+
+要在同一份报告中追加九个受控场景，可给 `--modules` 命令加上 `--include-synthetic`，需要回环网络。
+
+## 从下载榜生成名单
+
+按近七天下载量取前十名。名单会过滤部分条目且不递补，先检查 `run/top.json` 再运行评测。CSV 留在本地。
+
+```sh
+moon run --target native tools/downloads.mbtx -- --help
+moon run --target native tools/downloads.mbtx -- \
+  --top 10 --out run/top.csv --modules run/top.json
+```
+
+```sh
+moon run --target native src/cmd/cake-eval -- run \
+  --modules run/top.json --toolchain "$(command -v moon)" --out run/top
+```
+
+## 复现固定演示
+
+固定演示合并真实模块和九个受控场景，需要回环网络。用 [verify.mbtx](../tools/verify.mbtx)
+核对目标、测试计数和日志。浏览器检查选项见该工具的 `--help`。
+
+```sh
+moon run --target native src/cmd/cake-eval -- prepare \
+  --suite mvp --toolchain "$(command -v moon)"
+moon run --target native src/cmd/cake-eval -- run \
+  --suite mvp --toolchain "$(command -v moon)" --out run/mvp
+moon run --target native tools/verify.mbtx -- run/mvp
+```
+
+热缓存重跑只需执行 `run` 并换一个输出目录。更新工具链后重新执行 `prepare`。
+使用自定义缓存时，两条命令需指定相同的 `--cache` 路径。
+要清理本地样本的构建产物，可执行 `for dir in fixtures/*/; do moon -C "$dir" clean; done`。
+清空项目根目录的 `_build` 还会移除默认归档缓存和 CLI。
