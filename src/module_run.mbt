@@ -57,9 +57,7 @@ async fn Resolution::fetch(
 ///|
 async fn Resolution::install(
   self : Resolution,
-  archives : Array[Archive],
   tools : Array[Archive],
-  work : @runner.Workspace,
   trace : Trace,
   disk_bytes~ : Int64,
 ) -> Unit {
@@ -79,6 +77,16 @@ async fn Resolution::install(
     )
     @fs.write_text(self.bin + "/.ready", "ok")
   }
+}
+
+///|
+async fn Resolution::extract(
+  self : Resolution,
+  archives : Array[Archive],
+  work : @runner.Workspace,
+  trace : Trace,
+  disk_bytes~ : Int64,
+) -> Unit {
   let members = []
   for i, a in archives {
     let dir = "m\{i}"
@@ -90,48 +98,38 @@ async fn Resolution::install(
 
 ///|
 async fn attempt(
-  stages : Array[Stage],
-  out : String,
-  index : Int32,
-  name : String,
+  meter : Meter,
+  step : StepKind,
   action : async (Trace) -> Unit,
 ) -> Bool {
+  let stages = meter.stages
+  let session = meter.session
   let start = @bench.monotonic_clock_start()
   let trace : Trace = {
-    stage: name,
+    stage: step,
+    session,
     command: [],
     exit: None,
     log: StringBuilder(),
+    expired: false,
   }
-  stages.push({ ..not_run(name), status: "running", })
+  let o = @model.observation(Install, session.position(), step~)
+  stages.push(o)
   let error = try {
     action(trace)
     None
   } catch {
-    e => Some(e.to_string())
+    e => Some(clean_error(e.to_string()))
   }
-  let log = "logs/\{index}-\{name}.log"
-  let diagnosis = clean_error(error.unwrap_or(""))
-  let content = @utf8.encode(trace.log.to_string() + diagnosis)
-  @fs.write_binary(out + "/" + log, content)
   stages[stages.length() - 1] = {
-    name,
-    status: if error is None {
-      "passed"
-    } else {
-      "failed"
-    },
+    ..o,
+    end: session.position(),
     command: trace.command,
     exit_code: trace.exit,
     elapsed_ms: Some(@runner.elapsed_ms(start)),
-    reason: None,
-    prebuild: None,
-    prebuild_ms: None,
-    diagnosis,
-    log: Some(log),
-    log_bytes: Some(content.length().to_int64()),
-    disk_bytes: None,
-    disk_delta_bytes: None,
+    error,
+    timed_out: trace.expired,
+    notes: trace.log.to_string(),
   }
   error is None
 }
@@ -140,29 +138,37 @@ async fn attempt(
 async fn Resolution::evaluate_entry(
   self : Resolution,
   row : LockedModule,
-  out : String,
-  index : Int32,
   work : @runner.Workspace,
-  save_lock : (LockedModule) -> Unit raise,
-  meter~ : Meter = meter_for(work.directory(), true),
-) -> Package {
+  save_lock : async (LockedModule) -> Unit,
+  meter~ : Meter,
+) -> Unit {
   let stages = meter.stages
   let (name, _) = module_spec(row.requested)
   let mut item = row
   let mut meta : Metadata? = None
   let mut paths : Array[String] = []
-  let mut outcome = ""
-  for phase in ["resolve", "dependencies", "fetch", "install", "workspace"] {
-    if outcome != "" {
-      stages.push(not_run(phase))
+
+  meter.name = name
+  meter.path = row.requested
+  let phases : Array[StepKind] = [
+    Resolve,
+    Dependencies,
+    Fetch,
+    Tools,
+    Extract,
+    Workspace,
+  ]
+  for step in phases {
+    if step == Tools && item.tools.is_empty() {
       continue
     }
-    let ok = attempt(stages, out, index, phase, trace => {
+    let phase = step.key()
+    let ok = attempt(meter, step, trace => {
       if row.failure == Some(phase) {
         fail(row.error.unwrap_or("Unresolved lock entry"))
       }
-      match phase {
-        "resolve" =>
+      match step {
+        Resolve =>
           if row.selected is Some(a) {
             trace.log.write_string("Locked " + a.spec() + "\n")
           } else {
@@ -175,7 +181,7 @@ async fn Resolution::evaluate_entry(
               tools: generator_for([m.archive]),
             }
           }
-        "dependencies" => {
+        Dependencies => {
           if meta is Some(m) {
             let deps = self.dependencies(m, trace)
             item = {
@@ -190,15 +196,16 @@ async fn Resolution::evaluate_entry(
             "\n",
           )
         }
-        "fetch" =>
+        Fetch =>
           self.fetch(
             [item.selected.unwrap(), ..item.dependencies, ..item.tools],
             trace,
           )
-        "install" =>
-          self.install(
+        Tools =>
+          self.install(item.tools, trace, disk_bytes=meter.limits.disk_bytes)
+        Extract =>
+          self.extract(
             [item.selected.unwrap(), ..item.dependencies],
-            item.tools,
             work,
             trace,
             disk_bytes=meter.limits.disk_bytes,
@@ -231,29 +238,13 @@ async fn Resolution::evaluate_entry(
       }
     })
     meter.snapshot()
+
+    if item.selected is Some(root) {
+      meter.members = [root, ..item.dependencies].map(a => a.spec())
+      meter.version = Some(root.version)
+    }
     if !ok {
-      let last = stages.length() - 1
-      if phase == "workspace" && item.selected is Some(root) {
-        let (diagnosis, reason) = workspace_diagnosis(
-          stages[last].diagnosis,
-          [root, ..item.dependencies],
-        )
-        stages[last] = { ..stages[last], diagnosis, reason, }
-      }
-      let msg = stages[last].diagnosis
-      outcome = match phase {
-        "resolve" => "resolution_error"
-        "dependencies" => "dependency_error"
-        "fetch" => "fetch_error"
-        "install" => "install_error"
-        _ => "workspace_error"
-      }
-      if msg.has_prefix("Timeout during ") {
-        outcome = "timeout"
-      }
-      if stages[last].reason is None {
-        stages[last] = { ..stages[last], reason: Some(cause(outcome)), }
-      }
+      let msg = stages.last().unwrap().error.unwrap_or("")
       if (phase == "resolve" || phase == "dependencies") && row.error is None {
         item = { ..item, error: Some(msg), failure: Some(phase), }
       }
@@ -271,21 +262,8 @@ async fn Resolution::evaluate_entry(
     if phase == "dependencies" || (phase == "resolve" && !ok) {
       save_lock(item)
     }
-  }
-  if outcome != "" {
-    stages.push(not_run("build"))
-    stages.push(not_run("test"))
-    return {
-      name,
-      path: row.requested,
-      synthetic: Some(false),
-      scope: Some("module"),
-      version: item.selected.map(a => a.version),
-      outcome,
-      stages,
-      limits: None,
-      disk_peak_bytes: None,
-      tests: None,
+    if !ok {
+      return
     }
   }
   let tools = if item.tools.is_empty() { None } else { Some(self.bin) }
@@ -296,40 +274,39 @@ async fn Resolution::evaluate_entry(
     execution: Sandboxed(work, tools),
     options: [..paths, "--frozen"],
   }
-  evaluate(self.moon, target, out, index, meter~)
+  evaluate(self.moon, target, meter~)
 }
 
 ///|
 async fn run_modules(
   moon : String,
   toolchain : String,
-  file : String,
+  rows : Array[LockedModule],
   cache : String,
   out : String,
   record : (Package) -> Unit,
   batch : Batch,
 ) -> Unit {
-  let rows = read_modules(@fs.read_text(file))
   guard @path.Path(moon).basename() == "moon" else {
     fail("Expected the toolchain bin/moon executable")
   }
   guard !cache.trim().is_empty() else { fail("Empty cache path") }
   check_success(@runner.probe(moon).run(5000), "Sandbox toolchain unavailable")
   @fs.mkdir(cache, recursive=true, allow_existing=true)
-  let bin = @fs.realpath(out) + "/tools"
-  @fs.mkdir(bin)
-  defer @fs.remove(bin, recursive=true)
-  let resolver : Resolution = {
-    moon,
-    bin,
-    cache: @fs.realpath(cache),
-    metadata: {},
-    graphs: {},
-  }
   let modules = []
   for i, row in rows {
     if batch.stop is Some(_) {
       break
+    }
+    let bin = @fs.realpath(out) + "/tools-\{i}"
+    @fs.mkdir(bin)
+    defer @fs.remove(bin, recursive=true)
+    let resolver : Resolution = {
+      moon,
+      bin,
+      cache: @fs.realpath(cache),
+      metadata: {},
+      graphs: {},
     }
     let work = @runner.temporary()
     defer work.close()
@@ -340,30 +317,28 @@ async fn run_modules(
       meter => {
         resolver.evaluate_entry(
           row,
-          out,
-          i,
           work,
-          resolved => entry = resolved,
+          resolved => {
+            @store.put(@store.target(batch.out, i) + "/lock.json", resolved)
+            entry = resolved
+          },
           meter~,
         )
       },
       external=true,
     )
     if entry.selected is None && entry.failure is None {
-      entry = { ..entry, failure: Some("resolve"), error: Some(pkg.outcome), }
+      entry = {
+        ..entry,
+        failure: Some("resolve"),
+        error: Some(pkg.outcome.key()),
+      }
     }
     modules.push(entry)
-    if pkg.version is None && entry.selected is Some(a) {
-      record({ ..pkg, version: Some(a.version), })
-    } else {
-      record(pkg)
-    }
+    let lock : ModuleLock = { format: 2, toolchain, modules, }
+    @store.put(batch.out + "/modules.lock.json", lock)
+    record(pkg)
   }
-  let lock : ModuleLock = { format: 2, toolchain, modules, }
-  @fs.write_text(
-    out + "/modules.lock.json",
-    @json.ToJson::to_json(lock).stringify(indent=2) + "\n",
-  )
 }
 
 ///|

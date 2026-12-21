@@ -87,7 +87,7 @@ fn metadata(
     None
   }
   {
-    format: 1,
+    format: 2,
     id: report_id(name, run.started_ms),
     name,
     started_ms: run.started_ms,

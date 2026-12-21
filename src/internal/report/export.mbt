@@ -25,10 +25,17 @@ async fn Export::stage(
   raw : Stage,
   clean : Stage,
   i : Int32,
-  j : Int32,
+  j : String,
 ) -> Stage {
+  if raw.steps is Some(items) && clean.steps is Some(children) {
+    for k, item in items {
+      children[k] = self.stage(item, children[k], i, j + "-" + k.to_string())
+    }
+  }
   guard raw.log is Some(path) else {
-    if raw.status == "failed" {
+    if raw.status == "failed" &&
+      raw.steps.unwrap_or([]).is_empty() &&
+      j.contains("-") == false {
       return self.omit(clean, "未生成")
     }
     return clean
@@ -101,7 +108,7 @@ async fn export_into(
     }
     let target = policy.redact.target(p)
     for j, s in p.stages {
-      target.stages[j] = policy.stage(s, target.stages[j], i, j)
+      target.stages[j] = policy.stage(s, target.stages[j], i, j.to_string())
     }
     visible.packages.push(target)
   }
@@ -176,7 +183,7 @@ async fn read_metadata(dir : String, id : String) -> Metadata {
   let m : Metadata = @json.from_json(
     @json.parse(@fs.read_text(dir + "/metadata.json")),
   )
-  guard m.format == 1 && m.id == id && report_id(m.name, m.started_ms) == id else {
+  guard m.format == 2 && m.id == id && report_id(m.name, m.started_ms) == id else {
     fail("Invalid metadata: " + id)
   }
   m

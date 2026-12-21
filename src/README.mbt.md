@@ -69,11 +69,11 @@ async test "evaluate one package with custom limits" {
   assert_true(run.termination is None)
   assert_eq(run.packages.length(), 1)
   let pkg = run.packages[0]
-  assert_eq(pkg.outcome, "passed")
+  assert_eq(pkg.outcome.key(), "passed")
   assert_true(pkg.limits == Some(limits))
-  for stage in pkg.stages {
-    assert_true(stage.disk_bytes is Some(_))
-    assert_true(stage.log_bytes is Some(_))
+  for stage in pkg.stages[1:] {
+    assert_true(stage.record.disk_bytes is Some(_))
+    assert_true(stage.record.log_bytes is Some(_))
   }
   assert_true(pkg.tests is Some({ passed: 1, failed: 0, .. }))
 }
@@ -95,10 +95,10 @@ async test "evaluate a list and rebuild its report" {
     out~,
   )
   assert_true(run.termination is None)
-  assert_eq(run.packages.map(p => p.outcome), [
+  assert_eq(run.packages.map(p => p.outcome.key()), [
     "compile_error", "passed", "test_failure",
   ])
-  assert_true(run.packages[0].stages[1].status == "not_run")
+  assert_true(run.packages[0].stages[2].status == NotRun)
   assert_true(run.packages[2].tests is Some({ failed: 1, .. }))
   let rebuilt = out + "/rebuilt"
   @eval.report(out + "/results.json", out=rebuilt)

@@ -78,6 +78,16 @@ fn label(key : String) -> String {
     "unsupported_tool" => "工具或版本不受支持"
     "missing_input" => "缺少输入文件"
     "prebuild_error" => "预构建失败"
+    "plan" => "构建规划"
+    "tools" => "工具准备"
+    "extract" => "解压安装"
+    "compile" => "源码编译"
+    "link" => "链接"
+    "execute" => "测试执行"
+    "collect" => "结果收集"
+    "invalid_summary" => "无有效测试摘要"
+    "test_prebuild" => "测试预构建"
+    "test_compile" => "测试编译"
     "prebuild" => "预构建"
     "build" => "编译"
     "test" => "测试"
@@ -222,10 +232,6 @@ fn stage_details(stage : Stage, base : String) -> String {
     Some(n) => "\{n} ms"
     None => ""
   }
-  let generator = match stage.prebuild_ms {
-    Some(n) => " · 含预构建 \{n} ms"
-    None => ""
-  }
   let reason = match stage.reason {
     Some(r) => {
       let subject = r.subject.map(v => " · " + html(v)).unwrap_or("")
@@ -233,11 +239,12 @@ fn stage_details(stage : Stage, base : String) -> String {
     }
     None => ""
   }
-  let child = match stage.prebuild {
-    Some(sub) =>
-      "<div class=\"substage \{stage_color(sub.status)}\">↳ 预构建 · \{label(sub.status)}</div>"
-    None => ""
-  }
+  let child = stage.steps
+    .unwrap_or([])
+    .map(item => {
+      "<div class=\"substage\">" + stage_details(item, base) + "</div>"
+    })
+    .join("")
   let log = if stage.log is Some(path) && safe_log(path) {
     "<a href=\"./\{html(base)}\{html(path)}\">查看日志 ↗</a>"
   } else {
@@ -249,7 +256,7 @@ fn stage_details(stage : Stage, base : String) -> String {
     "<pre>\{html(stage.command.join(" "))}\n\{html(stage.diagnosis)}</pre>"
   }
   (
-    $|<section><h4><span class="\{stage_color(stage.status)}">\{label(stage.name)} · \{label(stage.status)}</span> <code>\{exit}　\{ms}\{generator}</code> \{log}</h4>\{child}\{reason}\{evidence}</section>
+    $|<section><h4><span class="\{stage_color(stage.status)}">\{label(stage.name)} · \{label(stage.status)}</span> <code>\{exit}　\{ms}</code> \{log}</h4>\{child}\{reason}\{evidence}</section>
   )
 }
 
@@ -262,67 +269,51 @@ fn flow_step(name : String, status : String, hint : String) -> String {
 }
 
 ///|
-/// Collapse preparation only in the overview. Never add synthetic evidence
-/// to the expanded stages or the saved result.
-fn install_step(p : Package, run : Run) -> String {
-  let prep = p.stages.filter(s => {
-    match s.name {
-      "resolve"
-      | "dependencies"
-      | "fetch"
-      | "install"
-      | "workspace"
-      | "acquire" => true
-      _ => false
-    }
-  })
-  for stage in prep {
-    if category(stage.status) == "failed" {
-      return flow_step(stage.name, "failed", "失败")
-    }
+fn localized(s : Stage) -> Stage? {
+  if s.reason is Some(_) || s.status != "failed" {
+    return None
   }
-  if prep.is_empty() {
-    if origin(p, run.source) == "synthetic" {
-      return flow_step("install", "not_run", "本地样例，无需安装")
-    }
-    if run.preparation_ms is Some(_) && p.synthetic == Some(false) {
-      return flow_step("install", "passed", "已预先准备")
-    }
-    return flow_step("install", "unknown", "未记录")
+  let failed = s.steps.unwrap_or([]).filter(t => t.status == "failed")
+  if failed is [child] && child.reason is Some(_) {
+    Some(child)
+  } else {
+    None
   }
-  if prep.all(s => s.status == "passed") {
-    return flow_step("install", "passed", "通过")
-  }
-  if prep.all(s => s.status == "not_run") {
-    return flow_step("install", "not_run", "未运行")
-  }
-  flow_step("install", "unknown", "未判定")
 }
 
 ///|
 fn row(p : Package, i : Int32, run : Run, base : String) -> String {
   let source = run.source
-  let mut flow = if p.stages is [{ name: "resources", .. }] {
-    flow_step("resources", "failed", label(p.outcome))
-  } else {
-    install_step(p, run)
-  }
+  let mut flow = ""
   let mut details = ""
   for stage in p.stages {
-    // Older runs used "unknown" for skipped and empty test suites.
     let status = if stage.name == "test" &&
       (p.outcome == "no_tests" || p.outcome == "skipped") {
       p.outcome
     } else {
       stage.status
     }
-    if stage.name == "build" || stage.name == "test" {
-      let hint = if stage.prebuild is Some({ status: "failed", }) {
-        "预构建失败"
+    if stage.name != "resources" {
+      let focus = localized(stage).unwrap_or(stage)
+      let name = if stage.name == "test" &&
+        (focus.name == "prebuild" || focus.name == "compile") {
+        "test_" + focus.name
       } else {
-        label(status)
+        focus.name
       }
-      flow += flow_step(stage.name, status, hint)
+      let why = focus.reason
+        .map(r => {
+          " · " +
+          label(r.code) +
+          r.subject.map(v => " · " + html(v)).unwrap_or("")
+        })
+        .unwrap_or("")
+      let path = if name == stage.name {
+        ""
+      } else {
+        label(stage.name) + " / " + label(name) + " · "
+      }
+      flow += flow_step(name, status, path + label(status) + why)
     }
     details += stage_details({ ..stage, status, }, base)
   }
@@ -340,7 +331,9 @@ fn row(p : Package, i : Int32, run : Run, base : String) -> String {
     Some(v) => "v" + html(v)
     None => ""
   }
-  let version = if p.stages.any(s => s.name == "dependencies") {
+  let version = if p.stages.any(s => {
+      s.steps.unwrap_or([]).any(t => t.name == "dependencies")
+    }) {
     if p.path.split_once("@") is Some((_, requested)) {
       "指定 v" +
       html(requested.to_owned()) +
@@ -379,12 +372,10 @@ fn failures(run : Run, published : Bool) -> String {
     // A final resource check can supersede an earlier command failure.
     for s in p.stages.rev_iter() {
       if s.status == "failed" {
+        let child = localized(s)
         stage = label(s.name) +
-          (if s.prebuild is Some({ status: "failed", }) {
-            " / 预构建"
-          } else {
-            ""
-          })
+          child.map(t => " / " + label(t.name)).unwrap_or("")
+        let s = child.unwrap_or(s)
         if s.diagnosis != "" {
           issue = s.diagnosis.split("\n").collect()[0].to_owned()
         }
@@ -422,7 +413,9 @@ fn failures(run : Run, published : Bool) -> String {
 
 ///|
 fn budget_note(run : Run) -> String {
-  if run.packages.any(p => p.stages.any(s => s.name == "dependencies")) {
+  if run.packages.any(p => {
+      p.stages.any(s => s.steps.unwrap_or([]).any(t => t.name == "dependencies"))
+    }) {
     return ""
   }
   let over = match (budget_limit(run.cache_state), run.community_ms) {

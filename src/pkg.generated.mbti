@@ -2,8 +2,8 @@
 package "cyhan/cake-eval"
 
 import {
+  "cyhan/cake-eval/internal/model",
   "cyhan/cake-eval/internal/plan",
-  "moonbitlang/core/json",
 }
 
 // Values
@@ -11,90 +11,51 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit
 
 pub async fn report(String, out~ : String) -> Unit
 
-pub async fn run(toolchain~ : String, input~ : @plan.Input, out~ : String, unlimited? : Bool, limits? : TargetLimits, on_package? : (Package) -> Unit) -> Run
+pub async fn run(toolchain~ : String, input~ : @plan.Input, out~ : String, unlimited? : Bool, limits? : @model.TargetLimits, on_package? : (@model.Package) -> Unit) -> @model.Run
 
-pub fn target_limits(timeout_seconds? : Int32, disk_mib? : Int32) -> TargetLimits raise
+pub fn target_limits(timeout_seconds? : Int32, disk_mib? : Int32) -> @model.TargetLimits raise
 
 // Errors
 
 // Types and methods
-#derive(Eq, @json.FromJson, @json.ToJson)
-pub struct Counts {
-  total : Int32
-  passed : Int32
-  failed : Int32
-  skipped : Int32
-  unsupported : Int32?
-}
-
-#derive(Eq, @json.FromJson, @json.ToJson)
-pub struct FailureReason {
-  code : String
-  subject : String?
-}
-
-#derive(@json.FromJson)
-pub struct Package {
-  synthetic : Bool?
-  scope : String?
-  version : String?
-  name : String
-  path : String
-  outcome : String
-  limits : TargetLimits?
-  disk_peak_bytes : Int64?
-  stages : Array[Stage]
-  tests : Counts?
-}
-
-#derive(@json.FromJson, @json.ToJson)
-pub struct Prebuild {
-  status : String
-}
-
-#derive(@json.FromJson, @json.ToJson)
-pub struct Run {
-  cake_eval_version : String?
-  termination : String?
-  source : String
-  toolchain : String
-  backend : String
-  started_ms : String
-  elapsed_ms : Int32?
-  preparation_ms : Int32?
-  archive_ms : Int32?
-  unpack_ms : Int32?
-  bootstrap_ms : Int32?
-  community_ms : Int32?
-  cache_state : String?
-  packages : Array[Package]
-}
-
-#derive(@json.FromJson)
-pub struct Stage {
-  name : String
-  status : String
-  command : Array[String]
-  elapsed_ms : Int32?
-  reason : FailureReason?
-  prebuild : Prebuild?
-  prebuild_ms : Int32?
-  exit_code : Int32?
-  diagnosis : String
-  log : String?
-  disk_bytes : Int64?
-  disk_delta_bytes : Int64?
-  log_bytes : Int64?
-}
-
-#derive(Eq, @json.FromJson)
-pub struct TargetLimits {
-  timeout_ms : Int32
-  disk_bytes : Int64
-}
-pub impl @json.ToJson for TargetLimits
 
 // Type aliases
+pub using @model {type Action}
+
+pub using @model {type Counts}
+
+pub using @model {type Environment}
+
+pub using @model {type EvidenceSource}
+
+pub using @model {type ExecutionRecord}
+
+pub using @model {type FailureCode}
+
+pub using @model {type FailureReason}
+
 pub using @plan {type Input}
+
+pub using @model {type MoonActionKind}
+
+pub using @model {type Outcome}
+
+pub using @model {type Package}
+
+pub using @model {type Run}
+
+pub using @model {type Stage}
+
+pub using @model {type StageKind}
+
+pub using @model {type Status}
+
+pub using @model {type Step}
+
+pub using @model {type StepKind}
+
+pub using @model {type TargetLimits}
+
+pub using @model {type Termination}
 
 // Traits

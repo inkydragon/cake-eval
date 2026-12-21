@@ -16,7 +16,9 @@ priv struct Resolution {
 
 ///|
 priv struct Trace {
-  stage : String
+  stage : StepKind
+  session : @collect.Session
+  mut expired : Bool
   mut command : Array[String]
   mut exit : Int32?
   log : StringBuilder
@@ -31,15 +33,12 @@ async fn Trace::exec(
   let args = command.argv()
   self.command = args
   self.exit = None
-  self.log.write_string("$ " + args.join(" ") + "\n")
-  let r = command.run(ms)
+  let r = self.session.run(command, ms)
   self.exit = Some(r.exit_code)
   let text = r.stdout_text()
-  self.log.write_string(
-    "[stdout]\n" + text + "\n[stderr]\n" + r.stderr_text() + "\n",
-  )
   if r.expired() {
-    fail("Timeout during " + self.stage)
+    self.expired = true
+    fail("Timeout during " + self.stage.key())
   }
   if r.truncated {
     fail("Truncated command output")
@@ -123,36 +122,4 @@ async fn Resolution::dependencies(
   }
   self.graphs[key] = deps
   deps
-}
-
-///|
-/// Decode moon tree failures without changing the raw command log. Match a
-/// complete member path so m1 cannot accidentally identify m11.
-fn workspace_diagnosis(
-  raw : String,
-  members : Array[Archive],
-) -> (String, FailureReason?) {
-  let parsed = @json.parse(raw) catch { _ => Json::null() }
-  let message = match parsed {
-    { "status": "failure", "error": String(error), .. } => error
-    _ => raw
-  }
-  for i, archive in members {
-    let dir = "/work/m\{i}"
-    if message.contains(dir + "/moon.mod`") ||
-      message.contains(dir + "/moon.mod.json`") ||
-      message.contains("`moon.mod.json` at '" + dir + "'") {
-      let role = if i == 0 { "目标" } else { "依赖" }
-      let code = if message.contains("is no longer supported") {
-        "unsupported_manifest"
-      } else {
-        "manifest_error"
-      }
-      return (
-        role + " " + archive.spec() + " · " + message,
-        Some(cause(code, subject=archive.spec())),
-      )
-    }
-  }
-  (message, None)
 }

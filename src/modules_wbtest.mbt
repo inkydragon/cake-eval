@@ -1,53 +1,4 @@
 ///|
-test "separate unsupported backends, infrastructure errors and compiler diagnostics" {
-  let diagnostic = "Package 'x' does not support target backend 'wasm-gc'. Supported backends: [native, wasm]"
-  let target = assess(
-    "build",
-    1,
-    "",
-    "Error: failed to run build\n" + diagnostic,
-    false,
-    15000,
-  )
-  assert_eq(target.outcome, "unsupported_backend")
-  assert_eq(target.diagnosis, diagnostic)
-  assert_eq(
-    assess("build", 1, "", "bwrap: unavailable", false, 15000).outcome,
-    "environment_error",
-  )
-  for
-    key in [
-      "unsupported_backend", "environment_error", "resolution_error", "workspace_error",
-    ] {
-    assert_eq(category(key), "failed")
-  }
-}
-
-///|
-async test "test timeout retains build evidence and the next target runs" {
-  let dir = @fs.tmpdir(prefix="cake-eval-timeout")
-  defer @fs.remove(dir, recursive=true)
-  @fs.mkdir(dir + "/logs")
-  let script = dir + "/moon"
-  @fs.write_text(
-    script,
-    (
-      #|#!/bin/sh
-      #|if [ "$1" = test ]; then echo 'starting tests'; sleep 3; fi
-    ),
-    permission=0o755,
-  )
-  let slow = evaluate(script, local_target(dir), dir, 0, budget_ms=300)
-  assert_eq(slow.outcome, "timeout")
-  assert_eq(slow.stages[0].status, "passed")
-  assert_true(
-    @fs.read_text(dir + "/logs/0-test.log").contains("starting tests"),
-  )
-  let next = evaluate("/bin/true", local_target(dir), dir, 1)
-  assert_eq(next.outcome, "unknown")
-}
-
-///|
 async test "an interruption after resolution preserves the replayable graph" {
   let dir = @fs.tmpdir(prefix="cake-eval-lock")
   defer @fs.remove(dir, recursive=true)
@@ -72,14 +23,19 @@ async test "an interruption after resolution preserves the replayable graph" {
   let mut partial = row
   let mut saved = row
   ignore(
-    resolver.evaluate_entry(row, dir, 0, work, item => {
-      if item.failure == Some("dependencies") {
-        partial = item
-      } else {
-        saved = item
-        fail("stop before fetch")
-      }
-    }),
+    resolver.evaluate_entry(
+      row,
+      work,
+      item => {
+        if item.failure == Some("dependencies") {
+          partial = item
+        } else {
+          saved = item
+          fail("stop before fetch")
+        }
+      },
+      meter=meter_for(work.directory(), true),
+    ),
   ) catch {
     _ => ()
   }
@@ -92,46 +48,4 @@ async test "an interruption after resolution preserves the replayable graph" {
   assert_true(saved.tools == bootstrap)
   assert_true(saved.failure is None)
   assert_false(@fs.exists(dir + "/logs/0-fetch.log"))
-}
-
-///|
-test "selected packages can collectively reject wasm-gc" {
-  let msg = "Selected package(s) do not support target backend 'wasm-gc': a/b ([js]), a/b/c ([native])"
-  let result = assess(
-    "build",
-    1,
-    "",
-    "Error: failed to run build\n    " + msg,
-    false,
-    1000,
-  )
-  assert_eq(result.outcome, "unsupported_backend")
-  assert_eq(result.diagnosis, msg)
-}
-
-///|
-test "moon tree manifest failures identify the locked member and retain evidence" {
-  let members = Array::make(12, community[0])
-  members[11] = community[1]
-  let raw =
-    #|{"status":"failure","error":"failed to load `/work/m11/moon.mod`: `exclude` is no longer supported"}
-  assert_eq(
-    workspace_diagnosis(raw, members).0,
-    "依赖 Milky2018/xml@0.6.1 · failed to load `/work/m11/moon.mod`: `exclude` is no longer supported",
-  )
-  assert_true(
-    workspace_diagnosis(raw, members).1 ==
-    Some(cause("unsupported_manifest", subject="Milky2018/xml@0.6.1")),
-  )
-  let old = "`moon.mod.json` at '/work/m0' is no longer supported."
-  assert_eq(
-    workspace_diagnosis(old, members).0,
-    "目标 moonbit-community/prettyprinter@0.4.12 · " + old,
-  )
-  let unknown = "failed to load `/work/m12/moon.mod`"
-  assert_eq(workspace_diagnosis(unknown, members).0, unknown)
-  assert_eq(
-    workspace_diagnosis("Timeout during workspace", members).0,
-    "Timeout during workspace",
-  )
 }

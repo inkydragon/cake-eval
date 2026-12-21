@@ -1,20 +1,4 @@
 ///|
-/// Target budgets in milliseconds and bytes, independent of command caps.
-#derive(@json.FromJson, Eq)
-pub struct TargetLimits {
-  timeout_ms : Int32
-  disk_bytes : Int64
-}
-
-///|
-pub impl @json.ToJson for TargetLimits with fn to_json(self) {
-  {
-    "timeout_ms": self.timeout_ms,
-    "disk_bytes": byte_count(Some(self.disk_bytes)),
-  }
-}
-
-///|
 fn default_limits() -> TargetLimits {
   { timeout_ms: @runner.TARGET_MS, disk_bytes: @runner.TARGET_BYTES, }
 }
@@ -43,7 +27,12 @@ pub fn target_limits(
 priv struct Meter {
   dir : String
   external : Bool
-  stages : Array[Stage]
+  stages : Array[@model.Observation]
+  session : @collect.Session
+  mut members : Array[String]
+  mut version : String?
+  mut name : String
+  mut path : String
   mut limits : TargetLimits
   mut previous : Int64?
   mut peak : Int64?
@@ -53,9 +42,22 @@ priv struct Meter {
 fn meter_for(
   dir : String,
   external : Bool,
+  evidence~ : String = "",
   limits~ : TargetLimits = default_limits(),
 ) -> Meter {
-  { dir, external, stages: [], limits, previous: None, peak: None, }
+  {
+    dir,
+    external,
+    session: @collect.session(evidence),
+    members: [],
+    version: None,
+    name: "",
+    path: "",
+    stages: [],
+    limits,
+    previous: None,
+    peak: None,
+  }
 }
 
 ///|

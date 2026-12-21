@@ -26,18 +26,13 @@ async fn download(archive : Archive, trace? : Trace) -> Bytes {
     ARCHIVE_BYTES.to_string(),
     "https://download.mooncakes.io/user/\{archive.name}/\{archive.version}.zip",
   ])
-  let result = command.run(95000, limit=ARCHIVE_BYTES)
-  if trace is Some(t) {
-    let args = command.argv()
-    t.command = args
-    t.exit = Some(result.exit_code)
-    t.log.write_string(
-      "$ " +
-      args.join(" ") +
-      "\nexit \{result.exit_code}, \{result.stdout.length()} bytes\n" +
-      result.stderr_text() +
-      "\n",
-    )
+  let result = if trace is Some(t) {
+    t.session.run(command, 95000, archive_limit=ARCHIVE_BYTES)
+  } else {
+    command.run(95000, limit=ARCHIVE_BYTES)
+  }
+  if trace is Some(t) && result.expired() {
+    t.expired = true
   }
   check_success(result, "Download " + archive.name)
   result.stdout
@@ -49,17 +44,13 @@ async fn verify(archive : Archive, path : String, trace? : Trace) -> Unit {
     fail("Expected file: " + path)
   }
   let command = ["/usr/bin/sha256sum", "--", path]
-  let sum = @runner.host(command).run(5000)
-  if trace is Some(t) {
-    t.command = command
-    t.exit = Some(sum.exit_code)
-    t.log.write_string(
-      "$ " +
-      t.command.join(" ") +
-      "\nexit \{sum.exit_code}\n" +
-      sum.stdout_text() +
-      sum.stderr_text(),
-    )
+  let sum = if trace is Some(t) {
+    t.session.run(@runner.host(command), 5000)
+  } else {
+    @runner.host(command).run(5000)
+  }
+  if trace is Some(t) && sum.expired() {
+    t.expired = true
   }
   guard sum.exit_code == 0 else { fail(sum.stderr_text()) }
   guard sum.stdout_text().has_prefix(archive.checksum + " ") else {

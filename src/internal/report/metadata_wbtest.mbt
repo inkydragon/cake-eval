@@ -6,7 +6,7 @@ async test "exporter version matches the MoonBit manifest" {
 
 ///|
 test "metadata separates the exporter version from missing historical evidence" {
-  let run = decode(
+  let run = view_fixture(
     (
       #|{"source":"community","backend":"wasm-gc","started_ms":"5","toolchain":"moon","packages":[]}
     ),

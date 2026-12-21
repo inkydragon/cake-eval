@@ -24,7 +24,7 @@ test "redact paths and reject secrets, binary data and host wrappers" {
 ///|
 async test "public projections omit commands, paths and unapproved log links" {
   let r = redactor(@fs.realpath("."))
-  let run = decode(
+  let run = view_fixture(
     (
       #|{"source":"community","toolchain":"token=bad","backend":"wasm-gc","started_ms":"1","packages":[{"name":"x","outcome":"build_error","path":"/home/foreign/x","stages":[{"name":"build","status":"failed","command":["--setenv","secret"],"diagnosis":"password=secret","log":"logs/secret.log"}]}]}
     ),

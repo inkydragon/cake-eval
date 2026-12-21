@@ -25,7 +25,7 @@ test "relative log paths encode fragment and query delimiters" {
 
 ///|
 test "budget hints keep cache states and failure causes separate" {
-  let run = decode(
+  let run = view_fixture(
     (
       #|{"source":"mixed","backend":"wasm-gc","started_ms":"0","toolchain":"moon","community_ms":11000,"cache_state":"warm",
       #| "packages":[{"synthetic":false,"name":"lib<a>","path":"src","outcome":"passed",
@@ -44,7 +44,7 @@ test "budget hints keep cache states and failure causes separate" {
 
 ///|
 test "summaries distinguish module failures from test counts and exclude fixtures" {
-  let run = decode(
+  let run = view_fixture(
     (
       #|{"source":"mixed","backend":"wasm-gc","started_ms":"0","toolchain":"moon","packages":[
       #|{"synthetic":false,"name":"a","path":"a","outcome":"execution_error","stages":[],"tests":{"total":3,"passed":2,"skipped":1,"failed":0}},
@@ -66,46 +66,17 @@ test "summaries distinguish module failures from test counts and exclude fixture
 }
 
 ///|
-test "only preparation stages participate in the installation summary" {
-  let run = decode(
-    (
-      #|{"source":"community","backend":"wasm-gc","started_ms":"0","toolchain":"moon","packages":[
-      #|{"synthetic":false,"name":"a","path":"a","outcome":"failed","stages":[]}]}
+fn view_fixture(text : String) -> Run raise {
+  @json.from_json(
+    @json.parse(text).transform(
+      Replacer((_, v) => if v is Null { None } else { Some(v) }),
     ),
   )
-  fn not_run(name : String) -> Stage {
-    {
-      name,
-      status: "not_run",
-      command: [],
-      elapsed_ms: None,
-      reason: None,
-      prebuild: None,
-      prebuild_ms: None,
-      exit_code: None,
-      diagnosis: "",
-      log: None,
-    }
-  }
-  let installed = { ..not_run("install"), status: "passed", }
-  let cleanup = { ..not_run("cleanup"), status: "failed", }
-  let pkg = { ..run.packages[0], stages: [installed, cleanup], }
-  assert_eq(install_step(pkg, run), flow_step("install", "passed", "通过"))
-  for
-    name in [
-      "resolve", "dependencies", "fetch", "install", "workspace", "acquire",
-    ] {
-    let failure = { ..not_run(name), status: "failed", }
-    assert_eq(
-      install_step({ ..pkg, stages: [cleanup, failure], }, run),
-      flow_step(name, "failed", "失败"),
-    )
-  }
 }
 
 ///|
 test "report separates limits, unsupported backends and environment errors" {
-  let run = decode(
+  let run = view_fixture(
     (
       #|{"source":"community","backend":"wasm-gc","started_ms":"0","toolchain":"moon","packages":[
       #|{"name":"a","path":"a","outcome":"target_disk_limit","stages":[]},
@@ -138,7 +109,7 @@ test "labels cover acquisition and execution outcomes" {
 
 ///|
 test "public rows keep original totals, hide successful names and align anchors" {
-  let run = decode(
+  let run = view_fixture(
     (
       #|{"source":"community","toolchain":"tool","backend":"wasm-gc","started_ms":"0","packages":[
       #|{"name":"ok-hidden","path":"x","synthetic":false,"outcome":"passed","stages":[{"name":"build","elapsed_ms":5000,"command":[],"diagnosis":"","status":"passed"}]},
@@ -165,9 +136,9 @@ test "public rows keep original totals, hide successful names and align anchors"
 
 ///|
 test "nested prebuild shares the parent log and does not add to elapsed time" {
-  let run = decode(
+  let run = view_fixture(
     (
-      #|{"source":"community","backend":"wasm-gc","started_ms":"0","toolchain":"moon","packages":[{"name":"a","path":"a","outcome":"build_error","stages":[{"name":"build","status":"failed","command":[],"diagnosis":"missing","elapsed_ms":500,"prebuild_ms":50,"prebuild":{"status":"failed"}}]}]}
+      #|{"source":"community","backend":"wasm-gc","started_ms":"0","toolchain":"moon","packages":[{"name":"a","path":"a","outcome":"build_error","stages":[{"name":"build","status":"failed","command":[],"diagnosis":"missing","elapsed_ms":500,"steps":[{"name":"prebuild","status":"failed","diagnosis":"","command":[],"elapsed_ms":50,"reason":{"code":"missing_tool"}}]}]}]}
     ),
   )
   let p = run.packages[0]
@@ -178,7 +149,7 @@ test "nested prebuild shares the parent log and does not add to elapsed time" {
 
 ///|
 test "group failures by cause across commands without changing outcomes" {
-  let run = decode(
+  let run = view_fixture(
     (
       #|{"source":"community","backend":"wasm-gc","started_ms":"0","toolchain":"moon","packages":[
       #|{"name":"a","path":"a","outcome":"build_error","stages":[{"name":"build","status":"failed","command":[],"diagnosis":"missing","reason":{"code":"missing_tool","subject":"<node>"}}]},

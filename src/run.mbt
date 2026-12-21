@@ -41,10 +41,74 @@ async fn execute(
   paths~ : Array[String],
 ) -> Run {
   let moon = @fs.realpath(toolchain)
-  let toolchain = @runner.version(moon)
+  let probes = @environment.probe(moon)
+  let environment = @environment.parse(
+    probes,
+    batch.limits,
+    batch.limit,
+    batch.deadline.map(_ => @runner.RUN_MS),
+  )
+  let toolchain = environment.toolchain
+  let rows = if input is Modules(file, _, _) {
+    read_modules(@fs.read_text(file))
+  } else {
+    []
+  }
+  let modules = if input is Mvp(_) {
+    community.map(a => a.spec())
+  } else {
+    rows.map(r => r.requested)
+  }
+  let plan = @plan.schedule(
+    modules,
+    input is (Modules(_, _, true) | Mvp(_) | Controlled),
+    paths,
+  )
+  @store.put(batch.out + "/plan.json", plan)
+  @store.put(batch.out + "/environment.json", environment)
+  @store.put(batch.out + "/raw/environment/probes.json", probes)
+  if input is Mvp(_) {
+    @store.put(
+      batch.out + "/raw/environment/archives.json",
+      [..community, ..bootstrap],
+    )
+  }
+
   @fs.mkdir(out + "/logs", recursive=true, allow_existing=true)
   let started_ms = @env.now().to_string()
   let start = @bench.monotonic_clock_start()
+  let header : Run = {
+    format: 2,
+    environment: Some(environment),
+    analyzer_version: Some(@report.VERSION),
+    cake_eval_version: Some(@report.VERSION),
+    termination: batch.stop,
+    source: if input is Modules(_, _, false) {
+      "community"
+    } else if input is Mvp(_) || input is Modules(_, _, true) {
+      "mixed"
+    } else {
+      "controlled"
+    },
+    toolchain,
+    backend: "wasm-gc",
+    started_ms,
+    elapsed_ms: None,
+    preparation_ms: None,
+    archive_ms: None,
+    unpack_ms: None,
+    bootstrap_ms: None,
+    community_ms: None,
+    cache_state: None,
+    packages: [],
+  }
+  let manifest : @model.Manifest = {
+    format: 1,
+    header,
+    expected: plan.targets.length(),
+    finished: false,
+  }
+  @store.put(batch.out + "/raw/manifest.json", manifest)
   let packages = []
   fn record(pkg : Package) {
     packages.push(pkg)
@@ -53,9 +117,9 @@ async fn execute(
   let mut prepared : Prepared? = None
   let mut community_ms = None
   let mut cache_state = None
-  if input is Modules(file, cache, _) {
+  if input is Modules(_, cache, _) {
     let begin = @bench.monotonic_clock_start()
-    run_modules(moon, toolchain, file, cache, out, record, batch)
+    run_modules(moon, toolchain, rows, cache, out, record, batch)
     community_ms = Some(@runner.elapsed_ms(begin))
   }
   if input is Mvp(cache) {
@@ -72,7 +136,7 @@ async fn execute(
       }
       record(
         batch.target(target.name, work.directory(), meter => {
-          evaluate(moon, target, out, packages.length(), meter~)
+          evaluate(moon, target, meter~)
         }),
       )
     }
@@ -90,9 +154,7 @@ async fn execute(
         batch.target(
           scenario + "-error",
           dir,
-          meter => {
-            registry_probe(moon, scenario, out, packages.length(), dir, meter)
-          },
+          meter => registry_probe(moon, scenario, dir, meter),
           synthetic=true,
         ),
       )
@@ -107,25 +169,15 @@ async fn execute(
       batch.target(
         target.name,
         path,
-        meter => evaluate(moon, target, out, packages.length(), meter~),
+        meter => evaluate(moon, target, meter~),
         synthetic=true,
         scope="package",
       ),
     )
   }
-  let run : Run = {
-    cake_eval_version: Some(@report.VERSION),
+  let final_header : Run = {
+    ..header,
     termination: batch.stop,
-    source: if input is Modules(_, _, false) {
-      "community"
-    } else if input is Mvp(_) || input is Modules(_, _, true) {
-      "mixed"
-    } else {
-      "controlled"
-    },
-    toolchain,
-    backend: "wasm-gc",
-    started_ms,
     elapsed_ms: Some(@runner.elapsed_ms(start)),
     preparation_ms: prepared.map(s => s.preparation_ms),
     archive_ms: prepared.map(s => s.archive_ms),
@@ -133,12 +185,16 @@ async fn execute(
     bootstrap_ms: prepared.map(s => s.bootstrap_ms),
     community_ms,
     cache_state,
-    packages,
+    packages: [],
   }
-  @fs.write_text(
-    out + "/results.json",
-    @json.ToJson::to_json(run).stringify(indent=2) + "\n",
-  )
+
+  @store.put(batch.out + "/raw/manifest.json", {
+    ..manifest,
+    header: final_header,
+    finished: true,
+  })
+  let run = { ..final_header, packages, }
+  @store.put(out + "/results.json", run)
   run
 }
 
@@ -153,8 +209,10 @@ async fn publish(stage : String, out : String) -> Unit {
     fail("Invalid log directory")
   }
   let files = @fs.readdir(stage + "/logs").map(name => "logs/" + name)
-  if @fs.exists(stage + "/modules.lock.json") {
-    files.push("modules.lock.json")
+  @fs.mkdir(out + "/analysis", allow_existing=true)
+  @store.require_dir(out + "/analysis")
+  for file in @fs.readdir(stage + "/analysis") {
+    files.push("analysis/" + file)
   }
   files.push("results.json")
   files.push("index.html")
@@ -166,6 +224,7 @@ async fn publish(stage : String, out : String) -> Unit {
   }
   let backup = stage + "/backup/"
   @fs.mkdir(backup + "logs", recursive=true)
+  @fs.mkdir(backup + "analysis")
   let saved = []
   let published = []
   try {

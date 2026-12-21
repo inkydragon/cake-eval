@@ -5,11 +5,99 @@ async fn sample(root : String) -> String {
   @fs.write_text(
     src + "/results.json",
     (
-      #|{"source":"community","toolchain":"moon","backend":"wasm-gc","started_ms":"7","packages":[
-      #|{"synthetic":false,"name":"hidden-ok","path":"ok","outcome":"passed","stages":[]},
-      #|{"synthetic":false,"name":"module","path":"m","outcome":"failed","stages":[
-      #|{"name":"build","command":[],"diagnosis":"","status":"passed","log":"logs/build.log"},
-      #|{"name":"test","command":[],"diagnosis":"<error>","status":"failed","log":"logs/test.log"}]}]}
+      #|{
+      #|  "source": "community",
+      #|  "toolchain": "moon",
+      #|  "backend": "wasm-gc",
+      #|  "started_ms": "7",
+      #|  "packages": [
+      #|    {
+      #|      "synthetic": false,
+      #|      "name": "hidden-ok",
+      #|      "path": "ok",
+      #|      "outcome": "passed",
+      #|      "stages": [
+      #|        {
+      #|          "name": "install",
+      #|          "status": "not_run",
+      #|          "record": {
+      #|            "command": [],
+      #|            "diagnosis": "",
+      #|            "truncated": false
+      #|          },
+      #|          "steps": [],
+      #|          "actions": []
+      #|        },
+      #|        {
+      #|          "name": "build",
+      #|          "status": "not_run",
+      #|          "record": {
+      #|            "command": [],
+      #|            "diagnosis": "",
+      #|            "truncated": false
+      #|          },
+      #|          "steps": [],
+      #|          "actions": []
+      #|        },
+      #|        {
+      #|          "name": "test",
+      #|          "status": "not_run",
+      #|          "record": {
+      #|            "command": [],
+      #|            "diagnosis": "",
+      #|            "truncated": false
+      #|          },
+      #|          "steps": [],
+      #|          "actions": []
+      #|        }
+      #|      ]
+      #|    },
+      #|    {
+      #|      "synthetic": false,
+      #|      "name": "module",
+      #|      "path": "m",
+      #|      "outcome": "execution_error",
+      #|      "stages": [
+      #|        {
+      #|          "name": "install",
+      #|          "status": "not_run",
+      #|          "record": {
+      #|            "command": [],
+      #|            "diagnosis": "",
+      #|            "truncated": false
+      #|          },
+      #|          "steps": [],
+      #|          "actions": []
+      #|        },
+      #|        {
+      #|          "name": "build",
+      #|          "status": "passed",
+      #|          "record": {
+      #|            "command": [],
+      #|            "diagnosis": "",
+      #|            "log": "logs/build.log",
+      #|            "truncated": false
+      #|          },
+      #|          "steps": [],
+      #|          "actions": []
+      #|        },
+      #|        {
+      #|          "name": "test",
+      #|          "status": "failed",
+      #|          "record": {
+      #|            "command": [],
+      #|            "diagnosis": "<error>",
+      #|            "log": "logs/test.log",
+      #|            "truncated": false
+      #|          },
+      #|          "steps": [],
+      #|          "actions": []
+      #|        }
+      #|      ]
+      #|    }
+      #|  ],
+      #|  "format": 2
+      #|}
     ),
   )
   @fs.write_text(src + "/logs/build.log", "build")
@@ -34,7 +122,7 @@ async test "export with site symlink, filtering, collision and replacement" {
   assert_eq(meta.logs.bytes, 4.0)
   let html = @fs.read_text(dir + "/index.html")
   assert_true(html.contains("demo · 评测报告"))
-  assert_true(html.contains("&lt;error&gt;") && html.contains("logs/1-1.log"))
+  assert_true(html.contains("&lt;error&gt;") && html.contains("logs/1-2.log"))
   assert_false(html.contains("hidden-ok"))
   assert_true(
     (Some(export_report(src, out~, name="demo")) catch { _ => None }) is None,
@@ -114,7 +202,56 @@ async test "an all-successful report has statistics but no details or logs" {
   @fs.write_text(
     src + "/results.json",
     (
-      #|{"source":"community","backend":"wasm-gc","toolchain":"moon","started_ms":"10","packages":[{"name":"hidden-module","path":"hidden-path","synthetic":false,"outcome":"passed","stages":[]}]}
+      #|{
+      #|  "source": "community",
+      #|  "backend": "wasm-gc",
+      #|  "toolchain": "moon",
+      #|  "started_ms": "10",
+      #|  "packages": [
+      #|    {
+      #|      "name": "hidden-module",
+      #|      "path": "hidden-path",
+      #|      "synthetic": false,
+      #|      "outcome": "passed",
+      #|      "stages": [
+      #|        {
+      #|          "name": "install",
+      #|          "status": "not_run",
+      #|          "record": {
+      #|            "command": [],
+      #|            "diagnosis": "",
+      #|            "truncated": false
+      #|          },
+      #|          "steps": [],
+      #|          "actions": []
+      #|        },
+      #|        {
+      #|          "name": "build",
+      #|          "status": "not_run",
+      #|          "record": {
+      #|            "command": [],
+      #|            "diagnosis": "",
+      #|            "truncated": false
+      #|          },
+      #|          "steps": [],
+      #|          "actions": []
+      #|        },
+      #|        {
+      #|          "name": "test",
+      #|          "status": "not_run",
+      #|          "record": {
+      #|            "command": [],
+      #|            "diagnosis": "",
+      #|            "truncated": false
+      #|          },
+      #|          "steps": [],
+      #|          "actions": []
+      #|        }
+      #|      ]
+      #|    }
+      #|  ],
+      #|  "format": 2
+      #|}
     ),
   )
   let id = export_report(src, out=root + "/site", name="passed", logs="all")

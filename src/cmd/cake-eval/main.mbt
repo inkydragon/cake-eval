@@ -197,7 +197,7 @@ async fn cli() -> Unit {
           None if pkg.synthetic == Some(false) => pkg.path
           None => pkg.name
         }
-        println("\{tag}\{selected}  \{pkg.outcome}")
+        println("\{tag}\{selected}  \{pkg.outcome.key()}")
       },
     )
     if run.termination is Some(reason) {

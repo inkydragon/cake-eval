@@ -17,8 +17,7 @@ priv struct Stage {
   command : Array[String]
   elapsed_ms : Int32?
   reason : FailureReason?
-  prebuild : Prebuild?
-  prebuild_ms : Int32?
+  steps : Array[Stage]?
   exit_code : Int32?
   diagnosis : String
   log : String?
@@ -59,17 +58,91 @@ priv struct Run {
 }
 
 ///|
-fn decode(text : String) -> Run raise {
-  // Derived FromJson expects absent optional fields for None.
-  let data = @json.parse(text).transform(
-    Replacer((_, v) => {
-      match v {
-        Null => None
-        _ => Some(v)
-      }
+fn project(
+  name : String,
+  status : @model.Status,
+  r : @model.ExecutionRecord,
+  reason : @model.FailureReason?,
+  tasks : Array[@model.Action],
+  steps? : Array[Stage],
+) -> Stage {
+  let lines = tasks.map(a => a.raw_id + " · " + label(a.status.key()))
+  let diagnosis = if lines.is_empty() {
+    r.diagnosis
+  } else {
+    r.diagnosis + "\n" + lines.join("\n")
+  }
+  {
+    name,
+    status: status.key(),
+    command: r.command,
+    diagnosis,
+    log: r.log,
+    exit_code: r.exit_code,
+    elapsed_ms: r.elapsed_ms,
+    reason: reason.map(f => {
+      code: f.code.key(),
+      subject: if f.subject is None {
+        f.package_name
+      } else {
+        f.subject
+      },
     }),
+    steps,
+  }
+}
+
+///|
+fn decode(text : String) -> Run raise {
+  let run = @model.read_run(text)
+  let packages : Array[Package] = run.packages.map(p => {
+    let stages = p.stages.map(s => {
+      project(
+        s.name.key(),
+        s.status,
+        s.record,
+        s.reason,
+        s.actions,
+        steps=s.steps.map(t => {
+          project(t.name.key(), t.status, t.record, t.reason, t.actions)
+        }),
+      )
+    })
+    if p.termination is Some({ stage: None, detail, .. }) {
+      stages.push(
+        project(
+          "resources",
+          Failed,
+          { ..@model.empty_record(), diagnosis: detail, },
+          None,
+          [],
+        ),
+      )
+    }
+    {
+      name: p.name,
+      path: p.path,
+      synthetic: p.synthetic,
+      scope: p.scope,
+      version: p.version,
+      outcome: p.outcome.key(),
+      limits: p.limits.map(l => {
+        timeout_ms: l.timeout_ms,
+        disk_bytes: l.disk_bytes.to_double(),
+      }),
+      stages,
+      tests: p.tests.map(c => {
+        passed: c.passed,
+        failed: c.failed,
+        skipped: c.skipped,
+        unsupported: c.unsupported,
+      }),
+    }
+  })
+  let header : Run = @json.from_json(
+    @json.ToJson::to_json({ ..run, packages: [], }),
   )
-  @json.from_json(data)
+  { ..header, packages, }
 }
 
 ///|
@@ -119,12 +192,6 @@ fn Package::elapsed(self : Package) -> Int32? {
     }
   }
   total
-}
-
-///|
-#derive(@json.FromJson)
-priv struct Prebuild {
-  status : String
 }
 
 ///|

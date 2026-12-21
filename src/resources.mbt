@@ -8,6 +8,9 @@ priv struct Batch {
   baseline : Int64
   log : String
   mut stop : String?
+  out : String
+  stage : String
+  mut next : Int32
 }
 
 ///|
@@ -29,6 +32,9 @@ async fn start_batch(
   deadline : @runner.Budget?,
   limits~ : TargetLimits = default_limits(),
 ) -> Batch {
+  @store.initialize(out)
+  @fs.mkdir(stage + "/analysis")
+  @fs.mkdir(stage + "/logs", allow_existing=true)
   let log = out + "/run.log"
   if @fs.exists(log) {
     guard @fs.kind(log, follow_symlink=false) == Regular else {
@@ -37,7 +43,7 @@ async fn start_batch(
   } else {
     @fs.write_text(log, "", create_mode=CreateNew)
   }
-  let roots = [stage, log, ..paths]
+  let roots = [stage, log, out + "/raw", ..paths]
   match input {
     Modules(_, cache, _) | Mvp(cache) => {
       guard !cache.trim().is_empty() else { fail("Empty cache path") }
@@ -54,6 +60,9 @@ async fn start_batch(
   }
   let batch : Batch = {
     log,
+    out,
+    stage,
+    next: 0,
     roots,
     deadline,
     limits,
@@ -105,92 +114,39 @@ async fn Batch::check_disk(self : Batch, meter : Meter) -> String? {
 }
 
 ///|
-fn interrupted(
-  name : String,
-  scope : String,
-  synthetic : Bool,
-  reason : String,
-  elapsed : Int32,
-  stages : Array[Stage],
-  result : Package?,
-) -> Package {
-  let code = reason.split(" ").collect()[0].to_owned()
-  let (display, version) = if !synthetic &&
-    name.split_once("@") is Some((module_name, ver)) {
-    (module_name.to_owned(), Some(ver.to_owned()))
-  } else {
-    (name, None)
-  }
-  // A final disk snapshot can interrupt an already completed target.
-  let evidence = match result {
-    Some(pkg) => pkg.stages
-    None => stages
-  }
-  let mut remaining = elapsed
-  for stage in evidence {
-    remaining = (remaining - stage.elapsed_ms.unwrap_or(0)).max(0)
-  }
-  if evidence.last() is Some({ status: "running", .. } as active) {
-    evidence[evidence.length() - 1] = {
-      ..active,
-      status: "failed",
-      reason: Some(cause(code)),
-      diagnosis: reason,
-      elapsed_ms: Some(remaining),
-    }
-    if active.name != "build" && active.name != "test" {
-      evidence.push(not_run("build"))
-    }
-    if active.name != "test" {
-      evidence.push(not_run("test"))
-    }
-  } else {
-    evidence.push({
-      ..not_run("resources"),
-      status: "failed",
-      reason: Some(cause(code)),
-      diagnosis: reason,
-      elapsed_ms: Some(remaining),
-    })
-  }
-  if result is Some(pkg) {
-    return { ..pkg, outcome: code, stages: evidence, }
-  }
-  {
-    name: display,
-    path: name,
-    scope: Some(scope),
-    synthetic: Some(synthetic),
-    version,
-    limits: None,
-    disk_peak_bytes: None,
-    tests: None,
-    outcome: code,
-    stages: evidence,
-  }
-}
-
-///|
 /// The enclosing timeout cancels even a blocked fetch or a parallel task
 /// group. A final snapshot catches short commands between monitor samples.
 async fn Batch::target(
   self : Batch,
   name : String,
   dir : String,
-  action : async (Meter) -> Package,
+  action : async (Meter) -> Unit,
   external~ : Bool = false,
   synthetic~ : Bool = false,
   scope~ : String = "module",
 ) -> Package {
+  let id = self.next
+  self.next += 1
+  let target : @plan.Target = { id, request: name, synthetic, scope, }
+  let evidence = @store.begin(self.out, id, target)
   let start = @bench.monotonic_clock_start()
   let left = self.deadline
     .map(d => d.remaining())
     .unwrap_or(self.limits.timeout_ms + 1)
   let ms = left.min(self.limits.timeout_ms)
   let mut stopped : String? = None
-  let meter = meter_for(dir, external, limits={ ..self.limits, timeout_ms: ms, })
+  let meter = meter_for(dir, external, evidence~, limits={
+    ..self.limits,
+    timeout_ms: ms,
+  })
   let stages = meter.stages
-  let mut result : Package? = None
+  meter.name = name
+  meter.path = name
+  if !synthetic && name.split_once("@") is Some((base, ver)) {
+    meter.name = base.to_owned()
+    meter.version = Some(ver.to_owned())
+  }
+  let mut termination : Termination? = None
   let completed = if ms <= 0 {
     None
   } else {
@@ -208,7 +164,7 @@ async fn Batch::target(
               }
             }
           })
-          result = Some(action(meter))
+          action(meter)
         }
         if stopped is None {
           stopped = self.check_disk(meter)
@@ -225,9 +181,6 @@ async fn Batch::target(
       },
     )
   }
-  fn measured(pkg : Package) -> Package {
-    { ..pkg, limits: Some(meter.limits), disk_peak_bytes: meter.peak, }
-  }
   if stopped is Some(reason) {
     let elapsed = @runner.elapsed_ms(start)
     let detail = "\{reason} target=\{name} elapsed_ms=\{elapsed}"
@@ -236,25 +189,73 @@ async fn Batch::target(
     } else {
       self.write("STOP " + detail)
     }
-    if stages.last() is Some({ status, disk_bytes: None, .. }) &&
-      status != "not_run" {
-      // Preserve the interruption even when the workspace is no longer readable.
+
+    let code : Outcome = if reason.has_prefix("run_disk_limit") {
+      RunDiskLimit
+    } else if reason.has_prefix("target_disk_limit") {
+      TargetDiskLimit
+    } else if reason.has_prefix("run_timeout") {
+      RunTimeout
+    } else {
+      TargetTimeout
+    }
+    let active = if stages.last() is Some({ elapsed_ms: None, .. } as o) {
+      let used = stages.fold(init=0, fn(n, r) { n + r.elapsed_ms.unwrap_or(0) })
+      stages[stages.length() - 1] = {
+        ..o,
+        end: meter.session.position(),
+        elapsed_ms: Some((elapsed - used).max(0)),
+      }
       meter.snapshot() catch {
         _ => ()
       }
+      Some(o.stage)
+    } else {
+      None
     }
-    return measured(
-      interrupted(name, scope, synthetic, detail, elapsed, stages, result),
-    )
+    termination = Some({
+      code,
+      stage: active,
+      detail,
+      limit: Some(
+        match code {
+          RunDiskLimit => self.limit
+          TargetDiskLimit => self.limits.disk_bytes
+          RunTimeout => @runner.RUN_MS.to_int64()
+          _ => self.limits.timeout_ms.to_int64()
+        },
+      ),
+      observed: if code == TargetDiskLimit {
+        meter.peak
+      } else if code == RunDiskLimit {
+        None
+      } else {
+        Some(elapsed.to_int64())
+      },
+    })
   }
-  let pkg = measured(result.unwrap())
-  if pkg.outcome == "timeout" {
-    let stage = pkg.stages
-      .filter(s => s.status == "failed")
-      .map(s => s.name)
+  let raw : @model.RawTarget = {
+    id,
+    name: meter.name,
+    path: meter.path,
+    version: meter.version,
+    members: meter.members,
+    synthetic,
+    scope,
+    limits: meter.limits,
+    disk_peak_bytes: meter.peak,
+    observations: stages,
+    termination,
+  }
+  @store.put(evidence + "/complete.json", raw)
+  let pkg = materialize(self.out, self.stage, id).unwrap()
+  if pkg.outcome == Timeout {
+    let stage = stages
+      .filter(s => s.timed_out)
+      .map(s => s.stage.key())
       .join(",")
     self.write("STOP command_timeout target=\{name} stage=\{stage}")
   }
-  self.write("RESULT target=\{name} outcome=\{pkg.outcome}")
+  self.write("RESULT target=\{name} outcome=\{pkg.outcome.key()}")
   pkg
 }

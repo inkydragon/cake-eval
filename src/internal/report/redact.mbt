@@ -125,18 +125,24 @@ fn Redactor::target(self : Redactor, p : Package) -> Package {
     path: self.field(p.path),
     outcome: self.field(p.outcome),
     scope: p.scope.map(s => self.field(s)),
-    stages: p.stages.map(s => {
-      ..s,
-      name: self.field(s.name),
-      status: self.field(s.status),
-      reason: s.reason.map(r => {
-        code: self.field(r.code),
-        subject: r.subject.map(v => self.field(v)),
-      }),
-      command: [],
-      diagnosis: self.field(s.diagnosis),
-      log: None,
+    stages: p.stages.map(s => self.clean_stage(s)),
+  }
+}
+
+///|
+fn Redactor::clean_stage(self : Redactor, s : Stage) -> Stage {
+  {
+    ..s,
+    steps: s.steps.map(items => items.map(child => self.clean_stage(child))),
+    name: self.field(s.name),
+    status: self.field(s.status),
+    reason: s.reason.map(r => {
+      code: self.field(r.code),
+      subject: r.subject.map(v => self.field(v)),
     }),
+    command: [],
+    diagnosis: self.field(s.diagnosis),
+    log: None,
   }
 }
 

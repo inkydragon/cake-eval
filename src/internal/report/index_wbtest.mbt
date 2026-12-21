@@ -12,7 +12,15 @@ async test "rebuild a deterministic newest-first index, including partial and em
   @fs.write_text(
     src + "/results.json",
     (
-      #|{"source":"controlled","termination":"run_timeout","toolchain":"<x>","backend":"wasm-gc","started_ms":"10","packages":[]}
+      #|{
+      #|  "source": "controlled",
+      #|  "termination": "run_timeout",
+      #|  "toolchain": "<x>",
+      #|  "backend": "wasm-gc",
+      #|  "started_ms": "10",
+      #|  "packages": [],
+      #|  "format": 2
+      #|}
     ),
   )
   let c = export_report(src, out~, name="c")

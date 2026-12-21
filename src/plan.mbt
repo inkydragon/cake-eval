@@ -9,7 +9,6 @@ using @plan {
   community,
   bootstrap,
   read_modules,
-  valid_token,
   module_spec,
   generator_for,
   graph_dependencies,
