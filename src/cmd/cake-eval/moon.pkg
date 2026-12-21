@@ -3,6 +3,7 @@ import {
   "cyhan/cake-eval" @eval,
   "moonbitlang/core/argparse",
   "moonbitlang/core/env",
+  "moonbitlang/core/string",
 }
 
 pkgtype(kind: "executable")

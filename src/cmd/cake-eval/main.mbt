@@ -57,6 +57,16 @@ fn command() -> @argparse.Command {
             about="1h 或 unlimited，后者只取消整批时限",
           ),
           OptionArg(
+            "target-disk-mib",
+            default_values=[(@runner.TARGET_BYTES / 1048576L).to_string()],
+            about="每个目标的工作区上限（整数 MiB，1–10240），整批预算仍生效",
+          ),
+          OptionArg(
+            "target-timeout",
+            default_values=[(@runner.TARGET_MS / 1000).to_string()],
+            about="单目标总时限（正整数秒），包含安装、编译和测试",
+          ),
+          OptionArg(
             "modules",
             about="JSON 数组文件，元素为 owner/module 或 owner/module@版本。也可传 modules.lock.json",
           ),
@@ -90,6 +100,17 @@ fn command() -> @argparse.Command {
       ),
     ],
   )
+}
+
+///|
+fn positive_option(name : String, text : String) -> Int32 raise {
+  let n = @string.parse_int(text, radix=10) catch {
+    _ => fail("--" + name + " expects a positive integer")
+  }
+  guard n > 0 && text.iter().all(c => c >= '0' && c <= '9') else {
+    fail("--" + name + " expects a positive integer")
+  }
+  n
 }
 
 ///|
@@ -143,12 +164,24 @@ async fn cli() -> Unit {
       Some(["unlimited"]) => true
       _ => fail("--run-timeout expects 1h or unlimited")
     }
+    let limits = @eval.target_limits(
+      disk_mib=positive_option(
+        "target-disk-mib",
+        options.values["target-disk-mib"][0],
+      ),
+      timeout_seconds=positive_option(
+        "target-timeout",
+        options.values["target-timeout"][0],
+      ),
+    )
     if modules is Some(_) &&
-      @runner.mount_for_modules(out, cache) is Some(status) {
+      @runner.mount_for_modules(out, cache, target_bytes=limits.disk_bytes)
+      is Some(status) {
       @env.exit(status)
     }
     let run = @eval.run(
       unlimited~,
+      limits~,
       toolchain=options.values["toolchain"][0],
       input~,
       out~,

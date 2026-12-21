@@ -28,7 +28,7 @@ pub fn host(Array[String], cwd? : String, env? : Map[String, String]) -> Command
 
 pub fn moon_env(String) -> Map[String, String]
 
-pub async fn mount_for_modules(String, String) -> Int32?
+pub async fn mount_for_modules(String, String, target_bytes~ : Int64) -> Int32?
 
 pub fn prepare_tools(String, Array[(String, String)], String, String) -> Command
 

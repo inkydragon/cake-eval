@@ -60,9 +60,13 @@ pub fn Workspace::directory(self : Workspace) -> String {
 ///|
 /// Keep the mount namespace alive across the serial targets. Only one fresh
 /// member tree exists at a time. Cache, tools and reports stay outside.
-pub async fn mount_for_modules(out : String, cache : String) -> Int32? {
+pub async fn mount_for_modules(
+  out : String,
+  cache : String,
+  target_bytes~ : Int64,
+) -> Int32? {
   if @env.get_env_var("CAKE_EVAL_SCRATCH") is Some(path) {
-    ignore(scratch_usage(path, max_bytes=TARGET_BYTES))
+    ignore(scratch_usage(path, max_bytes=target_bytes))
     return None
   }
   guard !out.trim().is_empty() && !cache.trim().is_empty() else {
@@ -70,7 +74,7 @@ pub async fn mount_for_modules(out : String, cache : String) -> Int32? {
   }
   @fs.mkdir(out, recursive=true, allow_existing=true)
   @fs.mkdir(cache, recursive=true, allow_existing=true)
-  let cap = disk_limit(available(out).min(available(cache))).min(TARGET_BYTES)
+  let cap = disk_limit(available(out).min(available(cache))).min(target_bytes)
   // tmpfs rounds up to whole pages. Never pass zero (unlimited).
   let bytes = (cap / 4096L).max(1L) * 4096L
   let root = @fs.tmpdir(prefix="cake-eval-scratch")

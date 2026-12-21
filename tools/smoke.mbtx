@@ -47,10 +47,25 @@ async fn main {
   check_cli(common, success=false)
   check_cli([..common, "--package", "examples/ok"])
   let single = @json.parse(@fs.read_text(out + "/results.json"))
-  assert_true(single is { "packages": [{ "outcome": "passed", .. }], .. })
+  assert_true(
+    single
+    is {
+      "packages": [
+        {
+          "outcome": "passed",
+          "limits": { "timeout_ms": 300000, "disk_bytes": 104857600, .. },
+          ..
+        },
+      ],
+      ..
+    },
+  )
   assert_true(@fs.read_text(out + "/run.log").contains("START run_ms=3600000"))
   check_cli(
-    [..common, "--package", "examples/ok", "--run-timeout", "unlimited"],
+    [
+      ..common, "--package", "examples/ok", "--run-timeout", "unlimited", "--target-timeout",
+      "600", "--target-disk-mib", "512",
+    ],
   )
   assert_true(
     @fs.read_text(out + "/run.log").contains("START run_ms=unlimited"),
@@ -59,6 +74,29 @@ async fn main {
     [..common, "--package", "examples/ok", "--run-timeout", "0"],
     success=false,
   )
+  let custom = @json.parse(@fs.read_text(out + "/results.json"))
+  assert_true(
+    custom
+    is {
+      "packages": [
+        { "limits": { "timeout_ms": 600000, "disk_bytes": 536870912, .. }, .. },
+      ],
+      ..
+    },
+  )
+  for
+    (option, invalid) in [
+      ("--target-timeout", "0"),
+      ("--target-timeout", "2147484"),
+      ("--target-disk-mib", "10241"),
+      ("--target-disk-mib", "0.5"),
+      ("--target-disk-mib", "4294967297"),
+    ] {
+    check_cli(
+      [..common, "--package", "examples/ok", option, invalid],
+      success=false,
+    )
+  }
   check_cli([..common, "--package", "."], success=false)
   check_cli(
     [..common, "--package", "examples/ok", "--include-synthetic"],
