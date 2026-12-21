@@ -215,8 +215,8 @@ pub async fn export_report(
   input : String,
   out~ : String,
   name~ : String,
-  logs~ : String = "failed",
-  max_log_mib~ : Int32 = 1,
+  logs~ : String = DEFAULT_LOG_MODE,
+  max_log_mib~ : Int32 = DEFAULT_LOG_MIB,
   overwrite~ : Bool = false,
 ) -> String {
   let src = @fs.realpath(input)

@@ -177,8 +177,8 @@ fn category(key : String) -> String {
 /// Advisory budgets are independent from process timeouts and test outcomes.
 fn budget_limit(cache : String?) -> Int32? {
   match cache {
-    Some("cold") => Some(30000)
-    Some("warm") => Some(10000)
+    Some("cold") => Some(COLD_DEMO_MS)
+    Some("warm") => Some(WARM_DEMO_MS)
     _ => None
   }
 }

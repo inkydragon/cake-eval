@@ -27,12 +27,12 @@ fn site_command() -> @argparse.Command {
           ),
           OptionArg(
             "logs",
-            default_values=["failed"],
+            default_values=[@report.DEFAULT_LOG_MODE],
             about="none 不附日志，failed 仅失败阶段，all 异常目标的全部阶段",
           ),
           OptionArg(
             "max-log-mib",
-            default_values=["1"],
+            default_values=[@report.DEFAULT_LOG_MIB.to_string()],
             about="单份日志在脱敏前后均须小于此值（正整数 MiB）",
           ),
         ],

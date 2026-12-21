@@ -437,7 +437,8 @@ fn budget_note(run : Run) -> String {
   let mut slowest = 0
   let mut description = ""
   for p in run.packages {
-    if p.synthetic != Some(false) || (!over && p.elapsed().unwrap_or(0) <= 3000) {
+    if p.synthetic != Some(false) ||
+      (!over && p.elapsed().unwrap_or(0) <= SLOW_MODULE_MS) {
       continue
     }
     for stage in p.stages {
