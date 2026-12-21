@@ -9,10 +9,19 @@
 ## 下载统计
 
 [downloads.mbtx](downloads.mbtx) 独立查询 Mooncakes，导出下载统计 CSV，可同时生成固定版本的评测名单。
-参见[从下载榜生成名单](../src/cmd/cake-eval/README.md#从下载榜生成名单)。
+默认导出近七天的全部模块。以下示例取前十名，CSV 保留原排名。JSON 名单排除已撤回的版本、带 `mooncakes-test` 标签的模块和非 ASCII 模块名，不递补。
 
 ```sh
 moon run --target native tools/downloads.mbtx -- --help
+moon run --target native tools/downloads.mbtx -- \
+  --top 10 --out run/top.csv --modules run/top.json
+```
+
+检查 `run/top.json` 后，按[真实模块评测](../src/cmd/cake-eval/README.md#评测真实模块)的环境要求运行评测。
+
+```sh
+moon run --target native src/cmd/cake-eval -- run \
+  --modules run/top.json --toolchain "$(command -v moon)" --out run/top
 ```
 
 ## 开发验证
@@ -21,7 +30,7 @@ moon run --target native tools/downloads.mbtx -- --help
 
 | 工具 | 用途 |
 | --- | --- |
-| [tests/cli.mbtx](tests/cli.mbtx) | 检查 CLI 参数、九个受控场景、回环包源和报告重建。用 `--mvp run/mvp` 额外核对固定演示。 |
+| [tests/cli.mbtx](tests/cli.mbtx) | 检查 CLI 参数、九个受控场景、回环包源和报告重建。需要本机回环网络。 |
 | [tests/replay.mbtx](tests/replay.mbtx) | 默认离线重分析已有批次，逐字节比较结果和日志。 |
 | [tests/report.mbtx](tests/report.mbtx) | 在临时目录验证站点导出、索引和日志。可追加 Chromium 路径，检查本地报告、发布页和首页的交互与布局。 |
 
@@ -30,6 +39,12 @@ moon build --target native
 moon run --target native tools/tests/cli.mbtx -- "$(command -v moon)"
 moon run --target native tools/tests/replay.mbtx -- run/top
 moon run --target native tools/tests/report.mbtx -- run/top
+```
+
+已有[固定演示](../src/cmd/cake-eval/README.md#固定演示)时，可在运行受控场景的同时核对演示版本、测试计数和合成场景。
+
+```sh
+moon run --target native tools/tests/cli.mbtx -- "$(command -v moon)" --mvp run/mvp
 ```
 
 `run/top` 是上面下载榜示例生成的完整评测目录。离线比对需要保留原始证据、结果和日志。
