@@ -126,6 +126,7 @@ async test "evaluate a list and rebuild its report" {
 | --- | --- |
 | [policy](internal/policy/README.mbt.md) | 跨包默认值与预算优先级 |
 | [budget](internal/budget/README.mbt.md) | 墙钟时限、采样与中止 |
+| [fixtures](internal/fixtures/README.mbt.md) | 受控场景和信任边界 |
 | [plan](internal/plan/README.mbt.md) | 目标选择、版本和依赖范围 |
 | [environment](internal/environment/README.mbt.md) | 工具链、主机及可选探测 |
 | [runner](internal/runner/README.mbt.md) | 隔离、网络和工作区权限 |

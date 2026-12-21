@@ -163,7 +163,7 @@ async fn execute(
       defer @fs.remove(dir, recursive=true)
       record(
         batch.target(scheduled, dir, meter => {
-          registry_probe(moon, scenario, dir, meter)
+          @fixtures.registry_probe(moon, scenario, dir, meter)
         }),
       )
     } else {

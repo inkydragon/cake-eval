@@ -1,9 +1,9 @@
 ///|
-async fn registry_probe(
+pub async fn registry_probe(
   moon : String,
   kind : String,
   dir : String,
-  meter : Trial,
+  meter : @collect.Trial,
 ) -> Unit {
   let stages = meter.stages
   let o = @model.observation(Install, 0)
