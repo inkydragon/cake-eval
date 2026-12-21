@@ -86,7 +86,32 @@ fn Redactor::log(self : Redactor, bytes : Bytes) -> String? {
     Some((_, body)) => "[stdout]\n" + body.to_owned()
     None => raw
   }
-  self.clean(body)
+  // Compiler JSON can contain entire source lines (including literals)
+  // in context. Keep the diagnostic and location, never that source excerpt.
+  if !body.contains("\"$message_type\"") {
+    return self.clean(body)
+  }
+  let lines = []
+  for line in body.split("\n") {
+    let text = line.to_owned()
+    if text.has_prefix("{") && text.contains("\"$message_type\"") {
+      let diagnostic = @json.parse(text) catch { _ => return None }
+      if diagnostic
+        is {
+          "$message_type": "diagnostic",
+          "level": String(level),
+          "message": String(message),
+          "path": String(path),
+          "loc": String(loc),
+          ..
+        } {
+        lines.push("\{level} \{path}:\{loc} \{message}")
+        continue
+      }
+    }
+    lines.push(text)
+  }
+  self.clean(lines.join("\n"))
 }
 
 ///|

@@ -37,3 +37,20 @@ async test "public projections omit commands, paths and unapproved log links" {
   assert_false(r.rejects(page))
   assert_false(page.contains("secret") || page.contains("/home/foreign"))
 }
+
+///|
+test "retain compiler messages without leaking source excerpts" {
+  let r : Redactor = { paths: [], }
+  let diagnostic =
+    #|{"$message_type":"diagnostic","message":"unknown symbol","path":"src/file","level":"error","loc":"3:2","context":"fn check(token : String) { secret }"}
+  assert_eq(
+    r.log(@utf8.encode(diagnostic)),
+    Some("error src/file:3:2 unknown symbol"),
+  )
+  assert_true(
+    r.log(
+      @utf8.encode(diagnostic.replace(old="unknown symbol", new="password=xyz")),
+    )
+    is None,
+  )
+}
