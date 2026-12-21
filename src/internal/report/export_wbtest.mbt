@@ -74,3 +74,55 @@ async test "strict byte threshold, unavailable and rejected logs" {
   ignore(export_report(src, out~, name="cap", overwrite=true))
   assert_true(@fs.read_text(page).contains("文件缺失"))
 }
+
+///|
+async test "publishing never follows external destinations or writes into its input" {
+  let root = @fs.tmpdir(prefix="bounds")
+  defer @fs.remove(root, recursive=true)
+  let src = sample(root)
+  let out = root + "/site"
+  @fs.mkdir(out)
+  @fs.symlink(target=src, out + "/reports")
+  for dest in [src, src + "/nested", out] {
+    assert_true(
+      (Some(export_report(src, out=dest, name="test")) catch { _ => None })
+      is None,
+    )
+  }
+  assert_false(@fs.exists(src + "/nested") || @fs.exists(src + "/reports"))
+  let input = src + "/results.json"
+  let edited = @fs.read_text(input).replace(
+    old="logs/test.log",
+    new="logs/../outside.log",
+  )
+  @fs.write_text(input, edited)
+  assert_true(
+    (Some(export_report(src, out=root + "/other", name="test")) catch {
+      _ => None
+    })
+    is None,
+  )
+  assert_eq(@fs.readdir(root + "/other/reports").length(), 0)
+}
+
+///|
+async test "an all-successful report has statistics but no details or logs" {
+  let root = @fs.tmpdir(prefix="success")
+  defer @fs.remove(root, recursive=true)
+  let src = sample(root)
+  @fs.write_text(
+    src + "/results.json",
+    (
+      #|{"source":"community","backend":"wasm-gc","toolchain":"moon","started_ms":"10","packages":[{"name":"hidden-module","path":"hidden-path","synthetic":false,"outcome":"passed","stages":[]}]}
+    ),
+  )
+  let id = export_report(src, out=root + "/site", name="passed", logs="all")
+  let dir = root + "/site/reports/" + id
+  let meta = read_metadata(dir, id)
+  assert_eq(meta.issues, 0)
+  assert_eq(meta.real_passed, 1)
+  assert_eq(meta.logs.files, 0)
+  let text = @fs.read_text(dir + "/index.html")
+  assert_false(text.contains("hidden-module") || text.contains("hidden-path"))
+  assert_true(text.contains("本次没有异常目标"))
+}

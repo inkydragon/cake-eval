@@ -1,0 +1,189 @@
+---
+import {
+  "moonbitlang/core/argparse",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/json",
+}
+---
+
+// Exercise the built CLI against a saved run. Never write into the source report.
+
+///|
+async fn cli(args : Array[String], ok~ : Bool = true) -> Unit {
+  let result = @process.run(
+    "_build/native/debug/build/cmd/cake-eval/cake-eval.exe",
+    ["site", ..args],
+    stdout=Collect,
+    stderr=DuplicateStdout,
+  )
+  guard (result.exit_code == 0) == ok else { fail(result.stdout_text()) }
+}
+
+///|
+let probe =
+  #|<script>
+  #|(async () => {
+  #| const all = s => [...document.querySelectorAll(s)];
+  #| const check = b => {if (!b) throw Error("site check");};
+  #| check(location.protocol === "file:" && !document.querySelector("script[src],link[rel=stylesheet]"));
+  #| check(getComputedStyle(document.body).colorScheme === "dark");
+  #| const rows = all("tbody");
+  #| if (document.querySelector(".latest")) {
+  #|   check(all("article a").length === 2 && all(".history").length === 1);
+  #|   check(all("article a").every(a => a.protocol === "file:" && a.href.endsWith("/index.html")));
+  #| } else if (rows.length) {
+  #|   const input = document.querySelector("input");
+  #|   const status = document.querySelector("select:last-of-type");
+  #|   status.value=rows[0].dataset.status;
+  #|   status.dispatchEvent(new Event("input",{bubbles:true}));
+  #|   check(rows.every(r=>r.hidden === (r.dataset.status!==status.value)));
+  #|   input.value="no-match-test-000";
+  #|   input.dispatchEvent(new Event("input",{bubbles:true}));
+  #|   check(rows.every(r=>r.hidden));
+  #|   document.querySelector('.failures a[href="#'+rows[0].id+'"]').click();
+  #|   await Promise.resolve();
+  #|   check(!rows[0].hidden && !rows[0].querySelector(".evidence").hidden);
+  #|   rows.slice(1).forEach(r=>r.querySelector("button").click());
+  #|   check(all("tbody a").every(a=>a.protocol==="file:"));
+  #| } else {check(document.body.innerText.includes("没有异常目标"));}
+  #| check(document.documentElement.scrollWidth<=innerWidth);
+  #| document.body.dataset.check="passed";
+  #|})();
+  #|</script>
+
+///|
+async fn browser(bin : String, dir : String) -> Unit {
+  let file = dir + "/probe.html"
+  let page = @fs.read_text(dir + "/index.html")
+  @fs.write_text(
+    file,
+    page.replace(old="</body>", new=probe + "</body>"),
+    create_mode=CreateNew,
+  )
+  defer @fs.remove(file)
+  for size in ["1280,960", "947,889", "390,844"] {
+    let result = @process.run(
+      bin,
+      [
+        "--headless",
+        "--disable-background-networking",
+        "--host-resolver-rules=MAP * ~NOTFOUND",
+        "--window-size=" + size,
+        "--virtual-time-budget=1000",
+        "--dump-dom",
+        "file://" + file,
+      ],
+      stdout=Collect,
+      stderr=Collect,
+    )
+    guard result.exit_code == 0 &&
+      result.stdout_text().contains("<body data-check=\"passed\">") else {
+      fail(
+        "Offline browser check failed at " +
+        size +
+        " in " +
+        dir +
+        "\n" +
+        result.stderr_text(),
+      )
+    }
+  }
+}
+
+///|
+async fn main {
+  let args = @argparse.Command(
+      "moon run --target native tools/site.mbtx --",
+      about="构建 Native CLI 后，使用已有评测目录验证临时发布、索引与离线浏览。",
+      positionals=[
+        PositionArg(
+          "REPORT_DIR",
+          num_args=@argparse.ValueRange::single(),
+          about="包含 results.json 的原始目录",
+        ),
+        PositionArg(
+          "CHROMIUM",
+          num_args=ValueRange(lower=0, upper=1),
+          about="可选的 Chromium 路径，验证宽窄屏、筛选和跳转",
+        ),
+      ],
+    ).parse().values
+  let src = @fs.realpath(args["REPORT_DIR"][0])
+  let input = src + "/results.json"
+  let original = @fs.read_text(input)
+  guard @json.parse(original) is { "packages": Array(rows), .. } else {
+    fail("Invalid run")
+  }
+  let mut issues = 0
+  for row in rows {
+    guard row is { "outcome": String(outcome), "stages": Array(stages), .. } else {
+      fail("Invalid target")
+    }
+    if !["passed", "no_tests", "skipped"].contains(outcome) ||
+      stages.any(s => s is { "status": "failed", .. }) {
+      issues += 1
+    }
+  }
+  let out = @fs.tmpdir(prefix="cake-site")
+  defer @fs.remove(out, recursive=true)
+  for cmd in [[], ["index"], ["export"]] {
+    for flag in ["--help", "-h"] {
+      cli([..cmd, flag])
+    }
+  }
+  let common = ["export", "--input", src, "--out", out, "--name", "sample"]
+  cli(common)
+  cli(common, ok=false)
+  cli([..common, "--overwrite", "--max-log-mib", "0"], ok=false)
+  cli([..common, "--overwrite", "--logs", "invalid"], ok=false)
+  cli([
+    "export", "--input", src, "--out", out, "--name", "other", "--logs", "none",
+  ])
+  let index = @fs.read_text(out + "/reports.json")
+  cli(["index", "--out", out])
+  assert_eq(index, @fs.read_text(out + "/reports.json"))
+  guard @json.parse(index)
+    is {
+      "reports": [
+        {
+          "id": String(id),
+          "total": Number(n, ..),
+          "issues": Number(count, ..),
+          "logs": { "files": Number(files, ..), .. },
+          ..
+        },
+        { "logs": { "files": Number(0, ..), .. }, .. },
+      ],
+      ..
+    } else {
+    fail("Invalid or unordered index")
+  }
+  assert_eq(n, rows.length().to_double())
+  assert_eq(count, issues.to_double())
+  let dir = out + "/reports/" + id
+  let page = @fs.read_text(dir + "/index.html")
+  assert_eq(page.split("<tbody id=").count(), issues + 1)
+  assert_false(page.contains("/home/") || page.contains(src))
+  for name in @fs.readdir(dir) {
+    assert_true(["index.html", "metadata.json", "logs"].contains(name))
+  }
+  let logs = @fs.readdir(dir + "/logs")
+  assert_eq(logs.length().to_double(), files)
+  assert_eq(page.split("href=\"./logs/").count(), logs.length() + 1)
+  for file in logs {
+    let path = dir + "/logs/" + file
+    assert_true(@fs.file_size(path) < 1048576L)
+    assert_true(page.contains("href=\"./logs/" + file + "\""))
+    let text = @fs.read_text(path)
+    assert_false(text.contains("/home/") || text.contains(src))
+  }
+  if args.get("CHROMIUM") is Some([bin]) {
+    browser(bin, out)
+    browser(bin, dir)
+  }
+  assert_eq(original, @fs.read_text(input))
+  println(
+    "\{rows.length()} targets · \{issues} issues · \{logs.length()} logs · site checks passed",
+  )
+}
