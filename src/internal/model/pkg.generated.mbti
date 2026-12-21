@@ -18,6 +18,8 @@ pub fn read_run(String) -> Run raise
 
 pub fn reason(FailureCode, source? : EvidenceSource, subject? : String) -> FailureReason
 
+pub fn valid_token(StringView) -> Bool
+
 // Errors
 
 // Types and methods

@@ -243,8 +243,8 @@ test "selected packages can collectively reject wasm-gc" {
 
 ///|
 test "moon tree manifest failures identify the locked member and retain evidence" {
-  let members = Array::make(12, @plan.community[0].spec())
-  members[11] = @plan.community[1].spec()
+  let members = Array::make(12, "moonbit-community/prettyprinter@0.4.12")
+  members[11] = "Milky2018/xml@0.6.1"
   let raw =
     #|{"status":"failure","error":"failed to load `/work/m11/moon.mod`: `exclude` is no longer supported"}
   assert_eq(

@@ -223,7 +223,7 @@ pub fn Workspace::moon(
     prefix.push("/bin/bash")
     prefix.push("-c")
     prefix.push(script)
-    prefix.push("observe-prebuild")
+    prefix.push("observe-tasks")
   }
   {
     prefix,

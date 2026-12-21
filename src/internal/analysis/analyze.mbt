@@ -129,7 +129,11 @@ fn command(
   let status = outcome.status()
   let timing = generator_time(e.stderr)
   let pre = prebuild_observation(
-    e.stderr + "\n" + e.tasks,
+    if e.truncated {
+      e.stderr + "\n" + e.tasks
+    } else {
+      e.stderr
+    },
     code,
     timing is Some(_),
   )
@@ -184,14 +188,14 @@ fn command(
       status
     } else if subset.any(a => a.status == Failed) {
       Failed
-    } else if name == Prebuild && pre is Some(p) {
-      p.status
     } else if !subset.is_empty() {
       if subset.all(a => a.status == Passed) {
         Passed
       } else {
         Unknown
       }
+    } else if name == Prebuild && pre is Some(p) {
+      p.status
     } else if name == Collect && result.tests is Some(_) {
       Passed
     } else if name == Execute &&

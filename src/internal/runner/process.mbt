@@ -80,8 +80,12 @@ async fn drain(
     let end = tail.to_bytes()
     let n = end.length().min(size)
     let result = Buffer()
-    result.write_bytesview(head[:limit - size])
-    result.write_bytesview(b"\n[CakeEval: output truncated] ")
+    let marker = b"\n[CakeEval: output truncated] "
+    if limit - size < marker.length() {
+      return (head, true)
+    }
+    result.write_bytesview(head[:limit - size - marker.length()])
+    result.write_bytesview(marker)
     result.write_bytesview(end[end.length() - n:])
     return (result.to_bytes(), true)
   }
@@ -168,7 +172,12 @@ fn Tasks::accept(self : Tasks, chunk : BytesView) -> Unit {
         let bytes = self.line.to_bytes()
         let s = @utf8.decode_lossy(bytes)
         if s.contains("n2::work:") && s.contains("buildid=") {
-          if self.data.length() + bytes.length() + 1 > 1048576 {
+          // Leave room for late failures and generator events even when
+          // thousands of successful compilations precede them.
+          let critical = s.contains("build failed buildid=") ||
+            s.contains("@RunPrebuild_")
+          let cap = if critical { 1048576 } else { 786432 }
+          if self.data.length() + bytes.length() + 1 > cap {
             self.truncated = true
           } else {
             self.data.write_bytesview(bytes)

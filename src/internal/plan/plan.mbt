@@ -76,23 +76,6 @@ pub(all) struct ModuleLock {
 }
 
 ///|
-pub fn valid_token(s : StringView) -> Bool {
-  !s.is_empty() &&
-  !s.has_prefix("-") &&
-  !s.has_prefix(".") &&
-  s
-  .iter()
-  .all(c => {
-    (c >= 'a' && c <= 'z') ||
-    (c >= 'A' && c <= 'Z') ||
-    (c >= '0' && c <= '9') ||
-    c == '-' ||
-    c == '_' ||
-    c == '.'
-  })
-}
-
-///|
 fn valid_number(n : StringView) -> Bool {
   !n.is_empty() &&
   (n.length() == 1 || !n.has_prefix("0")) &&
@@ -121,7 +104,9 @@ fn valid_identifiers(text : StringView, prerelease : Bool) -> Bool {
 pub fn module_spec(spec : String) -> (String, String?) raise {
   let parts = spec.split("@").collect()
   let path = parts[0].split("/").collect()
-  guard parts.length() <= 2 && path.length() == 2 && path.all(valid_token) else {
+  guard parts.length() <= 2 &&
+    path.length() == 2 &&
+    path.all(@model.valid_token) else {
     fail("Expected owner/module[@version]: " + spec)
   }
   if parts.length() == 1 {

@@ -20,6 +20,9 @@ pub async fn bytes(path : String) -> Bytes {
   guard @fs.kind(path, follow_symlink=false) == Regular else {
     fail("Expected regular file: " + path)
   }
+  guard @fs.file_size(path) <= 1048576L else {
+    fail("Oversized captured stream: " + path)
+  }
   @fs.read_binary(path)
 }
 

@@ -38,3 +38,22 @@ async test "a failed action survives the truncated middle of stderr" {
   assert_false(result.stderr_text().contains("BuildCore"))
   assert_true(@utf8.decode_lossy(result.tasks).contains("BuildCore"))
 }
+
+///|
+test "ordinary task events cannot consume the failure reserve" {
+  let tasks : Tasks = {
+    line: Buffer(),
+    discard: false,
+    truncated: false,
+    data: Buffer(),
+  }
+  tasks.data.write_bytesview(Bytes::make(786432, 32))
+  tasks.accept(
+    b"n2::work:3: build succeeded buildid=BuildId(1) location=org/pkg@Source@BuildCore:0\n",
+  )
+  assert_true(tasks.truncated)
+  tasks.accept(
+    b"n2::work:3: build failed buildid=BuildId(2) location=org/pkg@Source@BuildCore:0\n",
+  )
+  assert_true(tasks.data.length() > 786432)
+}
