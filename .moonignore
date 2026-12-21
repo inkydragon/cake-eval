@@ -3,6 +3,7 @@
 _build/
 AGENTS.md
 run/
+/site
 results.json
 index.html
 logs/

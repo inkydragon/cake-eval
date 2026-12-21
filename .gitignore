@@ -1,6 +1,7 @@
 _build/
 .mooncakes/
 /run/
+/site
 /results.json
 /index.html
 /logs/
