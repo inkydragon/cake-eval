@@ -54,26 +54,6 @@ async fn inputs(input : Input) -> Array[String] {
 /// batch interruption and each target's outcome for evaluation failures.
 /// `unlimited` only removes the batch deadline. Use `target_limits`
 /// to override the workspace and time budgets for every target.
-///
-/// ```mbt check
-/// async test {
-///   let home = match @env.get_env_var("MOON_HOME") {
-///     Some(path) => path
-///     None => {
-///       guard @env.get_env_var("HOME") is Some(path) else {
-///         fail("Set MOON_HOME or HOME")
-///       }
-///       path + "/.moon"
-///     }
-///   }
-///   let moon = home + "/bin/moon"
-///   let out = @fs.tmpdir(prefix="cake-eval-example")
-///   defer @fs.remove(out, recursive=true)
-///   let result = @eval.run(toolchain=moon, input=Single("fixtures/ok"), out~)
-///   assert_eq(result.packages[0].outcome, "passed")
-///   @eval.report(out + "/results.json", out=out + "/rebuilt")
-/// }
-/// ```
 pub async fn run(
   toolchain~ : String,
   input~ : Input,

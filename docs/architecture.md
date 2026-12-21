@@ -1,6 +1,6 @@
 # CakeEval 架构
 
-CakeEval 使用一个 MoonBit Module `cyhan/cake-eval`，包含 CLI、评测库和内部 Runner 三个 Package。CLI 和评测器使用 Native 编译，当前被测目标使用 `wasm-gc`。运行命令见 [使用指南](usage.md)。
+CakeEval 使用一个 MoonBit Module `cyhan/cake-eval`，运行时包含 CLI、评测库和内部 Runner 三个 Package。[示例包](../src/examples) 仅在测试时调用评测库的公开 API。CLI 和评测器使用 Native 编译，当前被测目标使用 `wasm-gc`。运行命令见 [使用指南](usage.md)。
 
 ## 依赖与职责
 

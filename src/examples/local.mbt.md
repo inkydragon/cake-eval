@@ -1,0 +1,89 @@
+# 用本地样本验证一次评测
+
+在项目根目录运行以下命令。示例使用开发中的 MoonBit API，只执行仓库内的受控样本。
+每个测试结束时删除临时报告。要保留看板，请用 [CLI 示例](../../README.md#快速开始)。
+
+```sh
+moon test --target native src/examples
+```
+
+## 选择工具链
+
+示例用 `@eval` 导入 CakeEval，见 [moon.pkg](moon.pkg)。评测器和被测工具链可以不同，
+这里从 `MOON_HOME` 或默认安装目录找到被测的 `moon`。
+
+```mbt check
+///|
+fn toolchain() -> String raise {
+  if @env.get_env_var("MOON_HOME") is Some(home) {
+    return home + "/bin/moon"
+  }
+  guard @env.get_env_var("HOME") is Some(home) else {
+    fail("Set MOON_HOME or HOME")
+  }
+  home + "/.moon/bin/moon"
+}
+```
+
+## 评测单个 Package 并调整预算
+
+`Single` 对应 CLI 的 `--package`。这里把单目标预算设为 600 秒、512 MiB，
+同时取消整批时限。整批磁盘和沙盒限制依然生效。
+`limits` 记录实际预算，阶段的 `disk_bytes` 和 `log_bytes` 分别记录结束时工作区占用和日志大小。
+
+```mbt check
+///|
+async test "evaluate one package with custom limits" {
+  let out = @fs.tmpdir(prefix="cake-eval-one")
+  defer @fs.remove(out, recursive=true)
+  let limits = @eval.target_limits(timeout_seconds=600, disk_mib=512)
+  let run = @eval.run(
+    toolchain=toolchain(),
+    input=Single("fixtures/ok"),
+    out~,
+    limits~,
+    unlimited=true,
+  )
+  assert_true(run.termination is None)
+  assert_eq(run.packages.length(), 1)
+  let pkg = run.packages[0]
+  assert_eq(pkg.outcome, "passed")
+  assert_true(pkg.limits == Some(limits))
+  for stage in pkg.stages {
+    assert_true(stage.disk_bytes is Some(_))
+    assert_true(stage.log_bytes is Some(_))
+  }
+  assert_true(pkg.tests is Some({ passed: 1, failed: 0, .. }))
+}
+```
+
+## 按名单评测并重建报告
+
+`ListFile` 对应 `--list`。[名单](../../fixtures/demo.json) 中的路径相对名单文件解析。
+第一项故意编译失败。评测应按顺序继续，最后一项在测试中失败。
+
+```mbt check
+///|
+async test "evaluate a list and rebuild its report" {
+  let out = @fs.tmpdir(prefix="cake-eval-demo")
+  defer @fs.remove(out, recursive=true)
+  let run = @eval.run(
+    toolchain=toolchain(),
+    input=ListFile("fixtures/demo.json"),
+    out~,
+  )
+  assert_true(run.termination is None)
+  assert_eq(run.packages.map(p => p.outcome), [
+    "compile_error", "passed", "test_failure",
+  ])
+  assert_true(run.packages[0].stages[1].status == "not_run")
+  assert_true(run.packages[2].tests is Some({ failed: 1, .. }))
+  let rebuilt = out + "/rebuilt"
+  @eval.report(out + "/results.json", out=rebuilt)
+  let page = @fs.read_text(rebuilt + "/index.html")
+  assert_true(page.contains("../logs/0-build.log"))
+  assert_true(@fs.exists(out + "/logs/0-build.log"))
+}
+```
+
+`report` 只读取已保存的结果。新页面仍引用原目录的阶段日志，分享时请保留相对路径。
