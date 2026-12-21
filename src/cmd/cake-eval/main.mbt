@@ -107,7 +107,7 @@ fn command() -> @argparse.Command {
           OptionArg(
             "out",
             required=true,
-            about="离线看板、结果与日志的输出目录，重用时替换同名报告",
+            about="新评测目录，已有 raw 的目录不能复用",
           ),
         ],
       ),

@@ -12,6 +12,11 @@ import {
 
 ///|
 fn field_of(item : Json, key : String) -> Json raise {
+  if item is Object(data) &&
+    !data.contains(key) &&
+    (key == "tests" || key == "version") {
+    return Json::null()
+  }
   guard item is Object(fields) && fields.get(key) is Some(value) else {
     fail("Missing field " + key)
   }
@@ -36,7 +41,7 @@ fn interrupted_stage(
       code == "run_disk_limit"
     ) &&
     stages[index]
-    is { "status": "failed", "log": Null, "diagnosis": String(reason), .. } &&
+    is { "status": "failed", "record": { "diagnosis": String(reason), .. }, .. } &&
     reason.has_prefix(code + " ") &&
     reason.contains(" target=" + request + " elapsed_ms=") &&
     !reason.contains("\n") else {
@@ -78,6 +83,17 @@ async fn main {
     entries.length() == original.length() else {
     fail("Expected a module-only run and its lock")
   }
+  guard @json.parse(@fs.read_text(dir + "/environment.json"))
+    is {
+      "limits": {
+        "disk_bytes": Number(disk, ..),
+        "timeout_ms": Number(timeout, ..),
+        ..
+      },
+      ..
+    } else {
+    fail("Missing limits")
+  }
   let out = @fs.tmpdir(prefix="cake-eval-replay")
   defer @fs.remove(out, recursive=true)
   let cli = "_build/native/debug/build/cmd/cake-eval/cake-eval.exe"
@@ -85,6 +101,10 @@ async fn main {
     cli,
     [
       "run",
+      "--target-disk-mib",
+      (disk / 1048576.0).to_int().to_string(),
+      "--target-timeout",
+      (timeout / 1000.0).to_int().to_string(),
       "--toolchain",
       moon,
       "--modules",
@@ -127,7 +147,7 @@ async fn main {
     for j, stage in stages {
       assert_true(field_of(stage, "name") == field_of(prior[j], "name"))
       assert_true(field_of(stage, "status") == field_of(prior[j], "status"))
-      if stage is { "status": "not_run", "log": Null, .. } {
+      if stage is { "status": "not_run", .. } {
         continue
       }
       if interrupted_stage(
@@ -139,14 +159,22 @@ async fn main {
         ) {
         continue
       }
-      guard stage is { "log": String(log), .. } &&
-        log.has_prefix("logs/") &&
-        !log.contains("..") else {
-        fail("Missing evidence")
+      let owners = if stage is { "name": "install", "steps": Array(steps), .. } &&
+        !steps.is_empty() {
+        steps
+      } else {
+        [stage]
       }
-      let evidence = @fs.read_text(out + "/" + log)
-      assert_false(evidence.contains("--share-net"))
-      assert_true(html.contains("./" + log))
+      for owner in owners {
+        guard owner is { "record": { "log": String(log), .. }, .. } &&
+          log.has_prefix("logs/") &&
+          !log.contains("..") else {
+          fail("Missing evidence")
+        }
+        let evidence = @fs.read_text(out + "/" + log)
+        assert_false(evidence.contains("--share-net"))
+        assert_true(html.contains("./" + log))
+      }
     }
   }
   for
@@ -170,8 +198,7 @@ test "only a confirmed interrupted stage may lack evidence" {
   let reason = "target_disk_limit used_bytes=100 limit_bytes=100 target=a/b elapsed_ms=10"
   let stopped : Json = {
     "status": "failed",
-    "log": @json.parse("null"),
-    "diagnosis": @json.ToJson::to_json(reason),
+    "record": { "diagnosis": @json.ToJson::to_json(reason) },
   }
   let passed : Json = { "status": "passed", "log": @json.parse("null") }
   let skipped : Json = { "status": "not_run", "log": @json.parse("null") }
@@ -191,8 +218,7 @@ test "only a confirmed interrupted stage may lack evidence" {
   )
   let timed : Json = {
     "status": "failed",
-    "log": @json.parse("null"),
-    "diagnosis": @json.ToJson::to_json(timeout),
+    "record": { "diagnosis": @json.ToJson::to_json(timeout) },
   }
   assert_true(
     interrupted_stage(

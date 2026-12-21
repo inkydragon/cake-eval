@@ -91,6 +91,7 @@ async fn verify(root : String, browser : String?) -> Unit {
       assert_true(
         stages
         is [
+          { "name": "install", "status": "passed", .. },
           { "status": "passed", "name": "build", .. },
           { "status": "passed", "name": "test", .. },
         ],
@@ -103,21 +104,23 @@ async fn verify(root : String, browser : String?) -> Unit {
       assert_true(page.contains("合成</span>" + name))
     }
     for stage in stages {
-      if stage
-        is {
-          "status": "not_run",
-          "log": Null,
-          "elapsed_ms": Null,
-          "exit_code": Null,
-          ..
-        } {
+      if stage is { "status": "not_run", .. } ||
+        stage is { "name": "install", "status": "passed", .. } {
         continue
       }
-      guard stage
+      let owner = if stage is { "name": "install", "steps": [step], .. } {
+        step
+      } else {
+        stage
+      }
+      guard owner
         is {
-          "log": String(path),
-          "elapsed_ms": Number(duration, ..),
-          "exit_code": Number(_, ..),
+          "record": {
+            "log": String(path),
+            "elapsed_ms": Number(duration, ..),
+            "exit_code": Number(_, ..),
+            ..
+          },
           ..
         } else {
         fail("Missing stage log")
@@ -126,7 +129,18 @@ async fn verify(root : String, browser : String?) -> Unit {
       if i < modules.length() {
         observed_ms += duration
       }
-      if stage is { "prebuild_ms": Number(generator, ..), .. } {
+      if stage
+        is {
+          "steps": [
+            {
+              "name": "prebuild",
+              "record": { "elapsed_ms": Number(generator, ..), .. },
+              ..
+            },
+            ..,
+          ],
+          ..
+        } {
         guard generator >= 0 && generator <= duration + 10 else {
           fail("Invalid prebuild time for " + name)
         }
@@ -217,15 +231,15 @@ let checks =
   #|  assert(getComputedStyle($('.step.passed')).color !== getComputedStyle($('.step.failed')).color, 'stage colors');
   #|  document.querySelectorAll('tbody').forEach((row,i) => {
   #|    const names = [...row.querySelectorAll('.flow .step')].map(s => s.textContent);
-  #|    assert(names.join('-') === (i === 4 ? '获取' : i === 5 ? '解析' : '安装') + '-编译-测试', 'stage order');
+  #|    assert(names.join('-') === ([,,,,'获取','依赖','解压安装'][i] || '安装') + '-' + (i===7?'源码编译':'编译') + '-' + (i===9?'测试执行':i===12?'测试编译':'测试'), 'stage order '+i+' '+names);
   #|  });
   #|  assert($('#target-2 .step').dataset.status === '已预先准备', 'prepared module');
   #|  assert($('#target-8 .step').dataset.status.includes('无需安装'), 'local example');
-  #|  const detailSteps = [...document.querySelectorAll('#details-4 h4 > span')];
+  #|  const detailSteps = [...document.querySelectorAll('#details-4 td > section > h4 > span')];
   #|  assert(detailSteps.length === 3 && detailSteps.every((s,i) =>
   #|    getComputedStyle(s).color === getComputedStyle(document.querySelectorAll('#target-4 .step')[i]).color), 'detail colors');
   #|  const fetchStep = $('#target-4 .step');
-  #|  assert(fetchStep.textContent === '获取' && fetchStep.dataset.status === '失败', 'fetch stage');
+  #|  assert(fetchStep.textContent === '获取' && fetchStep.dataset.status.includes('获取 · 失败'), 'fetch stage');
   #|  if (document.readyState !== 'complete') {
   #|    await new Promise(resolve => window.addEventListener('load', resolve, {once:true}));
   #|  }

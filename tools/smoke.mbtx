@@ -35,14 +35,15 @@ async fn main {
       ],
     ).parse().values
   let moon = args["MOON"][0]
-  for subcommand in [[], ["prepare"], ["run"], ["report"]] {
+  for subcommand in [[], ["prepare"], ["run"], ["analyze"], ["report"]] {
     for flag in ["-h", "--help"] {
       check_cli([..subcommand, flag])
     }
   }
-  let out = "_build/smoke-\{@env.now()}"
-  @fs.mkdir(out, allow_existing=false)
-  defer @fs.remove(out, recursive=true)
+  let root = "_build/smoke-\{@env.now()}"
+  @fs.mkdir(root, allow_existing=false)
+  defer @fs.remove(root, recursive=true)
+  let out = root + "/one"
   let common = ["run", "--toolchain", moon, "--out", out]
   check_cli(common, success=false)
   check_cli([..common, "--package", "fixtures/ok"])
@@ -61,6 +62,9 @@ async fn main {
     },
   )
   assert_true(@fs.read_text(out + "/run.log").contains("START run_ms=3600000"))
+  check_cli([..common, "--package", "fixtures/ok"], success=false)
+  let out = root + "/custom"
+  let common = ["run", "--toolchain", moon, "--out", out]
   check_cli(
     [
       ..common, "--package", "fixtures/ok", "--run-timeout", "unlimited", "--target-timeout",
@@ -134,7 +138,15 @@ async fn main {
   @fs.write_text(out + "/empty.json", "[]")
   check_cli([..common, "--list", out + "/empty.json"], success=false)
   check_cli([..common, "--modules", out + "/empty.json"], success=false)
-  check_cli([..common, "--list", "fixtures/extended.json"])
+  let out = root + "/extended"
+  check_cli([
+    "run", "--toolchain", moon, "--out", out, "--list", "fixtures/extended.json",
+  ])
+  check_cli(["analyze", "--input", out, "--out", root + "/offline"])
+  assert_eq(
+    @fs.read_text(out + "/results.json"),
+    @fs.read_text(root + "/offline/results.json"),
+  )
   let input = out + "/results.json"
   let report = @json.parse(@fs.read_text(input))
   let page = @fs.read_text(out + "/index.html")
@@ -156,7 +168,11 @@ async fn main {
       is {
         "name": String(name),
         "outcome": String(outcome),
-        "stages": [build, testing],
+        "stages": [
+          { "name": "install", "status": "not_run", .. },
+          build,
+          testing,
+        ],
         ..
       } else {
       fail("invalid package")
@@ -166,10 +182,13 @@ async fn main {
     for stage in [build, testing] {
       if stage
         is {
-          "log": String(path),
-          "log_bytes": Number(size, ..),
-          "disk_bytes": Number(_, ..),
-          "disk_delta_bytes": Number(_, ..),
+          "record": {
+            "log": String(path),
+            "log_bytes": Number(size, ..),
+            "disk_bytes": Number(_, ..),
+            "disk_delta_bytes": Number(_, ..),
+            ..
+          },
           ..
         } {
         assert_eq(size, @fs.file_size(out + "/" + path).to_double())
@@ -177,17 +196,7 @@ async fn main {
         assert_true(@fs.read_text(out + "/" + path).contains("[stderr]"))
       } else {
         assert_true(
-          i == 0 &&
-          stage
-          is {
-            "name": "test",
-            "status": "not_run",
-            "exit_code": Null,
-            "log_bytes": Null,
-            "disk_bytes": Null,
-            "disk_delta_bytes": Null,
-            ..
-          },
+          i == 0 && stage is { "name": "test", "status": "not_run", .. },
         )
       }
     }

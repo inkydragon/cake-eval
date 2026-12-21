@@ -313,7 +313,19 @@ fn row(p : Package, i : Int32, run : Run, base : String) -> String {
       } else {
         label(stage.name) + " / " + label(name) + " · "
       }
-      flow += flow_step(name, status, path + label(status) + why)
+      let hint = if stage.name == "install" &&
+        stage.status == "not_run" &&
+        p.scope == Some("package") {
+        "本地样例，无需安装"
+      } else if stage.name == "install" &&
+        stage.status == "passed" &&
+        stage.steps.unwrap_or([]).is_empty() &&
+        run.preparation_ms is Some(_) {
+        "已预先准备"
+      } else {
+        path + label(status) + why
+      }
+      flow += flow_step(name, status, hint)
     }
     details += stage_details({ ..stage, status, }, base)
   }

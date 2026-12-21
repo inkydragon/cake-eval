@@ -56,7 +56,20 @@ async fn main {
         "outcome": String(outcome),
         "synthetic": true,
         "stages": [
-          { "exit_code": Number(code, ..), "log": String(path), .. },
+          {
+            "name": "install",
+            "steps": [
+              {
+                "record": {
+                  "exit_code": Number(code, ..),
+                  "log": String(path),
+                  ..
+                },
+                ..
+              },
+            ],
+            ..
+          },
           { "status": "not_run", .. },
           { "status": "not_run", .. },
         ],
