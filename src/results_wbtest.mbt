@@ -80,6 +80,7 @@ test "round trip null fields, count packages and escape text" {
           command: [],
           elapsed_ms: None,
           exit_code: None,
+          prebuild: None,
           prebuild_ms: None,
           diagnosis: "<img src=x>",
           log: None,
@@ -321,4 +322,28 @@ test "ge70: distinguish graph and extern backend failures from ordinary diagnost
     ).outcome,
     "test_failure",
   )
+}
+
+///|
+test "prebuild evidence belongs to the invoking command" {
+  let start = "INFO n2::work:774: executing build buildid=BuildId(1) location=a/b@RunPrebuild_0:0\n"
+  let done = "INFO n2::work:858: build succeeded buildid=BuildId(1) location=a/b@RunPrebuild_0:0\n"
+  assert_true(
+    prebuild_observation(start, 1, false) is Some({ status: "unknown", }),
+  )
+  assert_true(
+    prebuild_observation(start + done, 1, false) is Some({ status: "passed", }),
+  )
+  for
+    line in [
+      "Error: failed to run script a/b out.mbt (prebuild): tool exec", "1: a/b@RunPrebuild_1:0: input /work/m0/tests/x missing",
+      "INFO n2::work:841: build failed buildid=BuildId(1) location=a/b@RunPrebuild_0:0",
+    ] {
+    assert_true(
+      prebuild_observation(start + done + line, 1, true)
+      is Some({ status: "failed", }),
+    )
+  }
+  assert_true(prebuild_observation("", 0, false) is None)
+  assert_true(prebuild_observation("", 0, true) is Some({ status: "passed", }))
 }

@@ -70,6 +70,7 @@ fn label(key : String) -> String {
     "no_tests" => "无测试"
     "skipped" => "全部跳过"
     "not_run" => "未运行"
+    "prebuild" => "预构建"
     "build" => "编译"
     "test" => "测试"
     _ => "未判定"
@@ -217,6 +218,11 @@ fn stage_details(stage : Stage, base : String) -> String {
     Some(n) => " · 含预构建 \{n} ms"
     None => ""
   }
+  let child = match stage.prebuild {
+    Some(sub) =>
+      "<div class=\"substage \{stage_color(sub.status)}\">↳ 预构建 · \{label(sub.status)}</div>"
+    None => ""
+  }
   let log = if stage.log is Some(path) && safe_log(path) {
     "<a href=\"./\{html(base)}\{html(path)}\">查看日志 ↗</a>"
   } else {
@@ -228,7 +234,7 @@ fn stage_details(stage : Stage, base : String) -> String {
     "<pre>\{html(stage.command.join(" "))}\n\{html(stage.diagnosis)}</pre>"
   }
   (
-    $|<section><h4><span class="\{stage_color(stage.status)}">\{label(stage.name)} · \{label(stage.status)}</span> <code>\{exit}　\{ms}\{generator}</code> \{log}</h4>\{evidence}</section>
+    $|<section><h4><span class="\{stage_color(stage.status)}">\{label(stage.name)} · \{label(stage.status)}</span> <code>\{exit}　\{ms}\{generator}</code> \{log}</h4>\{child}\{evidence}</section>
   )
 }
 
@@ -296,7 +302,12 @@ fn row(p : Package, i : Int32, run : Run, base : String) -> String {
       stage.status
     }
     if stage.name == "build" || stage.name == "test" {
-      flow += flow_step(stage.name, status, label(status))
+      let hint = if stage.prebuild is Some({ status: "failed", }) {
+        "预构建失败"
+      } else {
+        label(status)
+      }
+      flow += flow_step(stage.name, status, hint)
     }
     details += stage_details({ ..stage, status, }, base)
   }
@@ -355,7 +366,12 @@ fn failures(run : Run, published : Bool) -> String {
     }
     for s in p.stages {
       if s.status == "failed" {
-        stage = label(s.name)
+        stage = label(s.name) +
+          (if s.prebuild is Some({ status: "failed", }) {
+            " / 预构建"
+          } else {
+            ""
+          })
         if s.diagnosis != "" {
           issue = s.diagnosis.split("\n").collect()[0].to_owned()
         }

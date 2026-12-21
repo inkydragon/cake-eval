@@ -49,6 +49,11 @@ pub struct Package {
 }
 
 #derive(@json.FromJson, @json.ToJson)
+pub struct Prebuild {
+  status : String
+}
+
+#derive(@json.FromJson, @json.ToJson)
 pub struct Run {
   cake_eval_version : String?
   termination : String?
@@ -72,6 +77,7 @@ pub struct Stage {
   status : String
   command : Array[String]
   elapsed_ms : Int32?
+  prebuild : Prebuild?
   prebuild_ms : Int32?
   exit_code : Int32?
   diagnosis : String

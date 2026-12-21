@@ -153,6 +153,7 @@ async fn registry_probe(
     command,
     elapsed_ms: Some(elapsed),
     exit_code: Some(result.exit_code),
+    prebuild: None,
     prebuild_ms: None,
     log: Some(evidence.log),
     log_bytes: Some(evidence.log_bytes),

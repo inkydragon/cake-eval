@@ -32,6 +32,7 @@ fn not_run(name : String) -> Stage {
     command: [],
     elapsed_ms: None,
     exit_code: None,
+    prebuild: None,
     prebuild_ms: None,
     diagnosis: "",
     log: None,
@@ -132,6 +133,11 @@ async fn evaluate(
       result.expired(),
       budget_ms,
     )
+    let prebuild_ms = if synthetic {
+      None
+    } else {
+      generator_time(evidence.stderr)
+    }
     tests = assessment.tests
     outcome = assessment.outcome
     stages[stages.length() - 1] = {
@@ -144,11 +150,12 @@ async fn evaluate(
       command,
       elapsed_ms: Some(elapsed),
       exit_code: Some(result.exit_code),
-      prebuild_ms: if synthetic {
-        None
-      } else {
-        generator_time(evidence.stderr)
-      },
+      prebuild: prebuild_observation(
+        evidence.stderr,
+        result.exit_code,
+        prebuild_ms is Some(_),
+      ),
+      prebuild_ms,
       diagnosis: if result.truncated {
         assessment.diagnosis + " [日志已截断，保留首尾]"
       } else {

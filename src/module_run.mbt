@@ -124,6 +124,7 @@ async fn attempt(
     command: trace.command,
     exit_code: trace.exit,
     elapsed_ms: Some(@runner.elapsed_ms(start)),
+    prebuild: None,
     prebuild_ms: None,
     diagnosis,
     log: Some(log),

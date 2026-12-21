@@ -16,6 +16,12 @@ moon test --target native src/README.mbt.md
 默认 100 MiB 对应 60 MiB。设置 `--target-disk-mib 512` 且可用空间充足时，单文件最多写入 322,122,547 字节。
 工作区总量限制仍独立生效。此限制不适用于直接在宿主机执行的内置样例。
 
+## 预构建
+
+`build` 和 `test` 都可能触发 MoonBit 的预构建规则。`stages[].prebuild.status` 记录观测到的子阶段结果，多个任务中任一失败即为失败。
+没有任务事件或明确诊断时，`prebuild` 为空。子阶段共用父阶段的日志、耗时和空间统计。
+`prebuild_ms` 只统计已计时的生成器，不能当成所有预构建任务的总耗时。
+
 ## 选择工具链
 
 示例用 `@eval` 导入 CakeEval，见 [moon.pkg](moon.pkg)。评测器和被测工具链可以不同，

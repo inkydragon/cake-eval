@@ -79,6 +79,7 @@ test "only preparation stages participate in the installation summary" {
       status: "not_run",
       command: [],
       elapsed_ms: None,
+      prebuild: None,
       prebuild_ms: None,
       exit_code: None,
       diagnosis: "",
@@ -159,4 +160,17 @@ test "public rows keep original totals, hide successful names and align anchors"
       "本次没有异常目标",
     ),
   )
+}
+
+///|
+test "nested prebuild shares the parent log and does not add to elapsed time" {
+  let run = decode(
+    (
+      #|{"source":"community","backend":"wasm-gc","started_ms":"0","toolchain":"moon","packages":[{"name":"a","path":"a","outcome":"build_error","stages":[{"name":"build","status":"failed","command":[],"diagnosis":"missing","elapsed_ms":500,"prebuild_ms":50,"prebuild":{"status":"failed"}}]}]}
+    ),
+  )
+  let p = run.packages[0]
+  assert_eq(p.elapsed(), Some(500))
+  assert_true(row(p, 0, run, "").contains("预构建 · 失败"))
+  assert_true(failures(run, false).contains("编译 / 预构建"))
 }
