@@ -30,7 +30,7 @@ pub fn moon_env(String) -> Map[String, String]
 
 pub async fn mount_for_modules(String, String, target_bytes~ : Int64) -> Int32?
 
-pub fn prepare_tools(String, Array[(String, String)], String, String) -> Command
+pub fn prepare_tools(String, Array[(String, String)], String, String, disk_bytes? : Int64) -> Command
 
 pub fn prepare_tree(Array[(String, String)], String, String) -> Command
 
@@ -79,8 +79,8 @@ pub struct Workspace {
 }
 pub async fn Workspace::close(Self) -> Unit nocancel
 pub fn Workspace::directory(Self) -> String
-pub async fn Workspace::extract_member(Self, Int32, String) -> Command
-pub fn Workspace::moon(Self, String, Array[String], tools? : String) -> Command
+pub async fn Workspace::extract_member(Self, Int32, String, disk_bytes? : Int64) -> Command
+pub fn Workspace::moon(Self, String, Array[String], tools? : String, disk_bytes? : Int64) -> Command
 pub async fn Workspace::write_manifest(Self, String) -> Unit
 
 // Type aliases

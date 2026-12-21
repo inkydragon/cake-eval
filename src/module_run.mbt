@@ -61,12 +61,19 @@ async fn Resolution::install(
   tools : Array[Archive],
   work : @runner.Workspace,
   trace : Trace,
+  disk_bytes~ : Int64,
 ) -> Unit {
   if !tools.is_empty() && !@fs.exists(self.bin + "/.ready") {
     let files = tools.map(a => (self.file(a), a.short() + ".zip"))
     ignore(
       trace.exec(
-        @runner.prepare_tools(self.moon, files, self.bin, build_generator),
+        @runner.prepare_tools(
+          self.moon,
+          files,
+          self.bin,
+          build_generator,
+          disk_bytes~,
+        ),
         60000,
       ),
     )
@@ -76,7 +83,7 @@ async fn Resolution::install(
   for i, a in archives {
     let dir = "m\{i}"
     members.push("\"" + dir + "\"")
-    ignore(trace.exec(work.extract_member(i, self.file(a)), 15000))
+    ignore(trace.exec(work.extract_member(i, self.file(a), disk_bytes~), 15000))
   }
   work.write_manifest("members = [" + members.join(",") + "]\n")
 }
@@ -192,16 +199,24 @@ async fn Resolution::evaluate_entry(
             item.tools,
             work,
             trace,
+            disk_bytes=meter.limits.disk_bytes,
           )
         _ => {
           let tree = ["tree", "--json"]
           verify_workspace(
-            trace.exec(work.moon(self.moon, tree), 15000),
+            trace.exec(
+              work.moon(self.moon, tree, disk_bytes=meter.limits.disk_bytes),
+              15000,
+            ),
             [item.selected.unwrap(), ..item.dependencies],
           )
           if !item.dependencies.is_empty() {
             let graph = trace.exec(
-              work.moon(self.moon, [..tree, "--package", "--target", "wasm-gc"]),
+              work.moon(
+                self.moon,
+                [..tree, "--package", "--target", "wasm-gc"],
+                disk_bytes=meter.limits.disk_bytes,
+              ),
               15000,
             )
             paths = root_packages(

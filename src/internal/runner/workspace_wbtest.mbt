@@ -57,3 +57,27 @@ async test "an exhausted budget cannot disable GNU timeout" {
   }
   assert_true(rejected)
 }
+
+///|
+async test "sandbox file cap follows the effective workspace size in bytes" {
+  let w = temporary()
+  defer w.close()
+  let moon = "/sdk/bin/moon"
+  assert_true(w.moon(moon, ["build"]).argv().contains("--fsize=62914560"))
+  let disk_bytes = 536870912L
+  for
+    cmd in [
+      w.extract_member(0, "/a.zip", disk_bytes~),
+      prepare_tools(moon, [], "/tools", "", disk_bytes~),
+      w.moon(moon, ["tree"], disk_bytes~),
+      w.moon(moon, ["build"], disk_bytes~),
+      w.moon(moon, ["test"], disk_bytes~),
+    ] {
+    assert_true(cmd.argv().contains("--fsize=322122547"))
+  }
+  let probe = isolated(isolation(disk_bytes~), [
+    "/usr/bin/prlimit", "--fsize", "--noheadings", "--output", "SOFT", "--raw",
+  ]).run(5000)
+  assert_eq(probe.exit_code, 0)
+  assert_eq(probe.stdout_text().trim().to_owned(), "322122547")
+}

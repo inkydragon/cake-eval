@@ -105,7 +105,8 @@ async fn evaluate(
           cwd=target.path,
           env=@runner.moon_env(moon),
         )
-      Sandboxed(work, tools) => work.moon(moon, args, tools?)
+      Sandboxed(work, tools) =>
+        work.moon(moon, args, tools?, disk_bytes=meter.limits.disk_bytes)
     }
     let command = cmd.logical()
     let start = @bench.monotonic_clock_start()

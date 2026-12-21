@@ -39,11 +39,12 @@ pub async fn Workspace::extract_member(
   self : Workspace,
   index : Int32,
   file : String,
+  disk_bytes~ : Int64 = TARGET_BYTES,
 ) -> Command {
   guard self.owned && index >= 0 else { fail("Invalid workspace member") }
   let dest = self.root + "/m\{index}"
   @fs.mkdir(dest)
-  extract(file, dest)
+  extract(file, dest, disk_bytes)
 }
 
 ///|

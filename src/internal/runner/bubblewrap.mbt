@@ -1,11 +1,11 @@
 ///|
 /// Isolate PID, network and filesystem views. Never bind the user's entire
 /// Moon home: it can contain registry credentials.
-fn isolation() -> Array[String] {
+fn isolation(disk_bytes~ : Int64 = TARGET_BYTES) -> Array[String] {
   [
     "/usr/bin/prlimit",
     "--cpu=300",
-    "--fsize=" + TARGET_BYTES.to_string(),
+    "--fsize=" + (disk_bytes * 3L / 5L).to_string(),
     "--nofile=512",
     "--core=0",
     "--",
@@ -49,10 +49,10 @@ fn isolation() -> Array[String] {
 }
 
 ///|
-fn sandbox(moon : String) -> Array[String] {
+fn sandbox(moon : String, disk_bytes~ : Int64 = TARGET_BYTES) -> Array[String] {
   let home = @path.Path(moon).dirname().dirname().to_string()
   [
-    ..isolation(),
+    ..isolation(disk_bytes~),
     "--ro-bind",
     home + "/bin",
     "/moon/bin",
@@ -157,17 +157,19 @@ pub fn prepare_tools(
   files : Array[(String, String)],
   output : String,
   script : String,
+  disk_bytes~ : Int64 = TARGET_BYTES,
 ) -> Command {
-  isolated([..sandbox(moon), ..inputs(files), "--bind", output, "/output"], [
-    "/bin/bash", "-ec", script,
-  ])
+  isolated(
+    [..sandbox(moon, disk_bytes~), ..inputs(files), "--bind", output, "/output"],
+    ["/bin/bash", "-ec", script],
+  )
 }
 
 ///|
-fn extract(file : String, dest : String) -> Command {
+fn extract(file : String, dest : String, disk_bytes : Int64) -> Command {
   isolated(
     [
-      ..isolation(),
+      ..isolation(disk_bytes~),
       "--ro-bind",
       file,
       "/input.zip",
@@ -190,8 +192,9 @@ pub fn Workspace::moon(
   moon : String,
   args : Array[String],
   tools? : String,
+  disk_bytes~ : Int64 = TARGET_BYTES,
 ) -> Command {
-  let prefix = sandbox(moon)
+  let prefix = sandbox(moon, disk_bytes~)
   if tools is Some(path) {
     prefix.push("--ro-bind")
     prefix.push(path)
