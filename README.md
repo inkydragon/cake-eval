@@ -31,8 +31,8 @@ moon run --target native src/cmd/cake-eval -- run \
 
 - [CLI 使用指南](src/cmd/cake-eval/README.md) · 真实模块、固定演示、锁定重跑和报告重建
 - [MoonBit 可执行示例](src/examples/README.mbt.md) · 使用开发中的 API 评测本地样本
-- [资源限制与中止](docs/architecture.md#已生效的资源限制) · 时间、磁盘和停止原因
-- [项目架构](docs/architecture.md) · 执行隔离、结果判定和回归验证
+- [资源限制与中止](src/cmd/cake-eval/README.md#资源限制与中止) · 时间、磁盘和停止原因
+- [项目架构](docs/architecture.md) · 评测流程、隔离边界与结果发布
 - [版本记录](CHANGELOG.md) · 已发布和开发中的变更
 - [开发计划](https://github.com/inkydragon/cake-eval/blob/dev/TODO.md) · 版本目标、改进项与功能范围
 

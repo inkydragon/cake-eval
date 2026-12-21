@@ -26,7 +26,7 @@ moon run --target native src/cmd/cake-eval -- run \
   --suite controlled --toolchain "$(command -v moon)" --out run/controlled
 ```
 
-要自动核对九个目标及包源请求，见[回归验证](../../../docs/architecture.md#回归验证)中的 `tools/registry.mbtx`。
+要自动核对九个目标及包源请求，先执行 `moon build --target native`，再运行 [tools/registry.mbtx](../../../tools/registry.mbtx)。
 
 ## 查看与重建报告
 
@@ -81,7 +81,7 @@ moon run --target native src/cmd/cake-eval -- run \
 ```
 
 复现原环境还需核对工具链和资源设置。例如排查磁盘超限时，可对本轮所有目标放宽工作区和时间预算。
-`unlimited` 只取消整批时限，其他[资源限制](../../../docs/architecture.md#已生效的资源限制)仍生效。
+`unlimited` 只取消整批时限，其他[资源限制](#资源限制与中止)仍生效。
 
 ```sh
 moon run --target native src/cmd/cake-eval -- run \
@@ -90,6 +90,18 @@ moon run --target native src/cmd/cake-eval -- run \
 ```
 
 要在同一份报告中追加九个受控场景，可给 `--modules` 命令加上 `--include-synthetic`，需要回环网络。
+
+## 资源限制与中止
+
+单目标时限和工作区上限见 `run --help`。排查超限时还需注意以下约束。
+
+- 单个压缩归档最多 32 MiB，下载超限记为 `fetch_error`。调高工作区上限不会改变下载限制。
+- 整批磁盘预算取 10 GiB 和启动时可用空间的 90% 中较小者。涉及多个文件系统时按最小可用空间计算。
+- `target_timeout` 或 `target_disk_limit` 只结束当前目标。`run_timeout` 或 `run_disk_limit` 停止整批评测，原因见 `run.log`。
+
+查看 `results.json` 时，`disk_peak_bytes` 是观测到的工作区峰值。
+各阶段的 `disk_bytes` 为结束时占用，`disk_delta_bytes` 为相对上一阶段的净变化（首阶段以目标启动时为基准），
+`log_bytes` 为实际保存的日志大小。未取得的统计为 `null`。
 
 ## 从下载榜生成名单
 
