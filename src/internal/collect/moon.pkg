@@ -1,4 +1,5 @@
 import {
+  "cyhan/cake-eval/internal/budget",
   "cyhan/cake-eval/internal/policy",
   "cyhan/cake-eval/internal/model",
   "cyhan/cake-eval/internal/runner",

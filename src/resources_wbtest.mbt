@@ -6,7 +6,7 @@ async test "deadlines cancel active commands and record which scope stopped" {
   @fs.mkdir(stage)
   let batch = start_batch(Controlled, stage, root, [], None)
   let single = { ..batch, limits: { ..batch.limits, timeout_ms: 100, }, }
-  async fn slow(_ : Meter) -> Unit {
+  async fn slow(_ : Trial) -> Unit {
     ignore(@runner.host(["/bin/sleep", "5"]).run(7000))
     fail("deadline did not cancel child")
   }
@@ -106,10 +106,19 @@ async test "shared cache growth consumes only batch space" {
   @fs.mkdir(work)
   let batch = start_batch(Controlled, stage, root, [], None)
   let limited = { ..batch, limit: 65536L, }
-  assert_true(limited.check_disk(meter_for(work, true)) is None)
+  assert_true(
+    limited.watchdog().check_disk(@budget.meter(work, true, default_limits()))
+    is None,
+  )
   @fs.write_binary(stage + "/archive", Bytes::make(131072, 1))
-  assert_true(batch.check_disk(meter_for(work, true)) is None)
-  guard limited.check_disk(meter_for(work, true)) is Some(reason) else {
+  assert_true(
+    batch.watchdog().check_disk(@budget.meter(work, true, default_limits()))
+    is None,
+  )
+  guard limited
+    .watchdog()
+    .check_disk(@budget.meter(work, true, default_limits()))
+    is Some(reason) else {
     fail("missing batch limit")
   }
   assert_true(
@@ -141,11 +150,11 @@ async test "stage deltas exclude existing files and preserve negative changes an
   @fs.mkdir(work)
   @fs.write_text(work + "/existing", "baseline")
   let batch = start_batch(Controlled, work, root, [], None)
-  let meter = meter_for(work, false)
-  assert_true(batch.check_disk(meter) is None)
-  let baseline = meter.previous.unwrap()
+  let meter = @collect.trial(work, false, default_limits(), evidence="")
+  assert_true(batch.watchdog().check_disk(meter.budget) is None)
+  let baseline = meter.budget.previous.unwrap()
   @fs.write_binary(work + "/temp", Bytes::make(65536, 1))
-  assert_true(batch.check_disk(meter) is None)
+  assert_true(batch.watchdog().check_disk(meter.budget) is None)
   meter.stages.push(@model.observation(Build, 0))
   meter.snapshot()
   let peak = meter.stages[0].disk_bytes.unwrap()
@@ -157,7 +166,7 @@ async test "stage deltas exclude existing files and preserve negative changes an
   let last = meter.stages[1]
   assert_eq(last.disk_bytes, Some(baseline))
   assert_eq(last.disk_delta_bytes, Some(baseline - peak))
-  assert_eq(meter.peak, Some(peak))
+  assert_eq(meter.budget.peak, Some(peak))
 }
 
 ///|

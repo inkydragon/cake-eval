@@ -34,7 +34,12 @@ async test "an interruption after resolution preserves the replayable graph" {
           fail("stop before fetch")
         }
       },
-      meter=meter_for(work.directory(), true),
+      meter=@collect.trial(
+        work.directory(),
+        true,
+        default_limits(),
+        evidence=dir,
+      ),
     ),
   ) catch {
     _ => ()

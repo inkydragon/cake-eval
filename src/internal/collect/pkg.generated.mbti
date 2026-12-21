@@ -2,11 +2,15 @@
 package "cyhan/cake-eval/internal/collect"
 
 import {
+  "cyhan/cake-eval/internal/budget",
+  "cyhan/cake-eval/internal/model",
   "cyhan/cake-eval/internal/runner",
 }
 
 // Values
 pub fn session(String) -> Session
+
+pub fn trial(String, Bool, @model.TargetLimits, evidence~ : String) -> Trial
 
 // Errors
 
@@ -17,6 +21,17 @@ pub struct Session {
 pub fn Session::position(Self) -> Int32
 pub async fn Session::run(Self, @runner.Command, Int32, archive_limit? : Int32) -> @runner.Capture
 pub async fn Session::save_tools(Self, Map[String, String]) -> Unit
+
+pub(all) struct Trial {
+  budget : @budget.Meter
+  stages : Array[@model.Observation]
+  session : Session
+  mut members : Array[String]
+  mut name : String
+  mut path : String
+  mut version : String?
+}
+pub async fn Trial::snapshot(Self) -> Unit
 
 // Type aliases
 

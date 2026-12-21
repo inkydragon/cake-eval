@@ -88,61 +88,35 @@ async fn Batch::stop_run(self : Batch, reason : String) -> Unit {
 }
 
 ///|
-async fn Batch::check_disk(self : Batch, meter : Meter) -> Termination? {
-  let size = meter.measure()
-  if meter.previous is None {
-    meter.previous = Some(size)
+fn Batch::watchdog(self : Batch) -> @budget.Watchdog {
+  {
+    roots: self.roots,
+    baseline: self.baseline,
+    limit: self.limit,
+    limits: self.limits,
+    deadline: self.deadline,
   }
-  let capacity = meter.limits.disk_bytes
-  let persistent = @runner.usage(self.roots)
-  let used = (persistent - self.baseline).max(0L) +
-    (if meter.external { size } else { 0L })
-  if used >= self.limit ||
-    (size >= capacity && capacity < self.limits.disk_bytes) {
-    return Some({
-      code: RunDiskLimit,
-      stage: None,
-      limit: Some(self.limit),
-      observed: Some(used),
-      detail: "run_disk_limit used_bytes=\{used} limit_bytes=\{self.limit}",
-    })
-  }
-  // Cache misses and shared tool preparation must not change a target's
-  // allowance. Their allocation is still charged to the batch above.
-  if size >= self.limits.disk_bytes {
-    return Some({
-      code: TargetDiskLimit,
-      stage: None,
-      limit: Some(self.limits.disk_bytes),
-      observed: Some(size),
-      detail: "target_disk_limit used_bytes=\{size} limit_bytes=\{self.limits.disk_bytes}",
-    })
-  }
-  None
 }
 
 ///|
-/// The enclosing timeout cancels even a blocked fetch or a parallel task
-/// group. A final snapshot catches short commands between monitor samples.
 async fn Batch::target(
   self : Batch,
   target : @plan.Target,
   dir : String,
-  action : async (Meter) -> Unit,
+  action : async (Trial) -> Unit,
   external~ : Bool = false,
 ) -> Package {
   let { id, request: name, synthetic, scope, .. } = target
   let evidence = @store.begin(self.out, id, target)
   let start = @bench.monotonic_clock_start()
-  let left = self.deadline
-    .map(d => d.remaining())
-    .unwrap_or(self.limits.timeout_ms + 1)
-  let ms = left.min(self.limits.timeout_ms)
-  let mut stopped : Termination? = None
-  let meter = meter_for(dir, external, evidence~, limits={
-    ..self.limits,
-    timeout_ms: ms,
-  })
+  let watchdog = self.watchdog()
+  let left = watchdog.remaining()
+  let meter = @collect.trial(
+    dir,
+    external,
+    { ..self.limits, timeout_ms: left.min(self.limits.timeout_ms), },
+    evidence~,
+  )
   let stages = meter.stages
   meter.name = name
   meter.path = name
@@ -151,52 +125,7 @@ async fn Batch::target(
     meter.version = Some(ver.to_owned())
   }
   let mut termination : Termination? = None
-  let completed = if ms <= 0 {
-    None
-  } else {
-    @async.with_timeout_opt(ms, () => {
-      stopped = self.check_disk(meter)
-      if stopped is None {
-        @async.with_task_group() <| group => {
-          group.spawn_bg(no_wait=true, () => {
-            while true {
-              @async.sleep(@policy.DISK_POLL_INTERVAL_MS)
-              if self.check_disk(meter) is Some(reason) {
-                stopped = Some(reason)
-                group.return_immediately()
-                break
-              }
-            }
-          })
-          action(meter)
-        }
-        if stopped is None {
-          stopped = self.check_disk(meter)
-        }
-      }
-    })
-  }
-  if completed is None {
-    let batch = left <= self.limits.timeout_ms
-    let code : Outcome = if batch { RunTimeout } else { TargetTimeout }
-    let limit = if batch {
-      @policy.DEFAULT_RUN_TIMEOUT_MS
-    } else {
-      self.limits.timeout_ms
-    }
-    let used = if batch {
-      limit - left + @runner.elapsed_ms(start)
-    } else {
-      @runner.elapsed_ms(start)
-    }
-    stopped = Some({
-      code,
-      stage: None,
-      limit: Some(limit.to_int64()),
-      observed: Some(used.to_int64()),
-      detail: "\{code.key()} limit_ms=\{limit}",
-    })
-  }
+  let stopped = watchdog.monitor(meter.budget, left, () => action(meter))
   if stopped is Some(reason) {
     let elapsed = @runner.elapsed_ms(start)
     let detail = "\{reason.detail} target=\{name} elapsed_ms=\{elapsed}"
@@ -229,8 +158,8 @@ async fn Batch::target(
     members: meter.members,
     synthetic,
     scope,
-    limits: meter.limits,
-    disk_peak_bytes: meter.peak,
+    limits: meter.budget.limits,
+    disk_peak_bytes: meter.budget.peak,
     observations: stages,
     termination,
   }

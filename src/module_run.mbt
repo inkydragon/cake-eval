@@ -103,7 +103,7 @@ async fn Resolution::extract(
 
 ///|
 async fn attempt(
-  meter : Meter,
+  meter : Trial,
   step : StepKind,
   action : async (Trace) -> Unit,
 ) -> Bool {
@@ -145,7 +145,7 @@ async fn Resolution::evaluate_entry(
   row : LockedModule,
   work : @runner.Workspace,
   save_lock : async (LockedModule) -> Unit,
-  meter~ : Meter,
+  meter~ : Trial,
 ) -> Unit {
   let stages = meter.stages
   let (name, _) = module_spec(row.requested)
@@ -206,19 +206,27 @@ async fn Resolution::evaluate_entry(
             trace,
           )
         Tools =>
-          self.install(item.tools, trace, disk_bytes=meter.limits.disk_bytes)
+          self.install(
+            item.tools,
+            trace,
+            disk_bytes=meter.budget.limits.disk_bytes,
+          )
         Extract =>
           self.extract(
             [item.selected.unwrap(), ..item.dependencies],
             work,
             trace,
-            disk_bytes=meter.limits.disk_bytes,
+            disk_bytes=meter.budget.limits.disk_bytes,
           )
         _ => {
           let tree = ["tree", "--json"]
           verify_workspace(
             trace.exec(
-              work.moon(self.moon, tree, disk_bytes=meter.limits.disk_bytes),
+              work.moon(
+                self.moon,
+                tree,
+                disk_bytes=meter.budget.limits.disk_bytes,
+              ),
               @policy.WORKSPACE_CHECK_MS,
             ),
             [item.selected.unwrap(), ..item.dependencies],
@@ -228,7 +236,7 @@ async fn Resolution::evaluate_entry(
               work.moon(
                 self.moon,
                 [..tree, "--package", "--target", @policy.BACKEND],
-                disk_bytes=meter.limits.disk_bytes,
+                disk_bytes=meter.budget.limits.disk_bytes,
               ),
               @policy.WORKSPACE_CHECK_MS,
             )

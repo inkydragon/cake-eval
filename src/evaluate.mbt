@@ -28,8 +28,8 @@ fn local_target(path : String) -> Target {
 async fn evaluate(
   moon : String,
   target : Target,
-  meter~ : Meter,
-  budget_ms~ : Int32 = meter.limits.timeout_ms,
+  meter~ : Trial,
+  budget_ms~ : Int32 = meter.budget.limits.timeout_ms,
 ) -> Unit {
   let stages = meter.stages
   meter.name = target.name
@@ -60,7 +60,7 @@ async fn evaluate(
           env=@runner.moon_env(moon),
         )
       Sandboxed(work, tools) =>
-        work.moon(moon, args, tools?, disk_bytes=meter.limits.disk_bytes)
+        work.moon(moon, args, tools?, disk_bytes=meter.budget.limits.disk_bytes)
     }
     let command = cmd.logical()
     let start = @bench.monotonic_clock_start()
