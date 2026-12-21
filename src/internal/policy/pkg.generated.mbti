@@ -4,6 +4,10 @@ package "cyhan/cake-eval/internal/policy"
 // Values
 pub const AVAILABLE_DISK_PERCENT : Int64 = 90
 
+pub const BACKEND : String = "wasm-gc"
+
+pub const CHECKSUM_TIMEOUT_MS : Int32 = 5_000
+
 pub const CPU_TIME_SECONDS : Int32 = 300
 
 pub const DEFAULT_RUN_TIMEOUT_MS : Int32 = 3_600_000
@@ -12,13 +16,31 @@ pub const DEFAULT_TARGET_DISK_BYTES : Int64 = 104_857_600
 
 pub const DEFAULT_TARGET_TIMEOUT_MS : Int32 = 300_000
 
+pub const DEPENDENCY_TIMEOUT_MS : Int32 = 60_000
+
 pub const DISK_POLL_INTERVAL_MS : Int32 = 250
 
 pub const DISK_SAMPLE_ATTEMPTS : Int32 = 3
 
+pub const DOWNLOAD_ATTEMPT_SECONDS : Int32 = 30
+
+pub const DOWNLOAD_CONCURRENCY : Int32 = 3
+
+pub const DOWNLOAD_RETRIES : Int32 = 2
+
+pub const DOWNLOAD_ROOT : String = "https://download.mooncakes.io"
+
+pub const DOWNLOAD_TIMEOUT_MS : Int32 = 95_000
+
+pub const EXTRACT_TIMEOUT_MS : Int32 = 15_000
+
 pub const FILE_SIZE_PERCENT : Int64 = 60
 
+pub const FROZEN_FLAG : String = "--frozen"
+
 pub const KILL_GRACE_SECONDS : Int32 = 1
+
+pub const MAX_ARCHIVE_BYTES : Int32 = 33_554_432
 
 pub const MAX_PROBE_OUTPUT_BYTES : Int32 = 65_536
 
@@ -34,6 +56,8 @@ pub const MAX_TASK_EVENTS_BYTES : Int32 = 1_048_576
 
 pub const MAX_TASK_LINE_BYTES : Int32 = 65_536
 
+pub const METADATA_TIMEOUT_MS : Int32 = 30_000
+
 pub const OPEN_FILE_LIMIT : Int32 = 512
 
 pub const SANDBOX_TMP_BYTES : Int64 = 536_870_912
@@ -44,7 +68,15 @@ pub const STREAM_TAIL_BYTES : Int32 = 8_192
 
 pub const TASK_FAILURE_RESERVE_BYTES : Int32 = 262_144
 
+pub const TOOLCHAIN_PROBE_MS : Int32 = 5_000
+
+pub const TOOL_BUILD_TIMEOUT_MS : Int32 = 60_000
+
 pub const USAGE_TIMEOUT_MS : Int32 = 10_000
+
+pub const UTILITY_PROBE_MS : Int32 = 3_000
+
+pub const WORKSPACE_CHECK_MS : Int32 = 15_000
 
 pub let truncation_marker : Bytes
 

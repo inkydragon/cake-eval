@@ -6,10 +6,6 @@ fn check_success(result : @runner.Capture, action : String) -> Unit raise {
 }
 
 ///|
-/// Keep curl and the in-memory capture in sync for each compressed ZIP (32 MiB).
-const ARCHIVE_BYTES : Int32 = 33_554_432
-
-///|
 async fn download(archive : Archive, trace? : Trace) -> Bytes {
   let command = @runner.downloader([
     "/usr/bin/curl",
@@ -19,17 +15,21 @@ async fn download(archive : Archive, trace? : Trace) -> Bytes {
     "--proto-redir",
     "=https",
     "--retry",
-    "2",
+    @policy.DOWNLOAD_RETRIES.to_string(),
     "--max-time",
-    "30",
+    @policy.DOWNLOAD_ATTEMPT_SECONDS.to_string(),
     "--max-filesize",
-    ARCHIVE_BYTES.to_string(),
-    "https://download.mooncakes.io/user/\{archive.name}/\{archive.version}.zip",
+    @policy.MAX_ARCHIVE_BYTES.to_string(),
+    @policy.DOWNLOAD_ROOT + "/user/\{archive.name}/\{archive.version}.zip",
   ])
   let result = if trace is Some(t) {
-    t.session.run(command, 95000, archive_limit=ARCHIVE_BYTES)
+    t.session.run(
+      command,
+      @policy.DOWNLOAD_TIMEOUT_MS,
+      archive_limit=@policy.MAX_ARCHIVE_BYTES,
+    )
   } else {
-    command.run(95000, limit=ARCHIVE_BYTES)
+    command.run(@policy.DOWNLOAD_TIMEOUT_MS, limit=@policy.MAX_ARCHIVE_BYTES)
   }
   if trace is Some(t) && result.expired() {
     t.expired = true
@@ -45,9 +45,9 @@ async fn verify(archive : Archive, path : String, trace? : Trace) -> Unit {
   }
   let command = ["/usr/bin/sha256sum", "--", path]
   let sum = if trace is Some(t) {
-    t.session.run(@runner.host(command), 5000)
+    t.session.run(@runner.host(command), @policy.CHECKSUM_TIMEOUT_MS)
   } else {
-    @runner.host(command).run(5000)
+    @runner.host(command).run(@policy.CHECKSUM_TIMEOUT_MS)
   }
   if trace is Some(t) && sum.expired() {
     t.expired = true
@@ -110,7 +110,7 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
       pending.push(() => fetch_archive(archive, cache))
     }
   }
-  ignore(@async.all(pending, max_concurrency=3))
+  ignore(@async.all(pending, max_concurrency=@policy.DOWNLOAD_CONCURRENCY))
   let archive_ms = @runner.elapsed_ms(start)
   @fs.mkdir(root, allow_existing=false)
   let mut published = false
@@ -120,7 +120,7 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
     archive_inputs(cache, community),
     root,
     unpack,
-  ).run(15000)
+  ).run(@policy.EXTRACT_TIMEOUT_MS)
   check_success(unpacked, "Unpack isolated module tree")
   let unpack_ms = @runner.elapsed_ms(unpack_start)
   let bootstrap_start = @bench.monotonic_clock_start()
@@ -129,7 +129,7 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit {
     archive_inputs(cache, bootstrap),
     root + "/bin",
     build_generator,
-  ).run(60000)
+  ).run(@policy.TOOL_BUILD_TIMEOUT_MS)
   check_success(built, "Build offline generator")
   let bootstrap_ms = @runner.elapsed_ms(bootstrap_start)
   let state : Prepared = {
@@ -192,13 +192,13 @@ async fn community_targets(
       version: Some(archive.version),
       execution: Sandboxed(work, Some(tools)),
       options: if workspace {
-        [".", "--frozen"]
+        [".", @policy.FROZEN_FLAG]
       } else {
-        ["--frozen"]
+        [@policy.FROZEN_FLAG]
       },
     })
   }
-  let probe = @runner.probe(moon).run(5000)
+  let probe = @runner.probe(moon).run(@policy.CHECKSUM_TIMEOUT_MS)
   check_success(probe, "Bubblewrap unavailable")
   let cache_state = if cached == 0 {
     "cold"

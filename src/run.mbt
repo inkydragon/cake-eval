@@ -91,7 +91,7 @@ async fn execute(
       "controlled"
     },
     toolchain,
-    backend: "wasm-gc",
+    backend: environment.backend,
     started_ms,
     elapsed_ms: None,
     preparation_ms: None,

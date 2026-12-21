@@ -48,7 +48,7 @@ async fn Resolution::fetch(
   for _, a in unique {
     tasks.push(() => self.ensure(a, trace))
   }
-  let messages = @async.all(tasks, max_concurrency=3)
+  let messages = @async.all(tasks, max_concurrency=@policy.DOWNLOAD_CONCURRENCY)
   for line in messages {
     trace.log.write_string(line + "\n")
   }
@@ -72,7 +72,7 @@ async fn Resolution::install(
           build_generator,
           disk_bytes~,
         ),
-        60000,
+        @policy.TOOL_BUILD_TIMEOUT_MS,
       ),
     )
     @fs.write_text(self.bin + "/.ready", "ok")
@@ -91,7 +91,12 @@ async fn Resolution::extract(
   for i, a in archives {
     let dir = "m\{i}"
     members.push("\"" + dir + "\"")
-    ignore(trace.exec(work.extract_member(i, self.file(a), disk_bytes~), 15000))
+    ignore(
+      trace.exec(
+        work.extract_member(i, self.file(a), disk_bytes~),
+        @policy.EXTRACT_TIMEOUT_MS,
+      ),
+    )
   }
   work.write_manifest("members = [" + members.join(",") + "]\n")
 }
@@ -214,7 +219,7 @@ async fn Resolution::evaluate_entry(
           verify_workspace(
             trace.exec(
               work.moon(self.moon, tree, disk_bytes=meter.limits.disk_bytes),
-              15000,
+              @policy.WORKSPACE_CHECK_MS,
             ),
             [item.selected.unwrap(), ..item.dependencies],
           )
@@ -222,10 +227,10 @@ async fn Resolution::evaluate_entry(
             let graph = trace.exec(
               work.moon(
                 self.moon,
-                [..tree, "--package", "--target", "wasm-gc"],
+                [..tree, "--package", "--target", @policy.BACKEND],
                 disk_bytes=meter.limits.disk_bytes,
               ),
-              15000,
+              @policy.WORKSPACE_CHECK_MS,
             )
             paths = root_packages(
               graph,
@@ -271,7 +276,7 @@ async fn Resolution::evaluate_entry(
     path: row.requested,
     version: item.selected.map(a => a.version),
     execution: Sandboxed(work, tools),
-    options: [..paths, "--frozen"],
+    options: [..paths, @policy.FROZEN_FLAG],
   }
   evaluate(self.moon, target, meter~)
 }
@@ -291,7 +296,10 @@ async fn run_modules(
     fail("Expected the toolchain bin/moon executable")
   }
   guard !cache.trim().is_empty() else { fail("Empty cache path") }
-  check_success(@runner.probe(moon).run(5000), "Sandbox toolchain unavailable")
+  check_success(
+    @runner.probe(moon).run(@policy.TOOLCHAIN_PROBE_MS),
+    "Sandbox toolchain unavailable",
+  )
   @fs.mkdir(cache, recursive=true, allow_existing=true)
   let modules = []
   for i, row in rows {

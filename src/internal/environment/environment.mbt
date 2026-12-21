@@ -50,8 +50,8 @@ pub fn parse(
     core,
     host: probes.get("host"),
     utilities,
-    backend: "wasm-gc",
-    options: ["--target", "wasm-gc", "--output-json"],
+    backend: @policy.BACKEND,
+    options: ["--target", @policy.BACKEND, "--output-json"],
     limits,
     run_bytes,
     run_ms,
@@ -111,7 +111,9 @@ pub async fn tool_digests(dir : String) -> Map[String, String] {
     guard @fs.kind(path, follow_symlink=false) == Regular else {
       fail("Unexpected tool file: " + name)
     }
-    let r = @runner.host(["/usr/bin/sha256sum", "--", name], cwd=dir).run(5000)
+    let r = @runner.host(["/usr/bin/sha256sum", "--", name], cwd=dir).run(
+      @policy.CHECKSUM_TIMEOUT_MS,
+    )
     guard r.exit_code == 0 &&
       r.stdout_text().split_once(" ") is Some((digest, _)) &&
       digest.length() == 64 else {

@@ -63,7 +63,7 @@ async fn Resolution::view(
   let (name, v) = module_spec(spec)
   let text = trace.exec(
     @runner.registry(self.moon, ["moon", "view", spec, "--json"]),
-    30000,
+    @policy.METADATA_TIMEOUT_MS,
   )
   guard @json.parse(text)
     is {
@@ -114,7 +114,7 @@ async fn Resolution::dependencies(
     #|exec moon tree --json
   let text = trace.exec(
     @runner.registry(self.moon, ["/bin/sh", "-c", script, "probe", key]),
-    60000,
+    @policy.DEPENDENCY_TIMEOUT_MS,
   )
   let deps = []
   for spec in graph_dependencies(text, root.archive) {

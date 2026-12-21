@@ -19,7 +19,7 @@ async fn registry_probe(
   let command = if kind == "fetch" {
     [moon, "fetch", "demo/missing@0.1.0", "--no-update"]
   } else {
-    [moon, "build", "--target", "wasm-gc"]
+    [moon, "build", "--target", @policy.BACKEND]
   }
   let start = @bench.monotonic_clock_start()
   let mut response = None
@@ -80,7 +80,7 @@ async fn registry_probe(
           "NO_COLOR": "1",
           "LC_ALL": "C",
         }),
-        15000,
+        @policy.WORKSPACE_CHECK_MS,
       ),
     )
   }

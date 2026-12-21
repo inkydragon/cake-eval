@@ -42,7 +42,13 @@ async fn evaluate(
   let phases : Array[StageKind] = [Build, Test]
   for stage in phases {
     let name = stage.key()
-    let args = [name, ..target.options, "--target", "wasm-gc", "--output-json"]
+    let args = [
+      name,
+      ..target.options,
+      "--target",
+      @policy.BACKEND,
+      "--output-json",
+    ]
     if stage == Test {
       args.push("--test-failure-json")
     }

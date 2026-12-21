@@ -1,6 +1,11 @@
 ///|
 pub async fn version(moon : String) -> String {
-  let result = timed([moon, "version", "--all"], ".", 5000, env=moon_env(moon))
+  let result = timed(
+    [moon, "version", "--all"],
+    ".",
+    @policy.TOOLCHAIN_PROBE_MS,
+    env=moon_env(moon),
+  )
   guard result.exit_code == 0 else { fail(result.stderr_text()) }
   let text = result.stdout_text().trim().to_owned()
   guard text.has_prefix("moon ") &&
