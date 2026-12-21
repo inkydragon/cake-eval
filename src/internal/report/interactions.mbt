@@ -26,7 +26,7 @@ let interactions =
   #|  expand(row, false);
   #|  row.querySelector('button').onclick = () => expand(row, row.querySelector('.evidence').hidden);
   #|}
-  #|form.hidden = false;
+  #|form.hidden = rows.length === 0;
   #|form.oninput = filter;
   #|form.onsubmit = e => e.preventDefault();
   #|form.onreset = () => queueMicrotask(filter);

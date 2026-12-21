@@ -1,5 +1,9 @@
 ///|
 priv struct Overview {
+  total : Int32
+  real : Int32
+  real_passed : Int32
+  synthetic : Int32
   counts : Map[String, Int32]
   context : String
   headline : String
@@ -12,6 +16,7 @@ fn summarize(run : Run) -> Overview {
   let counts = Map([])
   let mut real = 0
   let mut synthetic = 0
+  let mut real_passed = 0
   let mut real_failed = 0
   let mut passed = 0
   let mut failed = 0
@@ -24,6 +29,9 @@ fn summarize(run : Run) -> Overview {
     match origin(p, run.source) {
       "community" => {
         real += 1
+        if key == "passed" {
+          real_passed += 1
+        }
         if key == "failed" {
           real_failed += 1
         }
@@ -72,5 +80,25 @@ fn summarize(run : Run) -> Overview {
     }
     issue + tests + note
   }
-  { counts, context, headline, }
+  {
+    total: run.packages.length(),
+    real,
+    real_passed,
+    synthetic,
+    counts,
+    context,
+    headline,
+  }
+}
+
+///|
+/// Preserve contradictions and unclassified outcomes for manual review.
+fn issue(p : Package) -> Bool {
+  if p.stages.any(s => s.status == "failed") {
+    return true
+  }
+  match category(p.outcome) {
+    "passed" | "no_tests" | "skipped" => false
+    _ => true
+  }
 }

@@ -133,3 +133,30 @@ test "labels cover acquisition and execution outcomes" {
     assert_false(label(key) == "未判定")
   }
 }
+
+///|
+test "public rows keep original totals, hide successful names and align anchors" {
+  let run = decode(
+    (
+      #|{"source":"community","toolchain":"tool","backend":"wasm-gc","started_ms":"0","packages":[
+      #|{"name":"ok-hidden","path":"x","synthetic":false,"outcome":"passed","stages":[{"name":"build","elapsed_ms":5000,"command":[],"diagnosis":"","status":"passed"}]},
+      #|{"name":"no","path":"x","outcome":"no_tests","stages":[]},
+      #|{"name":"skip","path":"x","outcome":"skipped","stages":[]},
+      #|{"name":"unexpected","path":"x","outcome":"passed","stages":[{"name":"build","command":[],"diagnosis":"","status":"failed"}]},
+      #|{"name":"future","path":"x","outcome":"new","stages":[]}]}
+    ),
+  )
+  let rows = run.packages.filter(issue)
+  assert_eq(rows.length(), 2)
+  let page = render({ ..run, packages: rows, }, "", full=summarize(run))
+  assert_true(page.contains("评测目标<b>5</b>"))
+  assert_false(page.contains("ok-hidden"))
+  assert_true(page.contains("href=\"#target-1\""))
+  assert_true(page.contains("id=\"target-1\""))
+  let empty = { ..run, packages: [], }
+  assert_true(
+    render(empty, "", full=summarize(empty)).contains(
+      "本次没有异常目标",
+    ),
+  )
+}
