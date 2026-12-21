@@ -15,14 +15,11 @@ fn discover(lines : String) -> Array[@plan.Request] {
         continue
       }
       guard fields[i - 1].trim().strip_suffix(":") is Some(key) &&
-        (
-          key.trim().has_suffix("command") ||
-          key.trim().has_suffix("\"command\"")
-        ) else {
+        (key.trim() == "command" || key.trim().has_suffix("\"command\"")) else {
         continue
       }
       let raw = fragment.trim().split(" ").collect()[0].split("\"").collect()[0].to_owned()
-      if seen.contains(raw) {
+      if raw.has_suffix(".mbtx") || raw.has_suffix(".mbt") || seen.contains(raw) {
         continue
       }
       let req = @plan.request(raw) catch { _ => continue }

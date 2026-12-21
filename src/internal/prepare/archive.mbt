@@ -11,22 +11,29 @@ pub async fn download(archive : Archive, trace? : Trace) -> Bytes {
 }
 
 ///|
-fn transfer(path : String) -> @runner.Command {
-  @runner.downloader([
-    "/usr/bin/curl",
-    "-qfsSL",
-    "--proto",
-    "=https",
-    "--proto-redir",
-    "=https",
-    "--retry",
-    @policy.DOWNLOAD_RETRIES.to_string(),
-    "--max-time",
-    @policy.DOWNLOAD_ATTEMPT_SECONDS.to_string(),
-    "--max-filesize",
-    @policy.MAX_ARCHIVE_BYTES.to_string(),
-    @policy.DOWNLOAD_ROOT + path,
-  ])
+fn transfer(path : String, report_status~ : Bool = false) -> @runner.Command {
+  @runner.downloader(
+    [
+      "/usr/bin/curl",
+      "-qfsSL",
+      "--proto",
+      "=https",
+      "--proto-redir",
+      "=https",
+      "--retry",
+      @policy.DOWNLOAD_RETRIES.to_string(),
+      "--max-time",
+      @policy.DOWNLOAD_ATTEMPT_SECONDS.to_string(),
+      "--max-filesize",
+      @policy.MAX_ARCHIVE_BYTES.to_string(),
+      ..if report_status {
+        ["--write-out", "%{stderr}\ncake-eval:http=%{http_code}\n"]
+      } else {
+        []
+      },
+      @policy.DOWNLOAD_ROOT + path,
+    ],
+  )
 }
 
 ///|

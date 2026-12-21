@@ -11,7 +11,7 @@ async fn Resolution::resolve_tool(
     None => self.view(r.module_name, trace).archive.version
   }
   let sidecar = trace.exec(
-    transfer(r.asset(version) + ".sha256"),
+    transfer(r.asset(version) + ".sha256", report_status=true),
     @policy.DOWNLOAD_TIMEOUT_MS,
   )
   let checksum = sidecar.trim().split(" ").collect()[0].to_owned()
@@ -92,7 +92,7 @@ async fn Resolution::install(
         e => {
           if trace.expired ||
             trace.exit != Some(22) ||
-            !e.to_string().contains("404") {
+            !e.to_string().trim().has_suffix("cake-eval:http=404") {
             raise e
           }
           trace.log.write_string("Unavailable \{r.raw}: \{e}\n")
