@@ -237,24 +237,6 @@ fn[T : @json.ToJson] nullable(v : T?) -> Json {
 }
 
 ///|
-fn decode(text : String) -> Run raise {
-  // Derived FromJson expects absent optional fields for None.
-  let data = @json.parse(text).transform(
-    Replacer((key, v) => {
-      match v {
-        Null => None
-        Number(_, ..) if key == "disk_bytes" ||
-          key == "disk_delta_bytes" ||
-          key == "log_bytes" ||
-          key == "disk_peak_bytes" => Some(Json::string(v.stringify()))
-        _ => Some(v)
-      }
-    }),
-  )
-  @json.from_json(data)
-}
-
-///|
 /// Each stage has a fresh /tmp. Generator time is included in wall time.
 fn generator_time(stderr : String) -> Int32? {
   let mut total = None
@@ -356,25 +338,4 @@ fn assess(
     _ => message
   }
   { outcome, diagnosis, tests: if compiler_error { None } else { counts }, }
-}
-
-///|
-/// Advisory budgets are independent from process timeouts and test outcomes.
-fn budget_limit(cache : String?) -> Int32? {
-  match cache {
-    Some("cold") => Some(30000)
-    Some("warm") => Some(10000)
-    _ => None
-  }
-}
-
-///|
-fn Package::elapsed(self : Package) -> Int32? {
-  let mut total = None
-  for stage in self.stages {
-    if stage.elapsed_ms is Some(n) {
-      total = Some(total.unwrap_or(0) + n)
-    }
-  }
-  total
 }

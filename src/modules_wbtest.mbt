@@ -122,7 +122,6 @@ test "separate unsupported backends, infrastructure errors and compiler diagnost
       "unsupported_backend", "environment_error", "resolution_error", "workspace_error",
     ] {
     assert_eq(category(key), "failed")
-    assert_false(label(key) == "未判定")
   }
 }
 

@@ -91,25 +91,14 @@ test "round trip null fields, count packages and escape text" {
   }
   let text = @json.ToJson::to_json(run).stringify()
   assert_true(text.contains("\"exit_code\":null"))
-  let saved = decode(text)
-  let counts = summarize(saved).counts
-  assert_eq(counts["failed"], 3)
-  for key in ["passed", "skipped", "no_tests", "unknown"] {
-    assert_eq(counts[key], 1)
-  }
-  let page = render(saved, "")
+  assert_eq(decode(text).packages.length(), cases.length())
+  let page = @report.render_json(text)
+  assert_true(page.contains("本次 3 个失败"))
   assert_true(
     page.contains("&lt;script&gt;&amp;") && page.contains("&lt;img src=x&gt;"),
   )
   assert_false(page.contains("<fake>") || page.contains("<script>&"))
   assert_true(page.contains("未运行"))
-}
-
-///|
-test "report timestamp is UTC including leap days" {
-  assert_eq(utc("0"), "1970-01-01  00:00:00 UTC")
-  assert_eq(utc("951782400000"), "2000-02-29  00:00:00 UTC")
-  assert_eq(utc("invalid"), "—")
 }
 
 ///|
@@ -133,18 +122,6 @@ test "registry evidence includes installation context and an archive request" {
   assert_eq(ambiguous, "acquire_error")
   assert_eq(offline, "execution_error")
   assert_eq(success, "unknown")
-}
-
-///|
-test "log links stay within the logs directory" {
-  assert_true(safe_log("logs/10-registry.log"))
-  for
-    path in [
-      "logs/../private.log", "logs/%2e%2e/secret.log", "//bad", "logs/a\\b.log",
-      "logs/\".log",
-    ] {
-    assert_false(safe_log(path))
-  }
 }
 
 ///|
@@ -238,54 +215,6 @@ test "unknown and omitted stage statuses are not successes" {
 }
 
 ///|
-test "relative log paths encode fragment and query delimiters" {
-  assert_eq(log_base("."), "")
-  assert_eq(log_base("../run #1?100%"), "../run%20%231%3F100%25/")
-}
-
-///|
-test "budget hints keep cache states and failure causes separate" {
-  let run = decode(
-    (
-      #|{"source":"mixed","backend":"wasm-gc","started_ms":"0","toolchain":"moon","community_ms":11000,"cache_state":"warm",
-      #| "packages":[{"synthetic":false,"name":"lib<a>","path":"src","outcome":"passed",
-      #| "stages":[{"name":"build","status":"passed","command":[],"diagnosis":"","elapsed_ms":500},
-      #| {"name":"test","status":"passed","command":[],"diagnosis":"","elapsed_ms":2000}]}]}
-    ),
-  )
-  assert_eq(run.packages[0].elapsed(), Some(2500))
-  let note = budget_note(run)
-  assert_true(note.contains("lib&lt;a&gt; · 测试 2000 ms"))
-  assert_eq(budget_note({ ..run, cache_state: Some("cold"), }), "")
-  assert_eq(budget_note({ ..run, cache_state: Some("partial"), }), "")
-  assert_eq(budget_note({ ..run, cache_state: None, }), "")
-  assert_eq(summarize(run).counts["passed"], 1)
-}
-
-///|
-test "summaries distinguish module failures from test counts and exclude fixtures" {
-  let run = decode(
-    (
-      #|{"source":"mixed","backend":"wasm-gc","started_ms":"0","toolchain":"moon","packages":[
-      #|{"synthetic":false,"name":"a","path":"a","outcome":"execution_error","stages":[],"tests":{"total":3,"passed":2,"skipped":1,"failed":0}},
-      #|{"synthetic":true,"name":"b","path":"b","outcome":"test_failure","stages":[],"tests":{"total":1,"passed":0,"skipped":0,"failed":1}}]}
-    ),
-  )
-  let summary = summarize(run)
-  assert_eq(summary.counts["failed"], 2)
-  assert_true(summary.headline.contains("1 个真实模块评测失败"))
-  assert_true(
-    summary.headline.contains("3 条测试，2 通过、0 失败、1 跳过"),
-  )
-  let partial = summarize({
-    ..run,
-    packages: [{ ..run.packages[0], tests: None, }],
-  })
-  assert_true(partial.headline.contains("缺少测试计数"))
-  assert_false(partial.headline.contains("0 条测试"))
-}
-
-///|
 test "test output is not automatically compiler or assertion evidence" {
   let noise =
     #|{"level":"error","path":"demo.json","loc":"1:1","message":"expected"}
@@ -304,31 +233,6 @@ test "test output is not automatically compiler or assertion evidence" {
     #|Total tests: 1, passed: 0, failed: 1.
   let result = assess("test", 2, noise + "\n" + failure, "", false, 15000)
   assert_eq(result.diagnosis, "real · 4 != 5")
-  assert_eq(label(result.outcome), "测试失败")
-}
-
-///|
-test "only preparation stages participate in the installation summary" {
-  let run = decode(
-    (
-      #|{"source":"community","backend":"wasm-gc","started_ms":"0","toolchain":"moon","packages":[
-      #|{"synthetic":false,"name":"a","path":"a","outcome":"failed","stages":[]}]}
-    ),
-  )
-  let installed = { ..not_run("install"), status: "passed", }
-  let cleanup = { ..not_run("cleanup"), status: "failed", }
-  let pkg = { ..run.packages[0], stages: [installed, cleanup], }
-  assert_eq(install_step(pkg, run), flow_step("install", "passed", "通过"))
-  for
-    name in [
-      "resolve", "dependencies", "fetch", "install", "workspace", "acquire",
-    ] {
-    let failure = { ..not_run(name), status: "failed", }
-    assert_eq(
-      install_step({ ..pkg, stages: [cleanup, failure], }, run),
-      flow_step(name, "failed", "失败"),
-    )
-  }
 }
 
 ///|
@@ -378,23 +282,19 @@ async test "large diagnostics retain the actual final test summary" {
 }
 
 ///|
-test "report separates limits, unsupported backends and environment errors" {
-  let run = decode(
-    (
-      #|{"source":"community","backend":"wasm-gc","started_ms":"0","toolchain":"moon","packages":[
-      #|{"name":"a","path":"a","outcome":"target_disk_limit","stages":[]},
-      #|{"name":"b","path":"b","outcome":"timeout","stages":[]},
-      #|{"name":"c","path":"c","outcome":"unsupported_backend","stages":[]},
-      #|{"name":"d","path":"d","outcome":"environment_error","stages":[]},
-      #|{"name":"e","path":"e","outcome":"test_failure","stages":[]}]}
-    ),
+fn decode(text : String) -> Run raise {
+  // Derived FromJson expects absent optional fields for None.
+  let data = @json.parse(text).transform(
+    Replacer((key, v) => {
+      match v {
+        Null => None
+        Number(_, ..) if key == "disk_bytes" ||
+          key == "disk_delta_bytes" ||
+          key == "log_bytes" ||
+          key == "disk_peak_bytes" => Some(Json::string(v.stringify()))
+        _ => Some(v)
+      }
+    }),
   )
-  let counts = summarize(run).counts
-  assert_eq(counts["failed"], 1)
-  assert_eq(counts["resources"], 2)
-  let page = render(run, "")
-  for key in ["failed", "resources", "unsupported_backend", "environment_error"] {
-    assert_true(page.contains("data-status=\"" + key + "\""))
-    assert_true(page.contains("<option value=\"" + key + "\""))
-  }
+  @json.from_json(data)
 }

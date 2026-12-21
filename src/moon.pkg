@@ -1,4 +1,5 @@
 import {
+  "cyhan/cake-eval/internal/report",
   "cyhan/cake-eval/internal/runner",
   "moonbitlang/core/bench",
   "moonbitlang/core/encoding/utf8",

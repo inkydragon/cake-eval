@@ -66,7 +66,7 @@ async test "disk limit cancels in-flight work and saves a partial report" {
     ),
   )
   let run = { ..saved, termination: batch.stop, packages: [item], }
-  let page = render(decode(@json.ToJson::to_json(run).stringify()), "")
+  let page = @report.render_json(@json.ToJson::to_json(run).stringify())
   assert_true(
     page.contains("评测已中止") && page.contains("整批空间超限"),
   )
