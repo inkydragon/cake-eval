@@ -162,9 +162,8 @@ async fn Resolution::evaluate_entry(
     if step == Tools && item.tools.is_empty() {
       continue
     }
-    let phase = step.key()
     let ok = attempt(meter, step, trace => {
-      if row.failure == Some(phase) {
+      if row.failure == Some(step) {
         fail(row.error.unwrap_or("Unresolved lock entry"))
       }
       match step {
@@ -245,21 +244,21 @@ async fn Resolution::evaluate_entry(
     }
     if !ok {
       let msg = stages.last().unwrap().error.unwrap_or("")
-      if (phase == "resolve" || phase == "dependencies") && row.error is None {
-        item = { ..item, error: Some(msg), failure: Some(phase), }
+      if (step == Resolve || step == Dependencies) && row.error is None {
+        item = { ..item, error: Some(msg), failure: Some(step), }
       }
     }
     // A selected archive alone is not a complete dependency graph.
-    if phase == "resolve" && ok && row.selected is None {
+    if step == Resolve && ok && row.selected is None {
       save_lock({
         ..item,
-        failure: Some("dependencies"),
+        failure: Some(Dependencies),
         error: Some("Dependency resolution interrupted"),
       })
     }
     // A budget cancellation during fetch, build or test never returns a Package
     // from this function. Persist the resolved graph before starting those stages.
-    if phase == "dependencies" || (phase == "resolve" && !ok) {
+    if step == Dependencies || (step == Resolve && !ok) {
       save_lock(item)
     }
     if !ok {
@@ -330,7 +329,7 @@ async fn run_modules(
     if entry.selected is None && entry.failure is None {
       entry = {
         ..entry,
-        failure: Some("resolve"),
+        failure: Some(Resolve),
         error: Some(pkg.outcome.key()),
       }
     }

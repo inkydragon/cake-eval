@@ -94,7 +94,9 @@ async test "shared cache growth consumes only batch space" {
   guard limited.check_disk(meter_for(work, true)) is Some(reason) else {
     fail("missing batch limit")
   }
-  assert_true(reason.has_prefix("run_disk_limit"))
+  assert_true(
+    reason.code == RunDiskLimit && reason.observed.unwrap() >= 131072L,
+  )
 }
 
 ///|
@@ -138,4 +140,38 @@ async test "stage deltas exclude existing files and preserve negative changes an
   assert_eq(last.disk_bytes, Some(baseline))
   assert_eq(last.disk_delta_bytes, Some(baseline - peak))
   assert_eq(meter.peak, Some(peak))
+}
+
+///|
+async test "cancellation seals the active preparation step and journal" {
+  let dir = @fs.tmpdir(prefix="cake-cancel")
+  defer @fs.remove(dir, recursive=true)
+  let batch = start_batch(
+    Controlled,
+    dir,
+    dir,
+    [],
+    None,
+    limits=target_limits(timeout_seconds=1),
+  )
+  let pkg = batch.target("owner/module", dir, meter => {
+    meter.stages.push(@model.observation(Install, 0, step=Fetch))
+    ignore(meter.session.run(@runner.host(["/bin/sleep", "5"]), 8000))
+  })
+  assert_true(
+    pkg.termination is Some({ code: TargetTimeout, stage: Some(Install), .. }),
+  )
+  assert_true(
+    pkg.stages[0].steps
+    is [
+      {
+        name: Fetch,
+        status: Failed,
+        reason: Some({ code: TargetTimeout, .. }),
+        ..
+      },
+    ],
+  )
+  let events = @fs.read_text(dir + "/raw/targets/0/events.jsonl")
+  assert_true(events.contains("start") && events.contains("abort"))
 }

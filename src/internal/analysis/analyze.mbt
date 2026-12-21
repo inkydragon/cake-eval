@@ -294,11 +294,31 @@ pub fn analyze(
         Test => 2
       }
       let s = stages[i]
+      let cause = failure(outcome)
+      let child = k == Install && !s.steps.is_empty()
+      if child {
+        let j = s.steps.length() - 1
+        let op = s.steps[j]
+        s.steps[j] = {
+          ..op,
+          status: Failed,
+          reason: cause,
+          record: { ..op.record, diagnosis: stop.detail, },
+        }
+      }
       stages[i] = {
         ..s,
         status: Failed,
-        reason: failure(outcome),
-        record: { ..s.record, diagnosis: stop.detail, },
+        reason: if child {
+          None
+        } else {
+          cause
+        },
+        record: if child {
+          s.record
+        } else {
+          { ..s.record, diagnosis: stop.detail, }
+        },
       }
       if k == Test {
         tests = None

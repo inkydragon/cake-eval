@@ -64,7 +64,7 @@ pub(all) struct LockedModule {
   dependencies : Array[Archive]
   tools : Array[Archive]
   error : String?
-  failure : String?
+  failure : @model.StepKind?
 }
 
 ///|
@@ -201,8 +201,8 @@ pub fn read_modules(text : String) -> Array[LockedModule] raise {
         fail("Incomplete lock failure")
       }
       guard (match item.failure {
-        Some("resolve") => item.selected is None
-        Some("dependencies") | None => item.selected is Some(_)
+        Some(Resolve) => item.selected is None
+        Some(Dependencies) | None => item.selected is Some(_)
         _ => false
       }) else {
         fail("Invalid lock state")

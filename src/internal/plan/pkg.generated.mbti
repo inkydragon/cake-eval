@@ -2,6 +2,7 @@
 package "cyhan/cake-eval/internal/plan"
 
 import {
+  "cyhan/cake-eval/internal/model",
   "moonbitlang/core/json",
 }
 
@@ -58,7 +59,7 @@ pub(all) struct LockedModule {
   dependencies : Array[Archive]
   tools : Array[Archive]
   error : String?
-  failure : String?
+  failure : @model.StepKind?
 }
 
 #derive(@json.FromJson, @json.ToJson)

@@ -43,7 +43,7 @@ async fn start_batch(
   } else {
     @fs.write_text(log, "", create_mode=CreateNew)
   }
-  let roots = [stage, log, out + "/raw", ..paths]
+  let roots = [out, ..paths]
   match input {
     Modules(_, cache, _) | Mvp(cache) => {
       guard !cache.trim().is_empty() else { fail("Empty cache path") }
@@ -55,7 +55,7 @@ async fn start_batch(
     _ => ()
   }
   let mut available = @runner.available(stage)
-  for root in roots[2:] {
+  for root in roots[1:] {
     available = available.min(@runner.available(root))
   }
   let batch : Batch = {
@@ -90,7 +90,7 @@ async fn Batch::stop_run(self : Batch, reason : String) -> Unit {
 }
 
 ///|
-async fn Batch::check_disk(self : Batch, meter : Meter) -> String? {
+async fn Batch::check_disk(self : Batch, meter : Meter) -> Termination? {
   let size = meter.measure()
   if meter.previous is None {
     meter.previous = Some(size)
@@ -101,14 +101,24 @@ async fn Batch::check_disk(self : Batch, meter : Meter) -> String? {
     (if meter.external { size } else { 0L })
   if used >= self.limit ||
     (size >= capacity && capacity < self.limits.disk_bytes) {
-    return Some("run_disk_limit used_bytes=\{used} limit_bytes=\{self.limit}")
+    return Some({
+      code: RunDiskLimit,
+      stage: None,
+      limit: Some(self.limit),
+      observed: Some(used),
+      detail: "run_disk_limit used_bytes=\{used} limit_bytes=\{self.limit}",
+    })
   }
   // Cache misses and shared tool preparation must not change a target's
   // allowance. Their allocation is still charged to the batch above.
   if size >= self.limits.disk_bytes {
-    return Some(
-      "target_disk_limit used_bytes=\{size} limit_bytes=\{self.limits.disk_bytes}",
-    )
+    return Some({
+      code: TargetDiskLimit,
+      stage: None,
+      limit: Some(self.limits.disk_bytes),
+      observed: Some(size),
+      detail: "target_disk_limit used_bytes=\{size} limit_bytes=\{self.limits.disk_bytes}",
+    })
   }
   None
 }
@@ -134,7 +144,7 @@ async fn Batch::target(
     .map(d => d.remaining())
     .unwrap_or(self.limits.timeout_ms + 1)
   let ms = left.min(self.limits.timeout_ms)
-  let mut stopped : String? = None
+  let mut stopped : Termination? = None
   let meter = meter_for(dir, external, evidence~, limits={
     ..self.limits,
     timeout_ms: ms,
@@ -173,31 +183,29 @@ async fn Batch::target(
     })
   }
   if completed is None {
-    stopped = Some(
-      if left <= self.limits.timeout_ms {
-        "run_timeout limit_ms=\{@runner.RUN_MS}"
-      } else {
-        "target_timeout limit_ms=\{self.limits.timeout_ms}"
-      },
-    )
+    let batch = left <= self.limits.timeout_ms
+    let code : Outcome = if batch { RunTimeout } else { TargetTimeout }
+    let limit = if batch { @runner.RUN_MS } else { self.limits.timeout_ms }
+    let used = if batch {
+      limit - left + @runner.elapsed_ms(start)
+    } else {
+      @runner.elapsed_ms(start)
+    }
+    stopped = Some({
+      code,
+      stage: None,
+      limit: Some(limit.to_int64()),
+      observed: Some(used.to_int64()),
+      detail: "\{code.key()} limit_ms=\{limit}",
+    })
   }
   if stopped is Some(reason) {
     let elapsed = @runner.elapsed_ms(start)
-    let detail = "\{reason} target=\{name} elapsed_ms=\{elapsed}"
-    if reason.has_prefix("run_") {
+    let detail = "\{reason.detail} target=\{name} elapsed_ms=\{elapsed}"
+    if reason.code is (RunTimeout | RunDiskLimit) {
       self.stop_run(detail)
     } else {
       self.write("STOP " + detail)
-    }
-
-    let code : Outcome = if reason.has_prefix("run_disk_limit") {
-      RunDiskLimit
-    } else if reason.has_prefix("target_disk_limit") {
-      TargetDiskLimit
-    } else if reason.has_prefix("run_timeout") {
-      RunTimeout
-    } else {
-      TargetTimeout
     }
     let active = if stages.last() is Some({ elapsed_ms: None, .. } as o) {
       let used = stages.fold(init=0, fn(n, r) { n + r.elapsed_ms.unwrap_or(0) })
@@ -213,26 +221,7 @@ async fn Batch::target(
     } else {
       None
     }
-    termination = Some({
-      code,
-      stage: active,
-      detail,
-      limit: Some(
-        match code {
-          RunDiskLimit => self.limit
-          TargetDiskLimit => self.limits.disk_bytes
-          RunTimeout => @runner.RUN_MS.to_int64()
-          _ => self.limits.timeout_ms.to_int64()
-        },
-      ),
-      observed: if code == TargetDiskLimit {
-        meter.peak
-      } else if code == RunDiskLimit {
-        None
-      } else {
-        Some(elapsed.to_int64())
-      },
-    })
+    termination = Some({ ..reason, stage: active, detail, })
   }
   let raw : @model.RawTarget = {
     id,

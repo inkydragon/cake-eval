@@ -136,7 +136,10 @@ async fn execute(
       }
       record(
         batch.target(target.name, work.directory(), meter => {
-          meter.stages.push(@model.observation(Install, 0))
+          meter.stages.push({
+            ..@model.observation(Install, 0),
+            elapsed_ms: Some(0),
+          })
           evaluate(moon, target, meter~)
         }),
       )

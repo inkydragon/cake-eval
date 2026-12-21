@@ -27,7 +27,7 @@ async test "an interruption after resolution preserves the replayable graph" {
       row,
       work,
       item => {
-        if item.failure == Some("dependencies") {
+        if item.failure == Some(Dependencies) {
           partial = item
         } else {
           saved = item
@@ -42,7 +42,7 @@ async test "an interruption after resolution preserves the replayable graph" {
   let lock : ModuleLock = { format: 2, toolchain: "moon", modules: [partial], }
   let restored = read_modules(@json.ToJson::to_json(lock).stringify())[0]
   assert_true(restored.selected == Some(root))
-  assert_eq(restored.failure, Some("dependencies"))
+  assert_true(restored.failure == Some(Dependencies))
   assert_true(saved.selected == Some(root))
   assert_true(saved.dependencies == [community[2]])
   assert_true(saved.tools == bootstrap)
