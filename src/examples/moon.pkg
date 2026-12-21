@@ -1,6 +1,0 @@
-import {
-  "cyhan/cake-eval" @eval,
-  "moonbitlang/core/async",
-  "moonbitlang/core/async/fs",
-  "moonbitlang/core/env",
-} for "test"

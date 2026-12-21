@@ -1,10 +1,13 @@
-# 用本地样本验证一次评测
+# CakeEval 评测库
+
+`run` 按输入顺序评测目标并生成离线报告，`report` 从已保存的结果重建页面。
+固定演示需要先调用 `prepare` 准备缓存。
 
 在项目根目录运行以下命令。示例使用开发中的 MoonBit API，只执行仓库内的受控样本。
-每个测试结束时删除临时报告。要保留看板，请用 [CLI 示例](../../README.md#快速开始)。
+每个测试结束时删除临时报告。要保留看板，请用 [CLI 示例](../README.md#快速开始)。
 
 ```sh
-moon test --target native src/examples
+moon test --target native src/README.mbt.md
 ```
 
 ## 选择工具链
@@ -59,7 +62,7 @@ async test "evaluate one package with custom limits" {
 
 ## 按名单评测并重建报告
 
-`ListFile` 对应 `--list`。[名单](../../fixtures/demo.json) 中的路径相对名单文件解析。
+`ListFile` 对应 `--list`。[名单](../fixtures/demo.json) 中的路径相对名单文件解析。
 第一项故意编译失败。评测应按顺序继续，最后一项在测试中失败。
 
 ```mbt check

@@ -1,7 +1,7 @@
 # CakeEval 架构
 
 `cyhan/cake-eval` 的运行时由三个 Package 组成。CLI 和评测库编译为 Native，被测目标使用 `wasm-gc`。
-[示例包](../src/examples/README.mbt.md) 仅在测试时调用评测库的公开 API。
+评测库的[可执行文档](../src/README.mbt.md) 通过黑盒测试验证公开 API。
 
 ## 依赖与职责
 
