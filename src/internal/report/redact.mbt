@@ -54,7 +54,7 @@ fn sensitive(text : String) -> Bool {
 }
 
 ///|
-fn Redactor::unsafe(self : Redactor, text : String) -> Bool {
+fn Redactor::rejects(self : Redactor, text : String) -> Bool {
   self.paths.any(pair => text.contains(pair.0)) || sensitive(text)
 }
 
@@ -67,7 +67,7 @@ fn Redactor::clean(self : Redactor, text : String) -> String? {
   for (prefix, label) in self.paths {
     scrubbed = scrubbed.replace_all(old=prefix, new=label)
   }
-  if self.unsafe(scrubbed) {
+  if self.rejects(scrubbed) {
     None
   } else {
     Some(scrubbed)

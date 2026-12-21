@@ -34,6 +34,6 @@ async test "public projections omit commands, paths and unapproved log links" {
     "",
     full=summarize(run),
   )
-  assert_false(r.unsafe(page))
+  assert_false(r.rejects(page))
   assert_false(page.contains("secret") || page.contains("/home/foreign"))
 }

@@ -4,6 +4,8 @@ package "cyhan/cake-eval/internal/report"
 // Values
 pub const VERSION : String = "0.3.0-dev"
 
+pub async fn export_report(String, out~ : String, name~ : String, logs? : String, max_log_mib? : Int32, overwrite? : Bool) -> String
+
 pub fn render_json(String, base? : String) -> String raise
 
 pub async fn report(String, out~ : String) -> Unit

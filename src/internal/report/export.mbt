@@ -1,0 +1,248 @@
+///|
+priv struct Export {
+  root : String
+  dest : String
+  redact : Redactor
+  mode : String
+  limit : Int64
+  mut files : Int32
+  mut bytes : Int64
+  mut omitted : Int32
+}
+
+///|
+fn Export::omit(self : Export, s : Stage, why : String) -> Stage {
+  self.omitted += 1
+  let sep = if s.diagnosis.is_empty() { "" } else { "\n" }
+  { ..s, diagnosis: s.diagnosis + sep + "日志：" + why, }
+}
+
+///|
+/// Never use the input filename as an output name. Each exported stage
+/// gets a new, local, regular file after both byte checks have passed.
+async fn Export::stage(
+  self : Export,
+  raw : Stage,
+  clean : Stage,
+  i : Int32,
+  j : Int32,
+) -> Stage {
+  guard raw.log is Some(path) else {
+    if raw.status == "failed" {
+      return self.omit(clean, "未生成")
+    }
+    return clean
+  }
+  if self.mode == "none" || (self.mode == "failed" && raw.status != "failed") {
+    return self.omit(clean, "按发布策略省略")
+  }
+  guard safe_log(path) else { fail("Unsafe log path") }
+  let src = self.root + "/" + path
+  if !@fs.exists(src) {
+    return self.omit(clean, "文件缺失")
+  }
+  guard @fs.kind(src, follow_symlink=false) == Regular else {
+    fail("Not a regular log file")
+  }
+  if @fs.file_size(src) >= self.limit {
+    return self.omit(clean, "超出大小限制")
+  }
+  let data = @fs.read_binary(src)
+  if data.length().to_int64() >= self.limit {
+    return self.omit(clean, "超出大小限制")
+  }
+  guard self.redact.log(data) is Some(text) else {
+    return self.omit(clean, "未通过脱敏检查")
+  }
+  let bytes = @utf8.encode(text)
+  if bytes.length().to_int64() >= self.limit {
+    return self.omit(clean, "超出大小限制")
+  }
+  let rel = "logs/\{i}-\{j}.log"
+  @fs.write_binary(self.dest + "/" + rel, bytes)
+  self.files += 1
+  self.bytes += bytes.length().to_int64()
+  { ..clean, log: Some(rel), }
+}
+
+///|
+async fn export_into(
+  input : String,
+  dest : String,
+  run : Run,
+  name : String,
+  mode : String,
+  max_mib : Int32,
+) -> Unit {
+  guard ["none", "failed", "all"].contains(mode) else {
+    fail("--logs expects none, failed or all")
+  }
+  guard max_mib > 0 else { fail("--max-log-mib must be positive") }
+  if @fs.exists(input + "/logs") &&
+    @fs.kind(input + "/logs", follow_symlink=false) != Directory {
+    fail("Invalid logs directory")
+  }
+  let policy : Export = {
+    root: input,
+    dest,
+    redact: redactor(input),
+    mode,
+    limit: max_mib.to_int64() * 1048576L,
+    files: 0,
+    bytes: 0L,
+    omitted: 0,
+  }
+  @fs.mkdir(dest + "/logs")
+  let summary = summarize(run)
+  let visible = policy.redact.header(run)
+  for i, p in run.packages {
+    if !issue(p) {
+      continue
+    }
+    let target = policy.redact.target(p)
+    for j, s in p.stages {
+      target.stages[j] = policy.stage(s, target.stages[j], i, j)
+    }
+    visible.packages.push(target)
+  }
+  let stats : LogStats = {
+    mode,
+    max_mib,
+    files: policy.files,
+    bytes: policy.bytes.to_double(),
+    omitted: policy.omitted,
+  }
+  let meta = metadata(
+    { ..visible, packages: run.packages, },
+    name,
+    summary,
+    stats,
+  )
+  let data = @json.ToJson::to_json(meta).stringify(indent=2) + "\n"
+  let page = render(visible, "", full=summary)
+  if policy.redact.rejects(page) || policy.redact.rejects(data) {
+    fail("Publication contains local paths or sensitive data")
+  }
+  @fs.write_text(dest + "/metadata.json", data)
+  @fs.write_text(dest + "/index.html", page)
+}
+
+///|
+async fn site_root(out : String, input? : String) -> String {
+  guard !out.trim().is_empty() else { fail("Missing site root") }
+  guard !((out + "/").contains("/../") || ("/" + out + "/").contains("/.git/")) else {
+    fail("Unsafe site path")
+  }
+  let mut parent = out
+  while !@fs.exists(parent) {
+    let next = @path.Path(parent).dirname().to_string()
+    guard next != parent else { fail("Invalid site path") }
+    parent = next
+  }
+  let ancestor = @fs.realpath(parent)
+  if (ancestor + "/").contains("/.git/") ||
+    (input is Some(src) && (ancestor + "/").has_prefix(src + "/")) {
+    fail("Unsafe site path")
+  }
+  @fs.mkdir(out, recursive=true, allow_existing=true)
+  // Only the site root may be an intentional symlink to another checkout.
+  let root = @fs.realpath(out)
+  guard root != "/" && !(root + "/").contains("/.git/") else {
+    fail("Unsafe site root")
+  }
+  if input is Some(src) {
+    guard !(root + "/").has_prefix(src + "/") &&
+      !(src + "/").has_prefix(root + "/") else {
+      fail("Site and input must be separate directories")
+    }
+  }
+  let reports = root + "/reports"
+  if !@fs.exists(reports) {
+    @fs.mkdir(reports)
+  }
+  guard @fs.kind(reports, follow_symlink=false) == Directory else {
+    fail("Invalid reports directory")
+  }
+  root
+}
+
+///|
+async fn read_metadata(dir : String, id : String) -> Metadata {
+  guard @fs.kind(dir, follow_symlink=false) == Directory &&
+    @fs.kind(dir + "/metadata.json", follow_symlink=false) == Regular &&
+    @fs.kind(dir + "/index.html", follow_symlink=false) == Regular else {
+    fail("Invalid report: " + id)
+  }
+  let m : Metadata = @json.from_json(
+    @json.parse(@fs.read_text(dir + "/metadata.json")),
+  )
+  guard m.format == 1 && m.id == id && report_id(m.name, m.started_ms) == id else {
+    fail("Invalid metadata: " + id)
+  }
+  m
+}
+
+///|
+async fn check_replace(dir : String, id : String) -> Unit {
+  ignore(read_metadata(dir, id))
+  for f in @fs.readdir(dir, include_hidden=true) {
+    guard ["metadata.json", "index.html", "logs"].contains(f) else {
+      fail("Unmanaged file in report")
+    }
+  }
+  let logs = dir + "/logs"
+  guard @fs.kind(logs, follow_symlink=false) == Directory else {
+    fail("Invalid log directory")
+  }
+  for f in @fs.readdir(logs, include_hidden=true) {
+    guard safe_log("logs/" + f) &&
+      @fs.kind(logs + "/" + f, follow_symlink=false) == Regular else {
+      fail("Unmanaged file in logs")
+    }
+  }
+}
+
+///|
+/// Export an existing evaluation, never running the evaluator or modifying its inputs.
+pub async fn export_report(
+  input : String,
+  out~ : String,
+  name~ : String,
+  logs~ : String = "failed",
+  max_log_mib~ : Int32 = 1,
+  overwrite~ : Bool = false,
+) -> String {
+  let src = @fs.realpath(input)
+  guard @fs.kind(src + "/results.json", follow_symlink=false) == Regular else {
+    fail("Invalid results.json")
+  }
+  let run = decode(@fs.read_text(src + "/results.json"))
+  let id = report_id(name, run.started_ms)
+  let root = site_root(out, input=src)
+  let dest = root + "/reports/" + id
+  let replace = @fs.exists(dest)
+  if replace {
+    guard overwrite else { fail("Report already exists: " + id) }
+    check_replace(dest, id)
+  }
+  let stage = root + "/.export-\{@env.now()}"
+  @fs.mkdir(stage)
+  defer @fs.remove(stage, recursive=true, allow_missing=true)
+  export_into(src, stage, run, name, logs, max_log_mib)
+  let backup = stage + "-old"
+  if replace {
+    @fs.rename(dest, backup, replace=false)
+  }
+  @fs.rename(stage, dest, replace=false) catch {
+    e => {
+      if replace {
+        @fs.rename(backup, dest, replace=false)
+      }
+      fail(e.to_string())
+    }
+  }
+  if replace {
+    @fs.remove(backup, recursive=true)
+  }
+  id
+}
