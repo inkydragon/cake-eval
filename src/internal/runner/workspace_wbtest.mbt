@@ -81,3 +81,11 @@ async test "sandbox file cap follows the effective workspace size in bytes" {
   assert_eq(probe.exit_code, 0)
   assert_eq(probe.stdout_text().trim().to_owned(), "322122547")
 }
+
+///|
+test "scratch mount rounds down to host pages and never requests unlimited space" {
+  assert_eq(mount_bytes(100000L, 65536L), 65536L)
+  assert_eq(mount_bytes(8192L, 4096L), 8192L)
+  assert_true((Some(mount_bytes(4095L, 4096L)) catch { _ => None }) is None)
+  assert_true((Some(mount_bytes(4096L, 0L)) catch { _ => None }) is None)
+}

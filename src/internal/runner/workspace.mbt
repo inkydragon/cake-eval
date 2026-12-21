@@ -59,6 +59,25 @@ pub fn Workspace::directory(self : Workspace) -> String {
 }
 
 ///|
+/// tmpfs rounds up, and zero disables the limit. Reject a budget smaller
+/// than one real host page instead of silently exceeding it.
+fn mount_bytes(cap : Int64, page : Int64) -> Int64 raise {
+  guard page > 0L && cap >= page else {
+    fail("Insufficient scratch capacity for one host page")
+  }
+  cap / page * page
+}
+
+///|
+async fn page_bytes() -> Int64 {
+  let r = host(["/usr/bin/getconf", "PAGESIZE"]).run(@policy.STAT_TIMEOUT_MS)
+  guard r.exit_code == 0 && !r.truncated else {
+    fail("Cannot read host page size")
+  }
+  @string.parse_int64(r.stdout_text().trim())
+}
+
+///|
 /// Keep the mount namespace alive across the serial targets. Only one fresh
 /// member tree exists at a time. Cache, tools and reports stay outside.
 pub async fn mount_for_modules(
@@ -76,8 +95,7 @@ pub async fn mount_for_modules(
   @fs.mkdir(out, recursive=true, allow_existing=true)
   @fs.mkdir(cache, recursive=true, allow_existing=true)
   let cap = disk_limit(available(out).min(available(cache))).min(target_bytes)
-  // tmpfs rounds up to whole pages. Never pass zero (unlimited).
-  let bytes = (cap / 4096L).max(1L) * 4096L
+  let bytes = mount_bytes(cap, page_bytes())
   let root = @fs.tmpdir(prefix="cake-eval-scratch")
   defer @fs.remove(root)
   let script =
