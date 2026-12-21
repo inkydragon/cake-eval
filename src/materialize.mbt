@@ -1,27 +1,4 @@
 ///|
-pub using @model {
-  type Counts,
-  type Stage,
-  type Package,
-  type Run,
-  type TargetLimits,
-  type Outcome,
-  type Status,
-  type StageKind,
-  type StepKind,
-  type FailureReason,
-  type Step,
-  type Action,
-  type ExecutionRecord,
-  type Environment,
-  type Termination,
-  type FailureCode,
-  type EvidenceSource,
-  type MoonActionKind,
-  type MoonTargetKind,
-}
-
-///|
 /// Read only numbered files in the sealed target directory. Rebuild logs
 /// from streams, never from paths or shell commands contained in evidence.
 async fn materialize(

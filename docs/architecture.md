@@ -24,7 +24,7 @@ flowchart LR
   Collect --> Store["store · 文件封存"]
   Run --> Store
   Store --> Raw["raw/"]
-  Raw --> Replay["读取证据与生成日志"]
+  Raw --> Replay["materialize · 读取证据与生成日志"]
   Replay --> Analysis["analysis · 纯判定"]
   Analysis --> Results["results.json"]
   Results --> Report["report · 看板和网站"]
@@ -69,7 +69,7 @@ flowchart LR
 
 ## 资源预算与结果发布
 
-[评测库](../src/resources.mbt)建立批次，[预算包](../src/internal/budget/README.mbt.md)负责采样和取消。每个目标的可用时间受自身时限和整批剩余时间共同约束。
+[评测库](../src/batch.mbt)建立批次，[预算包](../src/internal/budget/README.mbt.md)负责采样和取消。每个目标的可用时间受自身时限和整批剩余时间共同约束。
 单目标磁盘预算覆盖工作区，整批预算还计入缓存、输出及日志的新增占用。
 
 CLI 评测真实名单时借助限容挂载约束工作区，直接调用库、固定演示及本地样本采用目录监测。

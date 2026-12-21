@@ -28,7 +28,7 @@ fn local_target(path : String) -> Target {
 async fn evaluate(
   moon : String,
   target : Target,
-  meter~ : Trial,
+  meter~ : @collect.Trial,
   budget_ms~ : Int32 = meter.budget.limits.timeout_ms,
 ) -> Unit {
   let stages = meter.stages

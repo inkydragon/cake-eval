@@ -22,7 +22,7 @@ pub async fn run(
   } else {
     Some(@runner.budget(@policy.DEFAULT_RUN_TIMEOUT_MS))
   }
-  let paths = inputs(input)
+  let paths = @plan.inputs(input)
   let batch = start_batch(input, stage, out, paths, deadline, limits~)
   let run = execute(toolchain~, input~, out=stage, on_package~, batch~, paths~)
   report(stage + "/results.json", out=stage)
@@ -57,12 +57,12 @@ async fn execute(
   )
   let toolchain = environment.toolchain
   let rows = if input is Modules(file, _, _) {
-    read_modules(@fs.read_text(file))
+    @plan.read_modules(@fs.read_text(file))
   } else {
     []
   }
   let modules = if input is Mvp(_) {
-    community.map(a => a.spec())
+    @fixtures.community.map(a => a.spec())
   } else {
     rows.map(r => r.requested)
   }
@@ -77,7 +77,7 @@ async fn execute(
   if input is Mvp(_) {
     @store.put(
       batch.out + "/raw/environment/archives.json",
-      [..community, ..bootstrap],
+      [..@fixtures.community, ..@fixtures.bootstrap],
     )
   }
 
@@ -121,7 +121,7 @@ async fn execute(
     packages.push(pkg)
     on_package(pkg)
   }
-  let mut prepared : Prepared? = None
+  let mut prepared : @fixtures.Prepared? = None
   let mut community_ms = None
   let mut cache_state = None
   if input is Modules(_, cache, _) {
@@ -130,7 +130,9 @@ async fn execute(
     community_ms = Some(@runner.elapsed_ms(begin))
   }
   if input is Mvp(cache) {
-    let (state, targets, cache_kind) = community_targets(moon, toolchain, cache)
+    let (state, targets, cache_kind) = @fixtures.community_targets(
+      moon, toolchain, cache,
+    )
     prepared = Some(state)
     cache_state = Some(cache_kind)
     let begin = @bench.monotonic_clock_start()

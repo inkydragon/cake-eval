@@ -6,7 +6,7 @@ async test "deadlines cancel active commands and record which scope stopped" {
   @fs.mkdir(stage)
   let batch = start_batch(Controlled, stage, root, [], None)
   let single = { ..batch, limits: { ..batch.limits, timeout_ms: 100, }, }
-  async fn slow(_ : Trial) -> Unit {
+  async fn slow(_ : @collect.Trial) -> Unit {
     ignore(@runner.host(["/bin/sleep", "5"]).run(7000))
     fail("deadline did not cancel child")
   }

@@ -3,7 +3,7 @@ async fn run_modules(
   moon : String,
   toolchain : String,
   plan : @plan.Plan,
-  rows : Array[LockedModule],
+  rows : Array[@plan.LockedModule],
   cache : String,
   out : String,
   record : (Package) -> Unit,
@@ -73,7 +73,11 @@ async fn run_modules(
       }
     }
     modules.push(entry)
-    let lock : ModuleLock = { format: @plan.LOCK_FORMAT, toolchain, modules, }
+    let lock : @plan.ModuleLock = {
+      format: @plan.LOCK_FORMAT,
+      toolchain,
+      modules,
+    }
     @store.put(batch.out + "/modules.lock.json", lock)
     record(pkg)
   }

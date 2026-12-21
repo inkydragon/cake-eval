@@ -103,7 +103,7 @@ async fn Batch::target(
   self : Batch,
   target : @plan.Target,
   dir : String,
-  action : async (Trial) -> Unit,
+  action : async (@collect.Trial) -> Unit,
   external~ : Bool = false,
 ) -> Package {
   let { id, request: name, synthetic, scope, .. } = target
