@@ -13,6 +13,8 @@ pub let build_generator : String
 
 pub fn check_success(@runner.Capture, String) -> Unit raise
 
+pub fn discover(String) -> Array[@plan.Request]
+
 pub async fn download(@plan.Archive, trace? : Trace) -> Bytes
 
 pub async fn prepare_entry(String, String, String, @plan.LockedModule, @runner.Workspace, async (@plan.LockedModule) -> Unit, meter~ : @collect.Trial) -> Ready?

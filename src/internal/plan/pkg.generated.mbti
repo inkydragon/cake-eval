@@ -21,6 +21,8 @@ pub fn module_spec(String) -> (String, String?) raise
 
 pub fn read_modules(String) -> Array[LockedModule] raise
 
+pub fn request(String) -> Request raise
+
 pub fn root_packages(String, Archive, String?) -> Array[String] raise
 
 pub fn schedule(Array[String], Bool, Array[String]) -> Plan
@@ -73,6 +75,15 @@ pub(all) struct Plan {
   targets : Array[Target]
 }
 
+pub struct Request {
+  raw : String
+  module_name : String
+  package_path : String
+  version : String?
+  filename : String
+}
+pub fn Request::asset(Self, String) -> String
+
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct Target {
   probe : String?
@@ -81,6 +92,14 @@ pub(all) struct Target {
   synthetic : Bool
   scope : String
 }
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Tool {
+  requested : String
+  version : String
+  checksum : String
+}
+pub fn Tool::validate(Self) -> Unit raise
 
 // Type aliases
 

@@ -237,3 +237,15 @@ pub fn Workspace::moon(
     env: { "LC_ALL": "C" },
   }
 }
+
+///|
+/// Never follow extracted symlinks or pass manifest data to a shell.
+pub fn Workspace::tool_commands(
+  self : Workspace,
+  disk_bytes~ : Int64,
+) -> Command {
+  isolated([..isolation(disk_bytes~), "--ro-bind", self.root, "/work"], [
+    "/usr/bin/find", "/work", "-type", "f", "(", "-name", "moon.pkg", "-o", "-name",
+    "moon.pkg.json", ")", "-exec", "/usr/bin/sed", "-n", "/moonx /p", "{}", "+",
+  ])
+}
