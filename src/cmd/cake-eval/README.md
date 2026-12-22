@@ -39,12 +39,6 @@ CSV 保留原始排名。JSON 按相同顺序排除已撤回、标记为 `moonca
 下载量按 Module 汇总，版本取查询时的展示版本。若注册表总数与完整榜单行数不同，命令会提示差异，只导出榜单记录。
 累计下载量使用 `--metric total`，最多 100 名。
 
-检查 `run/top.json` 并确认具备下节列出的沙盒依赖后，运行评测。以下离线分析和网站示例均可复用 `run/top`。
-
-```sh
-cake-eval run --modules run/top.json --out run/top
-```
-
 ### 按下载榜估算评测成本
 
 以下范围供串行评测排期参考。报告大小按[默认网站导出](#生成静态报告网站)估算，不含本地评测目录。
@@ -66,24 +60,30 @@ cake-eval run --modules run/top.json --out run/top
 Bash、curl、CA 证书、unzip、find、sed 和 getconf。内核须允许非特权用户命名空间。
 使用 `moonx` 的预构建规则还需要被测工具链提供该命令。
 
-下面的名单混合了两种写法。`owner/module` 由被测工具链的
+生成周榜 Top 10 的固定版本名单并运行评测。
+
+```sh
+cake-eval downloads --top 10 --modules run/top.json
+cake-eval run --modules run/top.json --out run/top
+```
+
+打开 `run/top/index.html` 查看结果。后续锁定重跑、离线重分析和网站导出示例都复用 `run/top`。
+
+首次解析需要联网，无需执行 `prepare`。CakeEval 解析常规注册表依赖，用 `wasm-gc` 构建和测试。
+每个 Module 汇总自身 Package 的测试，排除依赖的测试。仅在可信的 CakeEval 仓库根目录中可加 `--include-synthetic` 追加九个受控场景，需要回环网络。
+
+### 自定义名单
+
+也可以将 `--modules` 指向自行编写的 JSON 文件。`owner/module` 由被测工具链的
 `moon view --json` 选择版本，`owner/module@1.2.3` 固定版本。
 名单按输入顺序执行，保留重复项，不接受版本范围、Git 地址或本地路径。
 
-```sh
-mkdir -p run
-cat > run/modules.json <<'EOF'
+```json
 [
   "moonbit-community/prettyprinter",
   "moonbitlang/lexer@0.4.5"
 ]
-EOF
-
-cake-eval run --modules run/modules.json --out run/community
 ```
-
-首次解析需要联网，无需执行 `prepare`。CakeEval 解析常规注册表依赖，用 `wasm-gc` 构建和测试。
-每个 Module 汇总自身 Package 的测试，排除依赖的测试。仅在可信的 CakeEval 仓库根目录中可加 `--include-synthetic` 追加九个受控场景，需要回环网络。
 
 ## 锁定重跑
 
