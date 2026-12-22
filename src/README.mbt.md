@@ -23,12 +23,12 @@ moon test --target native src/README.mbt.md
 用 `steps[].actions` 查看任务。预构建的计时只覆盖已计时的生成器，包含在父命令时间内。
 
 `record` 保存命令、耗时、诊断和资源观测。日志只记录在拥有它的层级。
-详见[数据契约](internal/model/README.mbt.md)和[判定规则](internal/analysis/README.mbt.md)。
+详见[数据契约](model/README.mbt.md)和[判定规则](internal/analysis/README.mbt.md)。
 
 ## 选择工具链
 
-示例用 `@eval` 导入 CakeEval，见 [moon.pkg](moon.pkg)。评测器和被测工具链可以不同，
-这里从 `MOON_HOME` 或默认安装目录找到被测的 `moon`。
+示例在 [moon.pkg](moon.pkg) 中用 `"inkydragon/cake-eval" @eval` 导入根包，无需导入内部包。
+评测器和被测工具链可以不同，这里从 `MOON_HOME` 或默认安装目录找到被测的 `moon`。
 
 ```mbt check
 ///|
@@ -133,6 +133,7 @@ async test "evaluate a list and rebuild its report" {
 | [runner](internal/runner/README.mbt.md) | 隔离、网络和工作区权限 |
 | [collect](internal/collect/README.mbt.md) | 输出保留、事件及截断 |
 | [store](internal/store/README.mbt.md) | 封存、路径和重放 |
-| [model](internal/model/README.mbt.md) | 序列化契约与阶段关系 |
+| [model](model/README.mbt.md) | 公开输入、结果类型和阶段关系 |
+| [records](internal/records/raw.mbt) | 内部观测记录与文件编解码 |
 | [analysis](internal/analysis/README.mbt.md) | 任务归因与证据可信度 |
 | [report](internal/report/README.mbt.md) | 统计、日志和发布边界 |

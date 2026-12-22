@@ -6,7 +6,7 @@ pub async fn registry_probe(
   meter : @collect.Trial,
 ) -> Unit {
   let stages = meter.stages
-  let o = @model.observation(Install, 0)
+  let o = @records.observation(Install, 0)
   stages.push(o)
   @fs.write_text(
     dir + "/moon.mod",

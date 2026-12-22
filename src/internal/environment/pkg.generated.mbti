@@ -2,7 +2,7 @@
 package "inkydragon/cake-eval/internal/environment"
 
 import {
-  "inkydragon/cake-eval/internal/model",
+  "inkydragon/cake-eval/model",
 }
 
 // Values

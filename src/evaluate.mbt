@@ -66,7 +66,10 @@ async fn evaluate(
     let start = @bench.monotonic_clock_start()
     let remaining = budget.remaining()
 
-    let o = { ..@model.observation(stage, meter.session.position()), command, }
+    let o = {
+      ..@records.observation(stage, meter.session.position()),
+      command,
+    }
     stages.push(o)
     if remaining <= 0 {
       stages[stages.length() - 1] = {

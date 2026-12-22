@@ -2,7 +2,7 @@
 /// Per-target builder. Monitoring is delegated to the budget package.
 pub(all) struct Trial {
   budget : @budget.Meter
-  stages : Array[@model.Observation]
+  stages : Array[@records.Observation]
   session : Session
   mut members : Array[String]
   mut name : String

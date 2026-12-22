@@ -16,7 +16,7 @@ pub fn request(raw : String) -> Request raise {
   let path = parts[0].split("/").collect()
   guard parts.length() <= 2 &&
     path.length() >= 2 &&
-    path.all(@model.valid_token) else {
+    path.all(@records.valid_token) else {
     fail("Expected registry tool coordinate")
   }
   let module_name = path[0].to_owned() + "/" + path[1].to_owned()

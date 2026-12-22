@@ -1,0 +1,85 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "inkydragon/cake-eval/internal/records"
+
+import {
+  "inkydragon/cake-eval/model",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn[T : @json.FromJson] decode(String) -> T raise
+
+pub fn empty_record() -> @model.ExecutionRecord
+
+pub fn[T : @json.ToJson] encode(T) -> String
+
+pub fn observation(@model.StageKind, Int32, step? : @model.StepKind) -> Observation
+
+pub fn read_run(String) -> @model.Run raise
+
+pub fn reason(@model.FailureCode, source? : @model.EvidenceSource, subject? : String) -> @model.FailureReason
+
+pub fn valid_token(StringView) -> Bool
+
+// Errors
+
+// Types and methods
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct CommandInfo {
+  id : Int32
+  argv : Array[String]
+  context : String
+  timeout_ms : Int32
+  elapsed_ms : Int32?
+  exit_code : Int32?
+  stdout_truncated : Bool
+  stderr_truncated : Bool
+  tasks_truncated : Bool
+  archive_bytes : Int64?
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Manifest {
+  format : Int32
+  header : @model.Run
+  expected : Int32
+  finished : Bool
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Observation {
+  stage : @model.StageKind
+  step : @model.StepKind?
+  command : Array[String]
+  elapsed_ms : Int32?
+  exit_code : Int32?
+  timed_out : Bool
+  error : String?
+  disk_bytes : Int64?
+  disk_delta_bytes : Int64?
+  requests : Array[String]?
+  control : String?
+  unavailable_tools : Array[String]?
+  first : Int32
+  end : Int32
+  notes : String
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct RawTarget {
+  id : Int32
+  name : String
+  path : String
+  scope : String
+  synthetic : Bool
+  version : String?
+  members : Array[String]
+  limits : @model.TargetLimits
+  disk_peak_bytes : Int64?
+  observations : Array[Observation]
+  termination : @model.Termination?
+}
+
+// Type aliases
+
+// Traits

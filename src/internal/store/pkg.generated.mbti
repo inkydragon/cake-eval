@@ -2,7 +2,7 @@
 package "inkydragon/cake-eval/internal/store"
 
 import {
-  "inkydragon/cake-eval/internal/model",
+  "inkydragon/cake-eval/internal/records",
   "moonbitlang/core/json",
 }
 
@@ -11,7 +11,7 @@ pub async fn[T : @json.ToJson] begin(String, Int32, T) -> String
 
 pub async fn bytes(String, limit? : Int32, truncated? : Bool) -> Bytes
 
-pub async fn completed(String, Int32) -> @model.RawTarget?
+pub async fn completed(String, Int32) -> @records.RawTarget?
 
 pub async fn initialize(String) -> Unit
 

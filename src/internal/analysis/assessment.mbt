@@ -2,7 +2,7 @@
 using @model {type Counts, type FailureReason}
 
 ///|
-using @model {valid_token}
+using @records {valid_token}
 
 ///|
 fn count_field(field : StringView, prefix : StringView) -> Int32 raise {

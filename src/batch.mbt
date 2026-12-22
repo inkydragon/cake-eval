@@ -158,7 +158,7 @@ async fn Batch::target(
     }
     termination = Some({ ..reason, stage: active, detail, })
   }
-  let raw : @model.RawTarget = {
+  let raw : @records.RawTarget = {
     id,
     name: meter.name,
     path: meter.path,

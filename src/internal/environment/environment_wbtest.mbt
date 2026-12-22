@@ -30,7 +30,7 @@ test "snapshot round trips actual limits and unlimited mode" {
     None,
     workspaces=["reconstructed"],
   )
-  let saved : @model.Environment = @model.decode(@model.encode(env))
+  let saved : @model.Environment = @records.decode(@records.encode(env))
   assert_true(saved == env)
   let p = saved.policy.unwrap()
   assert_true(

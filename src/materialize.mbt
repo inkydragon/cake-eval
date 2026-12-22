@@ -6,7 +6,7 @@ async fn materialize(
   out : String,
   id : Int32,
   backend~ : String = @policy.BACKEND,
-  capture~ : @policy.Capture? = None,
+  capture~ : @model.CapturePolicy? = None,
 ) -> Package? {
   guard @store.completed(input, id) is Some(t) else { return None }
   let dir = @store.target(input, id) + "/commands/"
@@ -35,7 +35,7 @@ async fn materialize(
       if t.termination is Some(_) && !@fs.exists(prefix + ".json") {
         continue
       }
-      let info : @model.CommandInfo = @store.read(prefix + ".json")
+      let info : @records.CommandInfo = @store.read(prefix + ".json")
       guard info.id == n else { fail("Invalid command ID") }
       if info.exit_code is None {
         continue

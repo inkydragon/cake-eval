@@ -3,8 +3,9 @@ package "inkydragon/cake-eval/internal/collect"
 
 import {
   "inkydragon/cake-eval/internal/budget",
-  "inkydragon/cake-eval/internal/model",
+  "inkydragon/cake-eval/internal/records",
   "inkydragon/cake-eval/internal/runner",
+  "inkydragon/cake-eval/model",
 }
 
 // Values
@@ -25,7 +26,7 @@ pub async fn Session::save_tools(Self, Map[String, String]) -> Unit
 
 pub(all) struct Trial {
   budget : @budget.Meter
-  stages : Array[@model.Observation]
+  stages : Array[@records.Observation]
   session : Session
   mut members : Array[String]
   mut name : String

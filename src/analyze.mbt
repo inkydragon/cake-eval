@@ -8,7 +8,7 @@ pub async fn analyze(input : String, out~ : String) -> Run {
   @store.require_dir(raw)
   @store.require_dir(raw + "/targets")
   @store.require_dir(raw + "/environment")
-  let manifest : @model.Manifest = @store.read(raw + "/manifest.json")
+  let manifest : @records.Manifest = @store.read(raw + "/manifest.json")
   guard manifest.format == 1 &&
     manifest.expected >= 0 &&
     manifest.header.packages.is_empty() &&

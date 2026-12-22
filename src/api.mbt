@@ -1,8 +1,10 @@
 ///|
-pub using @plan {type Input}
-
-///|
 pub using @model {
+  type Input,
+  type PolicySnapshot,
+  type ResourcePolicy,
+  type ExecutionPolicy,
+  type CapturePolicy,
   type Counts,
   type Stage,
   type Package,

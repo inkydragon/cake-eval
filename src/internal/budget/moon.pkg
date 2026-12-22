@@ -1,6 +1,6 @@
 import {
   "inkydragon/cake-eval/internal/policy",
-  "inkydragon/cake-eval/internal/model",
+  "inkydragon/cake-eval/model",
   "inkydragon/cake-eval/internal/runner",
   "moonbitlang/core/async",
   "moonbitlang/core/env",

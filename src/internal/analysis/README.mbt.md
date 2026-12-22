@@ -4,7 +4,7 @@
 
 ## 从证据定位失败
 
-按触发操作的命令确定[父阶段与子步骤](../model/README.mbt.md)。安装时准备工具失败归入 `install/tools`。
+按触发操作的命令确定[父阶段与子步骤](../../model/README.mbt.md)。安装时准备工具失败归入 `install/tools`。
 同一个工具由生成规则调用时，依据调用命令归入 `build/prebuild` 或 `test/prebuild`。
 没有可靠证据时只标父阶段，例如无法细分的测试规划错误。
 

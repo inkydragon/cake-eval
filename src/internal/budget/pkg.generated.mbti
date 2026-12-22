@@ -2,8 +2,8 @@
 package "inkydragon/cake-eval/internal/budget"
 
 import {
-  "inkydragon/cake-eval/internal/model",
   "inkydragon/cake-eval/internal/runner",
+  "inkydragon/cake-eval/model",
 }
 
 // Values

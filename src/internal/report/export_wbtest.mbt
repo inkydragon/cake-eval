@@ -273,13 +273,13 @@ async test "site filters by structured failure and parent stage without changing
   let src = sample(root)
   let out = root + "/site"
   let input = src + "/results.json"
-  let run = @model.read_run(@fs.read_text(input))
+  let run = @records.read_run(@fs.read_text(input))
   let stages = run.packages[1].stages
   let step : @model.Step = {
     name: Workspace,
     status: Failed,
-    record: { ..@model.empty_record(), log: Some("logs/manifest.log"), },
-    reason: Some(@model.reason(UnsupportedManifest)),
+    record: { ..@records.empty_record(), log: Some("logs/manifest.log"), },
+    reason: Some(@records.reason(UnsupportedManifest)),
     actions: [],
   }
   stages[0] = { ..stages[0], status: Failed, steps: [step], }
@@ -289,8 +289,8 @@ async test "site filters by structured failure and parent stage without changing
       {
         ..step,
         name: Execute,
-        record: @model.empty_record(),
-        reason: Some(@model.reason(UnsupportedBackend)),
+        record: @records.empty_record(),
+        reason: Some(@records.reason(UnsupportedBackend)),
       },
     ],
   }
@@ -341,7 +341,7 @@ async test "site filters by structured failure and parent stage without changing
   stages[2].steps.push({
     ..step,
     name: Collect,
-    record: @model.empty_record(),
+    record: @records.empty_record(),
     reason: None,
   })
   @fs.write_text(input, @json.ToJson::to_json(run).stringify())

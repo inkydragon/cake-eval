@@ -11,7 +11,7 @@ pub(all) struct Evidence {
 
 ///|
 fn record(
-  o : @model.Observation,
+  o : @records.Observation,
   e : Evidence,
   diagnosis : String,
 ) -> @model.ExecutionRecord {
@@ -38,7 +38,7 @@ fn blank(name : @model.StageKind) -> @model.Stage {
     name,
     status: NotRun,
     reason: None,
-    record: @model.empty_record(),
+    record: @records.empty_record(),
     steps: [],
     actions: [],
   }
@@ -60,19 +60,19 @@ fn failure(outcome : @model.Outcome) -> FailureReason? {
     TargetTimeout => TargetTimeout
     RunDiskLimit => RunDiskLimit
     TargetDiskLimit => TargetDiskLimit
-    TestFailure => return Some(@model.reason(TestFailure, source=MoonTest))
+    TestFailure => return Some(@records.reason(TestFailure, source=MoonTest))
     UnsupportedBackend =>
-      return Some(@model.reason(UnsupportedBackend, source=LogPattern))
+      return Some(@records.reason(UnsupportedBackend, source=LogPattern))
     EnvironmentError =>
-      return Some(@model.reason(EnvironmentError, source=LogPattern))
+      return Some(@records.reason(EnvironmentError, source=LogPattern))
     _ => CommandFailed
   }
-  Some(@model.reason(code))
+  Some(@records.reason(code))
 }
 
 ///|
 fn install(
-  o : @model.Observation,
+  o : @records.Observation,
   e : Evidence,
   members : Array[String],
 ) -> (@model.StepKind?, @model.Outcome, String, FailureReason?) {
@@ -119,7 +119,7 @@ fn install(
 
 ///|
 fn command(
-  o : @model.Observation,
+  o : @records.Observation,
   e : Evidence,
   ms : Int32,
   unavailable_tools~ : Array[String] = [],
@@ -239,7 +239,7 @@ fn command(
       },
       actions: subset,
       record: {
-        ..@model.empty_record(),
+        ..@records.empty_record(),
         elapsed_ms: if name == Prebuild {
           timing
         } else {
@@ -269,7 +269,7 @@ fn command(
 /// Recompute everything from direct observations. Stop evidence takes
 /// precedence over a child exit code, including between-command stops.
 pub fn analyze(
-  t : @model.RawTarget,
+  t : @records.RawTarget,
   inputs : Array[Evidence],
   backend~ : String = @policy.BACKEND,
 ) -> @model.Package raise {

@@ -148,7 +148,7 @@ async fn execute(
     cache_state: None,
     packages: [],
   }
-  let manifest : @model.Manifest = {
+  let manifest : @records.Manifest = {
     format: 1,
     header,
     expected: plan.targets.length(),
@@ -190,7 +190,7 @@ async fn execute(
       record(
         batch.target(plan.targets[i], work.directory(), meter => {
           meter.stages.push({
-            ..@model.observation(Install, 0),
+            ..@records.observation(Install, 0),
             elapsed_ms: Some(0),
           })
           evaluate(moon, target, meter~)

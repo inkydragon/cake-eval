@@ -313,7 +313,7 @@ test "linking belongs to test compilation and ambiguous failures stay on parent"
     log: None,
     log_bytes: None,
   }
-  let o = { ..@model.observation(Test, 0), exit_code: Some(1), }
+  let o = { ..@records.observation(Test, 0), exit_code: Some(1), }
   let (test_stage, _) = command(o, e, 100)
   assert_true(test_stage.steps is [{ name: Compile, status: Failed, .. }])
   let (build, _) = command({ ..o, stage: Build, }, e, 100)
@@ -329,7 +329,7 @@ test "indexed C tasks and future target identifiers round trip" {
   let items = actions(
     "n2::work:841: build failed buildid=BuildId(1) location=a/b@FutureTarget@BuildCStub_2:0",
   )
-  let restored : Array[@model.Action] = @model.decode(@model.encode(items))
+  let restored : Array[@model.Action] = @records.decode(@records.encode(items))
   assert_true(
     restored
     is [
@@ -354,7 +354,7 @@ test "only a matching offline adapter refusal changes prebuild failure ownership
     log_bytes: None,
   }
   for stage in [@model.StageKind::Build, Test] {
-    let o = { ..@model.observation(stage, 0), exit_code: Some(1), }
+    let o = { ..@records.observation(stage, 0), exit_code: Some(1), }
     let (_, other) = command(o, e, 100, unavailable_tools=["a/tool@2.0.0"])
     assert_false(other.outcome == EnvironmentError)
     let (s, a) = command(o, e, 100, unavailable_tools=["a/tool@1.0.0"])

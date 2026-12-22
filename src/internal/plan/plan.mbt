@@ -69,7 +69,7 @@ pub fn module_spec(spec : String) -> (String, String?) raise {
   let path = parts[0].split("/").collect()
   guard parts.length() <= 2 &&
     path.length() == 2 &&
-    path.all(@model.valid_token) else {
+    path.all(@records.valid_token) else {
     fail("Expected owner/module[@version]: " + spec)
   }
   if parts.length() == 1 {
@@ -304,21 +304,7 @@ pub fn verify_workspace(text : String, archives : Array[Archive]) -> Unit raise 
 }
 
 ///|
-/// Choose one source for a run. Single and ListFile only accept bundled
-/// fixtures. A list resolves paths relative to its own directory.
-/// Controlled adds loopback registry probes. Mvp uses the cache from prepare.
-/// Modules takes a JSON list or lock file, an archive cache directory, and
-/// a flag selecting whether to append the controlled suite.
-pub(all) enum Input {
-  Single(String)
-  ListFile(String)
-  Controlled
-  Mvp(String)
-  Modules(String, String, Bool)
-}
-
-///|
-pub async fn inputs(input : Input) -> Array[String] {
+pub async fn inputs(input : @model.Input) -> Array[String] {
   let (base, entries) : (String, Array[String]) = match input {
     Modules(_, _, false) => return []
     Modules(_, _, true) | Controlled | Mvp(_) =>

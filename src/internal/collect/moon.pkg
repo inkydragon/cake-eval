@@ -1,7 +1,8 @@
 import {
   "inkydragon/cake-eval/internal/budget",
   "inkydragon/cake-eval/internal/policy",
-  "inkydragon/cake-eval/internal/model",
+  "inkydragon/cake-eval/model",
+  "inkydragon/cake-eval/internal/records",
   "inkydragon/cake-eval/internal/runner",
   "inkydragon/cake-eval/internal/store",
   "moonbitlang/core/async/fs",

@@ -1,5 +1,5 @@
 import {
-  "inkydragon/cake-eval/internal/policy",
+  "inkydragon/cake-eval/model",
   "moonbitlang/core/json",
   "moonbitlang/core/string",
 }

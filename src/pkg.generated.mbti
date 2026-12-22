@@ -2,8 +2,7 @@
 package "inkydragon/cake-eval"
 
 import {
-  "inkydragon/cake-eval/internal/model",
-  "inkydragon/cake-eval/internal/plan",
+  "inkydragon/cake-eval/model",
 }
 
 // Values
@@ -13,7 +12,7 @@ pub async fn prepare(cache~ : String, toolchain~ : String) -> Unit
 
 pub async fn report(String, out~ : String) -> Unit
 
-pub async fn run(toolchain~ : String, input~ : @plan.Input, out~ : String, unlimited? : Bool, limits? : @model.TargetLimits, on_package? : (@model.Package) -> Unit) -> @model.Run
+pub async fn run(toolchain~ : String, input~ : @model.Input, out~ : String, unlimited? : Bool, limits? : @model.TargetLimits, on_package? : (@model.Package) -> Unit) -> @model.Run
 
 pub fn target_limits(timeout_seconds? : Int32, disk_mib? : Int32) -> @model.TargetLimits raise
 
@@ -24,11 +23,15 @@ pub fn target_limits(timeout_seconds? : Int32, disk_mib? : Int32) -> @model.Targ
 // Type aliases
 pub using @model {type Action}
 
+pub using @model {type CapturePolicy}
+
 pub using @model {type Counts}
 
 pub using @model {type Environment}
 
 pub using @model {type EvidenceSource}
+
+pub using @model {type ExecutionPolicy}
 
 pub using @model {type ExecutionRecord}
 
@@ -36,7 +39,7 @@ pub using @model {type FailureCode}
 
 pub using @model {type FailureReason}
 
-pub using @plan {type Input}
+pub using @model {type Input}
 
 pub using @model {type MoonActionKind}
 
@@ -45,6 +48,10 @@ pub using @model {type MoonTargetKind}
 pub using @model {type Outcome}
 
 pub using @model {type Package}
+
+pub using @model {type PolicySnapshot}
+
+pub using @model {type ResourcePolicy}
 
 pub using @model {type Run}
 

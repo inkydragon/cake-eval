@@ -116,7 +116,7 @@ fn project(
 
 ///|
 fn decode(text : String, published~ : Bool = false) -> Run raise {
-  let run = @model.read_run(text)
+  let run = @records.read_run(text)
   let packages : Array[Package] = run.packages.map(p => {
     let stages = p.stages.map(s => {
       project(
@@ -143,7 +143,7 @@ fn decode(text : String, published~ : Bool = false) -> Run raise {
         project(
           "resources",
           Failed,
-          { ..@model.empty_record(), diagnosis: detail, },
+          { ..@records.empty_record(), diagnosis: detail, },
           None,
           [],
         ),

@@ -190,13 +190,13 @@ test "only published details aggregate successful Moon tasks" {
     { ..action, status: Failed, raw_id: "broken", },
     { ..action, status: Unknown, raw_id: "pending", },
   ]
-  let original = project("build", Failed, @model.empty_record(), None, tasks)
+  let original = project("build", Failed, @records.empty_record(), None, tasks)
   assert_true(original.diagnosis.contains(action.raw_id))
   assert_true(original.passed_tasks is None)
   let site = project(
     "build",
     Failed,
-    @model.empty_record(),
+    @records.empty_record(),
     None,
     tasks,
     published=true,
@@ -216,7 +216,7 @@ test "detail JSON keeps hostile text out of the HTML template and omits commands
     "test",
     Failed,
     {
-      ..@model.empty_record(),
+      ..@records.empty_record(),
       command: ["private-command"],
       diagnosis: message,
       log: Some("logs/../outside"),

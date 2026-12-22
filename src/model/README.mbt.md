@@ -1,7 +1,10 @@
 # 数据契约
 
-[原始观测](raw.mbt)保存执行时收集的证据。[分析结果](model.mbt)保存由证据推导出的阶段、原因和结论。
-两者独立版本化。`read_run` 只接受格式 2 的 `results.json`。网站导出的字段和格式见[报告包](../report/README.mbt.md)。
+`inkydragon/cake-eval/model` 定义[评测输入](input.mbt)、[结果](model.mbt)和[策略快照](snapshot.mbt)。
+根包重新导出这些类型。调用 `run` 和读取结果时只需导入 `inkydragon/cake-eval`。
+
+[原始观测](../internal/records/raw.mbt)保存执行时收集的证据。[分析结果](model.mbt)保存由证据推导出的阶段、原因和结论。
+两者独立版本化。[内部解码器](../internal/records/codec.mbt) 只接受格式 2 的 `results.json`。网站导出的字段和格式见[报告包](../internal/report/README.mbt.md)。
 
 ## 阶段与子阶段
 
@@ -35,7 +38,7 @@
   分别表示通过、失败、明确跳过、未运行和证据不足。例如测试命令成功但没有用例时，阶段为 `passed`，目标为 `no_tests`。
 - `reason.code` 表示原因，`source` 标明依据，`subject` 可指明工具、依赖或输入。
   能定位的原因保存在步骤上，否则保存在父阶段。未映射的 Moon 动作在阶段的 `actions` 中保留原名。
-- 阶段之间触发的资源限制由 `termination` 记录，不增加阶段。具体归因见[判定规则](../analysis/README.mbt.md)。
+- 阶段之间触发的资源限制由 `termination` 记录，不增加阶段。具体归因见[判定规则](../internal/analysis/README.mbt.md)。
 
 ## 计量边界
 

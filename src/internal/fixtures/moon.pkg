@@ -3,7 +3,7 @@ import {
   "inkydragon/cake-eval/internal/prepare",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
-  "inkydragon/cake-eval/internal/model",
+  "inkydragon/cake-eval/internal/records",
   "inkydragon/cake-eval/internal/runner",
   "inkydragon/cake-eval/internal/policy",
   "inkydragon/cake-eval/internal/collect",

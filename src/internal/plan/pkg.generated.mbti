@@ -2,7 +2,7 @@
 package "inkydragon/cake-eval/internal/plan"
 
 import {
-  "inkydragon/cake-eval/internal/model",
+  "inkydragon/cake-eval/model",
   "moonbitlang/core/json",
 }
 
@@ -11,7 +11,7 @@ pub const LOCK_FORMAT : Int32 = 3
 
 pub fn graph_dependencies(String, Archive) -> Array[String] raise
 
-pub async fn inputs(Input) -> Array[String]
+pub async fn inputs(@model.Input) -> Array[String]
 
 pub fn module_spec(String) -> (String, String?) raise
 
@@ -38,14 +38,6 @@ pub fn Archive::file(Self) -> String
 pub fn Archive::short(Self) -> String
 pub fn Archive::spec(Self) -> String
 pub fn Archive::validate(Self) -> Unit raise
-
-pub(all) enum Input {
-  Single(String)
-  ListFile(String)
-  Controlled
-  Mvp(String)
-  Modules(String, String, Bool)
-}
 
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct LockedModule {

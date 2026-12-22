@@ -1,5 +1,6 @@
 import {
-  "inkydragon/cake-eval/internal/model",
+  "inkydragon/cake-eval/model",
+  "inkydragon/cake-eval/internal/records",
   "moonbitlang/core/json",
   "moonbitlang/core/path",
   "moonbitlang/core/async/fs",

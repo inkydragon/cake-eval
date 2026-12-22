@@ -17,14 +17,14 @@ async test "raw-only replay preserves results and partial runs exclude unfinishe
   @fs.remove(root + "/analysis", recursive=true)
   for id in 0..<2 {
     let replay = analyze(root, out=dir + "/replay-\{id}")
-    assert_eq(@model.encode(replay), @model.encode(run))
+    assert_eq(@records.encode(replay), @records.encode(run))
   }
   assert_eq(@fs.read_text(root + "/raw/manifest.json"), before)
   assert_true(
     (Some(analyze(root, out=root + "/raw/export")) catch { _ => None }) is None,
   )
   assert_false(@fs.exists(root + "/raw/export"))
-  let manifest : @model.Manifest = @model.decode(before)
+  let manifest : @records.Manifest = @records.decode(before)
   @store.put(root + "/raw/manifest.json", {
     ..manifest,
     expected: 2,

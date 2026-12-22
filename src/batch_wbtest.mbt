@@ -55,12 +55,12 @@ async test "disk limit cancels in-flight work and saves a partial report" {
     meter => {
       let stages = meter.stages
       stages.push({
-        ..@model.observation(Build, 0),
+        ..@records.observation(Build, 0),
         exit_code: Some(0),
         elapsed_ms: Some(5),
         notes: "build",
       })
-      stages.push(@model.observation(Test, 0))
+      stages.push(@records.observation(Test, 0))
       @fs.write_binary(stage + "/payload", Bytes::make(131072, 1))
       @async.sleep(3000)
       fail("watchdog did not cancel")
@@ -84,13 +84,13 @@ async test "disk limit cancels in-flight work and saves a partial report" {
   assert_true(item.stages[2].record.disk_bytes.unwrap() >= 131072L)
   assert_true(item.disk_peak_bytes.unwrap() >= 131072L)
   assert_true(@fs.read_text(root + "/run.log").contains("STOP run_disk_limit"))
-  let saved : Run = @model.decode(
+  let saved : Run = @records.decode(
     (
       #|{"format":2,"source":"controlled","toolchain":"moon","backend":"wasm-gc","started_ms":"0","packages":[]}
     ),
   )
   let run = { ..saved, termination: batch.stop, packages: [item], }
-  let page = @report.render_json(@model.encode(run))
+  let page = @report.render_json(@records.encode(run))
   assert_true(
     page.contains("评测已中止") && page.contains("整批空间超限"),
   )
@@ -155,13 +155,13 @@ async test "stage deltas exclude existing files and preserve negative changes an
   let baseline = meter.budget.previous.unwrap()
   @fs.write_binary(work + "/temp", Bytes::make(65536, 1))
   assert_true(batch.watchdog().check_disk(meter.budget) is None)
-  meter.stages.push(@model.observation(Build, 0))
+  meter.stages.push(@records.observation(Build, 0))
   meter.snapshot()
   let peak = meter.stages[0].disk_bytes.unwrap()
   assert_true(peak > baseline)
   assert_eq(meter.stages[0].disk_delta_bytes, Some(peak - baseline))
   @fs.remove(work + "/temp")
-  meter.stages.push(@model.observation(Test, 0))
+  meter.stages.push(@records.observation(Test, 0))
   meter.snapshot()
   let last = meter.stages[1]
   assert_eq(last.disk_bytes, Some(baseline))
@@ -191,7 +191,7 @@ async test "cancellation seals the active preparation step and journal" {
     },
     dir,
     meter => {
-      meter.stages.push(@model.observation(Install, 0, step=Fetch))
+      meter.stages.push(@records.observation(Install, 0, step=Fetch))
       ignore(meter.session.run(@runner.host(["/bin/sleep", "5"]), 8000))
     },
   )

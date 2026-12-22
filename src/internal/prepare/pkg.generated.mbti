@@ -3,9 +3,9 @@ package "inkydragon/cake-eval/internal/prepare"
 
 import {
   "inkydragon/cake-eval/internal/collect",
-  "inkydragon/cake-eval/internal/model",
   "inkydragon/cake-eval/internal/plan",
   "inkydragon/cake-eval/internal/runner",
+  "inkydragon/cake-eval/model",
 }
 
 // Values

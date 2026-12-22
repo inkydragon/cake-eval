@@ -2,11 +2,12 @@
 package "inkydragon/cake-eval/internal/analysis"
 
 import {
-  "inkydragon/cake-eval/internal/model",
+  "inkydragon/cake-eval/internal/records",
+  "inkydragon/cake-eval/model",
 }
 
 // Values
-pub fn analyze(@model.RawTarget, Array[Evidence], backend? : String) -> @model.Package raise
+pub fn analyze(@records.RawTarget, Array[Evidence], backend? : String) -> @model.Package raise
 
 // Errors
 

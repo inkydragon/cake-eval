@@ -3,7 +3,7 @@
 /// never see a partial JSON object.
 pub async fn[T : @json.ToJson] put(path : String, value : T) -> Unit {
   let tmp = path + ".tmp"
-  @fs.write_text(tmp, @model.encode(value) + "\n", create_mode=CreateNew)
+  @fs.write_text(tmp, @records.encode(value) + "\n", create_mode=CreateNew)
   defer @fs.remove(tmp, allow_missing=true)
   @fs.rename(tmp, path, replace=true)
 }
@@ -43,7 +43,7 @@ pub async fn[T : @json.FromJson] read(path : String) -> T {
   guard @fs.kind(path, follow_symlink=false) == Regular else {
     fail("Expected regular file: " + path)
   }
-  @model.decode(@fs.read_text(path))
+  @records.decode(@fs.read_text(path))
 }
 
 ///|
@@ -73,7 +73,7 @@ pub async fn[T : @json.ToJson] begin(
 }
 
 ///|
-pub async fn completed(out : String, id : Int32) -> @model.RawTarget? {
+pub async fn completed(out : String, id : Int32) -> @records.RawTarget? {
   let dir = target(out, id)
   if !@fs.exists(dir) {
     return None
@@ -83,7 +83,7 @@ pub async fn completed(out : String, id : Int32) -> @model.RawTarget? {
     return None
   }
   require_dir(dir + "/commands")
-  let t : @model.RawTarget = read(dir + "/complete.json")
+  let t : @records.RawTarget = read(dir + "/complete.json")
   guard t.id == id else { fail("Target ID mismatch") }
   let mut next = 0
   for o in t.observations {

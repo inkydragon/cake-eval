@@ -130,7 +130,7 @@ async fn attempt(
     unavailable_tools: [],
     expired: false,
   }
-  let o = @model.observation(Install, session.position(), step~)
+  let o = @records.observation(Install, session.position(), step~)
   stages.push(o)
   let error = try {
     action(trace)

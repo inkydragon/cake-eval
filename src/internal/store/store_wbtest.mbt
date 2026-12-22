@@ -6,7 +6,7 @@ async test "interleaved writers publish only sealed targets" {
   initialize(dir)
   let a = begin(dir, 0, "a")
   let b = begin(dir, 1, "b")
-  let raw : @model.RawTarget = {
+  let raw : @records.RawTarget = {
     id: 1,
     name: "b",
     path: "b",

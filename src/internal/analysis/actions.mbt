@@ -76,7 +76,7 @@ fn group(
 
 ///|
 fn compiler_reason(text : String) -> FailureReason {
-  let base = @model.reason(CompilerDiagnostic, source=MoonDiagnostic)
+  let base = @records.reason(CompilerDiagnostic, source=MoonDiagnostic)
   for line in text.split("\n") {
     if !line.trim().has_prefix("{") {
       continue

@@ -4,8 +4,8 @@
 /// the original preparation exception, never the analyzer's explanation.
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct Observation {
-  stage : StageKind
-  step : StepKind?
+  stage : @model.StageKind
+  step : @model.StepKind?
   command : Array[String]
   elapsed_ms : Int32?
   exit_code : Int32?
@@ -26,9 +26,9 @@ pub(all) struct Observation {
 
 ///|
 pub fn observation(
-  stage : StageKind,
+  stage : @model.StageKind,
   first : Int32,
-  step? : StepKind,
+  step? : @model.StepKind,
 ) -> Observation {
   {
     stage,
@@ -60,10 +60,10 @@ pub(all) struct RawTarget {
   synthetic : Bool
   version : String?
   members : Array[String]
-  limits : TargetLimits
+  limits : @model.TargetLimits
   disk_peak_bytes : Int64?
   observations : Array[Observation]
-  termination : Termination?
+  termination : @model.Termination?
 }
 
 ///|
@@ -88,7 +88,7 @@ pub(all) struct CommandInfo {
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct Manifest {
   format : Int32
-  header : Run
+  header : @model.Run
   expected : Int32
   finished : Bool
 }

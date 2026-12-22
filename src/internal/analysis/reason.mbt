@@ -3,7 +3,7 @@ fn prebuild_reason(stderr : String) -> FailureReason {
   for line in stderr.split("\n") {
     let s = line.trim()
     if s.strip_prefix("cake-eval:unsupported-moonx=") is Some(tool) {
-      return @model.reason(
+      return @records.reason(
         UnsupportedTool,
         source=LogPattern,
         subject=tool.to_owned(),
@@ -14,7 +14,7 @@ fn prebuild_reason(stderr : String) -> FailureReason {
         let fields = prefix.split(": ").collect()
         let tool = fields[fields.length() - 1]
         if valid_token(tool) {
-          return @model.reason(
+          return @records.reason(
             MissingTool,
             source=LogPattern,
             subject=tool.to_owned(),
@@ -25,7 +25,7 @@ fn prebuild_reason(stderr : String) -> FailureReason {
     if s.contains("@RunPrebuild_") &&
       s.split_once(": input ") is Some((_, rest)) &&
       rest.strip_suffix(" missing") is Some(file) {
-      return @model.reason(
+      return @records.reason(
         MissingInput,
         source=LogPattern,
         subject=file.to_owned(),
@@ -33,14 +33,14 @@ fn prebuild_reason(stderr : String) -> FailureReason {
     }
     if s.strip_prefix("Failed to resolve registry dependency `") is Some(rest) &&
       rest.split_once("`") is Some((dep, _)) {
-      return @model.reason(
+      return @records.reason(
         DependencyError,
         source=LogPattern,
         subject=dep.to_owned(),
       )
     }
   }
-  @model.reason(PrebuildError, source=MoonAction)
+  @records.reason(PrebuildError, source=MoonAction)
 }
 
 ///|
@@ -68,7 +68,7 @@ fn workspace_diagnosis(
       } else {
         ManifestError
       }
-      let reason = @model.reason(code, source=LogPattern, subject=archive)
+      let reason = @records.reason(code, source=LogPattern, subject=archive)
       let reason = if archive.split_once("@") is Some((name, version)) {
         {
           ..reason,

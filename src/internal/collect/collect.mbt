@@ -50,7 +50,7 @@ pub async fn Session::run(
   let id = self.next
   self.next += 1
   let path = self.dir + "/commands/\{id}"
-  let info : @model.CommandInfo = {
+  let info : @records.CommandInfo = {
     id,
     argv: cmd.logical(),
     context: cmd.context(),

@@ -24,7 +24,8 @@ flowchart TD
   Logs -->|筛选与脱敏| Site
 ```
 
-[数据模型](../src/internal/model/README.mbt.md)是各环节共享的契约。
+[数据模型](../src/model/README.mbt.md)定义公开的输入和结果类型，由根包重新导出。
+[原始观测](../src/internal/records/raw.mbt)和文件编解码保留在内部包。
 原始证据、模块锁、分析结果和网站格式各自独立演进。各包的参数和假设见[包内索引](../src/README.mbt.md#包内假设索引)。
 
 ## 目标与执行边界

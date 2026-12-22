@@ -1,25 +1,11 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "inkydragon/cake-eval/internal/model"
+package "inkydragon/cake-eval/model"
 
 import {
-  "inkydragon/cake-eval/internal/policy",
   "moonbitlang/core/json",
 }
 
 // Values
-pub fn[T : @json.FromJson] decode(String) -> T raise
-
-pub fn empty_record() -> ExecutionRecord
-
-pub fn[T : @json.ToJson] encode(T) -> String
-
-pub fn observation(StageKind, Int32, step? : StepKind) -> Observation
-
-pub fn read_run(String) -> Run raise
-
-pub fn reason(FailureCode, source? : EvidenceSource, subject? : String) -> FailureReason
-
-pub fn valid_token(StringView) -> Bool
 
 // Errors
 
@@ -36,18 +22,14 @@ pub(all) struct Action {
   diagnosis : String?
 }
 
-#derive(@json.FromJson, @json.ToJson)
-pub(all) struct CommandInfo {
-  id : Int32
-  argv : Array[String]
-  context : String
-  timeout_ms : Int32
-  elapsed_ms : Int32?
-  exit_code : Int32?
-  stdout_truncated : Bool
-  stderr_truncated : Bool
-  tasks_truncated : Bool
-  archive_bytes : Int64?
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct CapturePolicy {
+  max_stream_bytes : Int64
+  stream_tail_bytes : Int64
+  max_task_events_bytes : Int64
+  task_failure_reserve_bytes : Int64
+  max_task_line_bytes : Int64
+  max_probe_output_bytes : Int64
 }
 
 #derive(Eq, @json.FromJson, @json.ToJson)
@@ -61,7 +43,7 @@ pub(all) struct Counts {
 
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Environment {
-  policy : @policy.Snapshot?
+  policy : PolicySnapshot?
   toolchain : String
   moon : String
   moonc : String
@@ -85,6 +67,29 @@ pub(all) enum EvidenceSource {
   LogPattern
 }
 pub fn EvidenceSource::key(Self) -> String
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct ExecutionPolicy {
+  workspaces : Array[String]
+  sandbox_build_network : Bool
+  sandbox_test_network : Bool
+  backend : String
+  download_root : String
+  frozen_flag : String
+  toolchain_probe_ms : Int32
+  utility_probe_ms : Int32
+  checksum_timeout_ms : Int32
+  metadata_timeout_ms : Int32
+  dependency_timeout_ms : Int32
+  extract_timeout_ms : Int32
+  workspace_check_ms : Int32
+  tool_build_timeout_ms : Int32
+  download_timeout_ms : Int32
+  download_attempt_seconds : Int32
+  download_retries : Int32
+  download_concurrency : Int32
+  max_archive_bytes : Int64
+}
 
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct ExecutionRecord {
@@ -140,12 +145,12 @@ pub(all) struct FailureReason {
   location : String?
 }
 
-#derive(@json.FromJson, @json.ToJson)
-pub(all) struct Manifest {
-  format : Int32
-  header : Run
-  expected : Int32
-  finished : Bool
+pub(all) enum Input {
+  Single(String)
+  ListFile(String)
+  Controlled
+  Mvp(String)
+  Modules(String, String, Bool)
 }
 
 #derive(Eq)
@@ -176,25 +181,6 @@ pub(all) enum MoonTargetKind {
 pub fn MoonTargetKind::parse(String) -> Self
 pub impl @json.FromJson for MoonTargetKind
 pub impl @json.ToJson for MoonTargetKind
-
-#derive(@json.FromJson, @json.ToJson)
-pub(all) struct Observation {
-  stage : StageKind
-  step : StepKind?
-  command : Array[String]
-  elapsed_ms : Int32?
-  exit_code : Int32?
-  timed_out : Bool
-  error : String?
-  disk_bytes : Int64?
-  disk_delta_bytes : Int64?
-  requests : Array[String]?
-  control : String?
-  unavailable_tools : Array[String]?
-  first : Int32
-  end : Int32
-  notes : String
-}
 
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) enum Outcome {
@@ -240,19 +226,30 @@ pub(all) struct Package {
   termination : Termination?
 }
 
-#derive(@json.FromJson, @json.ToJson)
-pub(all) struct RawTarget {
-  id : Int32
-  name : String
-  path : String
-  scope : String
-  synthetic : Bool
-  version : String?
-  members : Array[String]
-  limits : TargetLimits
-  disk_peak_bytes : Int64?
-  observations : Array[Observation]
-  termination : Termination?
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct PolicySnapshot {
+  resources : ResourcePolicy
+  execution : ExecutionPolicy
+  capture : CapturePolicy
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct ResourcePolicy {
+  target_timeout_ms : Int32
+  target_disk_bytes : Int64
+  run_bytes : Int64
+  run_ms : Int32?
+  max_run_disk_bytes : Int64
+  available_disk_percent : Int32
+  file_size_percent : Int32
+  cpu_time_seconds : Int32
+  open_file_limit : Int32
+  sandbox_tmp_bytes : Int64
+  disk_poll_interval_ms : Int32
+  disk_sample_attempts : Int32
+  stat_timeout_ms : Int32
+  usage_timeout_ms : Int32
+  kill_grace_seconds : Int32
 }
 
 #derive(@json.FromJson, @json.ToJson)
