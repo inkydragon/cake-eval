@@ -161,3 +161,31 @@ async test "wasm restart passes the absolute module path before CLI arguments" {
     "目录 a",
   ])
 }
+
+///|
+async test "curl retry discards a partial response before emitting the archive" {
+  @async.with_task_group() <| group => {
+    let server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+    let mut requests = 0
+    group.spawn_bg(no_wait=true) <| () => {
+      server.run_forever() <| ((_, conn) => {
+        requests += 1
+        conn.send_response(200, "OK")
+        if requests == 1 {
+          conn.write(b"part")
+          conn.flush_partial_data()
+          @async.sleep(1400)
+        } else {
+          conn.write(b"complete")
+        }
+      })
+    }
+    let url = "http://127.0.0.1:\{server.local_addr().port}/test"
+    let result = downloader([
+      "/usr/bin/curl", "-qfsS", "--max-time", "1", "--retry", "1", url,
+    ]).run(6000)
+    assert_eq(requests, 2)
+    assert_eq(result.exit_code, 0)
+    assert_eq(result.stdout_text(), "complete")
+  }
+}

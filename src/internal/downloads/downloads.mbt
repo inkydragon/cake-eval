@@ -21,11 +21,17 @@ const MAX_RESPONSE_BYTES = 33554432
 
 ///|
 async fn get(path : String) -> Json {
+  // Use a seekable response file so curl can discard partial retries.
+  let tmp = @fs.tmpdir(prefix="cake-eval-ranking")
+  defer @fs.remove(tmp, recursive=true)
+  let file = tmp + "/response"
   let result = @process.run(
     "/usr/bin/curl",
     [
       "-qfsS",
       "--compressed",
+      "--output",
+      file,
       "--max-time",
       REQUEST_SECONDS.to_string(),
       "--retry",
@@ -38,7 +44,7 @@ async fn get(path : String) -> Json {
     stderr=Collect,
   )
   guard result.exit_code == 0 else { fail(result.stderr_text()) }
-  @json.parse(result.stdout_text())
+  @json.parse(@fs.read_text(file))
 }
 
 ///|

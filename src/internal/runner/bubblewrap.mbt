@@ -90,7 +90,12 @@ fn isolated(prefix : Array[String], args : Array[String]) -> Command {
 ///|
 /// Network-enabled commands never accept writable host mounts.
 pub fn downloader(args : Array[String]) -> Command {
-  isolated([..isolation(), ..network_args()], args)
+  // curl can truncate a regular file on retry, but cannot retract bytes
+  // already written to a pipe. Each sandbox owns a fresh, bounded /tmp.
+  let cmd = isolated([..isolation(), ..network_args()], args)
+  let script =
+    #|"$@" --output /tmp/response && exec /usr/bin/cat /tmp/response
+  { ..cmd, prefix: [..cmd.prefix, "/bin/sh", "-c", script, "download"], }
 }
 
 ///|
