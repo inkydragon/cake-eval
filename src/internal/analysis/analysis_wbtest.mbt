@@ -372,3 +372,46 @@ test "only a matching offline adapter refusal changes prebuild failure ownership
     )
   }
 }
+
+///|
+test "target disk stop after a failed command requires a matching final sample" {
+  let e : Evidence = {
+    stdout: "",
+    stderr: "",
+    truncated: false,
+    log: None,
+    log_bytes: None,
+    tasks: "n2::work:841: build failed buildid=BuildId(1) location=org/pkg@Source@LinkCore:0",
+  }
+  let o = {
+    ..@records.observation(Test, 0),
+    exit_code: Some(255),
+    disk_bytes: Some(100L),
+  }
+  let t : @records.RawTarget = {
+    id: 0,
+    name: "org/pkg",
+    path: "org/pkg",
+    scope: "module",
+    synthetic: false,
+    version: None,
+    members: [],
+    disk_peak_bytes: Some(100L),
+    limits: { timeout_ms: 100, disk_bytes: 100L, },
+    observations: [o],
+    termination: Some({
+      code: TargetDiskLimit,
+      stage: None,
+      limit: Some(100L),
+      observed: Some(100L),
+      detail: "target_disk_limit",
+    }),
+  }
+  let s = analyze(t, [e]).stages[2]
+  assert_true(s.reason is Some({ code: TargetDiskLimit, .. }))
+  assert_true(s.steps is [{ name: Compile, reason: None, .. }])
+  for obs in [{ ..o, disk_bytes: Some(99L), }, { ..o, exit_code: Some(0), }] {
+    let s = analyze({ ..t, observations: [obs], }, [e]).stages[2]
+    assert_false(s.reason is Some({ code: TargetDiskLimit, .. }))
+  }
+}

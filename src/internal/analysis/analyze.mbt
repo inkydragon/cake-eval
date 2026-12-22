@@ -326,7 +326,21 @@ pub fn analyze(
   }
   if t.termination is Some(stop) {
     outcome = stop.code
-    if stop.stage is Some(k) {
+    // A full tmpfs can make the command exit before the watchdog's final
+    // sample. Attribute only a failed command measured at the target cap.
+    let stage = if stop.stage is None &&
+      stop.code == TargetDiskLimit &&
+      stop.limit is Some(cap) &&
+      cap == t.limits.disk_bytes &&
+      t.observations.last()
+      is Some({ stage, exit_code: Some(exit), disk_bytes: Some(size), .. }) &&
+      exit != 0 &&
+      size >= cap {
+      Some(stage)
+    } else {
+      stop.stage
+    }
+    if stage is Some(k) {
       let i = match k {
         Install => 0
         Build => 1
@@ -335,6 +349,14 @@ pub fn analyze(
       let s = stages[i]
       let cause = failure(outcome)
       let child = k == Install && !s.steps.is_empty()
+      if !child {
+        // Keep task evidence but do not repeat an inferred generic failure.
+        for j, step in s.steps {
+          if step.reason is Some({ code: CommandFailed, .. }) {
+            s.steps[j] = { ..step, reason: None, }
+          }
+        }
+      }
       if child {
         let j = s.steps.length() - 1
         let op = s.steps[j]
