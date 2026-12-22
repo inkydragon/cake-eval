@@ -121,17 +121,14 @@ test "public rows keep original totals, hide successful names and align anchors"
   )
   let rows = run.packages.filter(issue)
   assert_eq(rows.length(), 2)
-  let page = render({ ..run, packages: rows, }, "", full=summarize(run))
-  assert_true(page.contains("评测目标<b>5</b>"))
-  assert_false(page.contains("ok-hidden"))
-  assert_true(page.contains("href=\"#target-1\""))
-  assert_true(page.contains("id=\"target-1\""))
-  let empty = { ..run, packages: [], }
+  assert_eq(summarize(run).total, 5)
+  let data = publication({ ..run, packages: rows, })
+  assert_false(data.targets.contains("ok-hidden"))
   assert_true(
-    render(empty, "", full=summarize(empty)).contains(
-      "本次没有异常目标",
-    ),
+    @json.parse(data.targets)
+    is { "targets": [{ "id": 0, .. }, { "id": 1, .. }], .. },
   )
+  assert_true(@json.parse(data.chunks[0]) is [{ "id": 0, .. }, { "id": 1, .. }])
 }
 
 ///|
@@ -144,7 +141,7 @@ test "nested prebuild shares the parent log and does not add to elapsed time" {
   let p = run.packages[0]
   assert_eq(p.elapsed(), Some(500))
   assert_true(row(p, 0, run, "").contains("预构建 · 失败"))
-  assert_true(failures(run, false).contains("编译 / 预构建"))
+  assert_true(failures(run).contains("编译 / 预构建"))
 }
 
 ///|
@@ -156,7 +153,7 @@ test "group failures by cause across commands without changing outcomes" {
       #|{"name":"b","path":"b","outcome":"execution_error","stages":[{"name":"test","status":"failed","command":[],"diagnosis":"missing","reason":{"code":"missing_tool","subject":"awk"}}]}]}
     ),
   )
-  let list = failures(run, false)
+  let list = failures(run)
   assert_true(list.contains("缺少工具 <small>2</small>"))
   assert_true(list.contains("&lt;node&gt;"))
   assert_true(
@@ -213,33 +210,7 @@ test "only published details aggregate successful Moon tasks" {
 }
 
 ///|
-test "compact successful steps never hide diagnostics or log links" {
-  let step = project(
-    "fetch",
-    Passed,
-    { ..@model.empty_record(), elapsed_ms: Some(7), },
-    None,
-    [],
-  )
-  assert_eq(step.compact_step(), Some("获取 · 通过 · 7 ms"))
-  for
-    full in [
-      { ..step, log: Some("logs/fetch.log"), },
-      { ..step, diagnosis: "warning", },
-      { ..step, status: "failed", },
-      { ..step, exit_code: Some(1), },
-    ] {
-    assert_true(full.compact_step() is None)
-  }
-  let parent = project("install", Passed, @model.empty_record(), None, [], steps=[
-    step,
-  ])
-  assert_false(stage_details(parent, "").contains("compact passed"))
-  assert_true(parent.detail().stringify().contains("获取 · 通过 · 7 ms"))
-}
-
-///|
-test "published detail data cannot close its script or expose commands" {
+test "detail JSON keeps hostile text out of the HTML template and omits commands" {
   let message = "</script><img src=x onerror=alert(1)> & 中文"
   let stage = project(
     "test",
@@ -253,20 +224,11 @@ test "published detail data cannot close its script or expose commands" {
     None,
     [],
   )
-  let data = detail_payload([stage.detail()])
-  assert_eq(data.split("</script>").count(), 2)
-  assert_false(
-    data.contains("<img") ||
-    data.contains("private-command") ||
-    data.contains("outside"),
-  )
-  let json = data
-    .strip_prefix("<script type=\"application/json\">")
-    .unwrap()
-    .strip_suffix("</script>")
-    .unwrap()
+  let data = stage.record().stringify()
+  assert_false(data.contains("private-command") || data.contains("outside"))
   assert_true(
-    @json.parse(json.to_owned()) is [{ "text": String(text), .. }] &&
+    @json.parse(data) is [_, _, _, _, _, _, _, String(text), ..] &&
     text == message,
   )
+  assert_false(report_template.contains(message))
 }

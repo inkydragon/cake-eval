@@ -32,15 +32,7 @@ let probe =
   #| check(location.protocol === "file:" && !document.querySelector("script[src],link[rel=stylesheet]"));
   #| check(getComputedStyle(document.body).colorScheme === "dark");
   #| const rows = all("tbody");
-  #| if (document.querySelector(".latest")) {
-  #|   check(all("article a").length === 2 && all(".history").length === 1);
-  #|   check(all("article a").every(a => a.protocol === "file:" && a.href.endsWith("/index.html")));
-  #| } else if (rows.length) {
-  #|   const lazy = all('.evidence script[type="application/json"]');
-  #|   if (lazy.length) {
-  #|     check(lazy.length === rows.length && !document.querySelector('.evidence section'));
-  #|     check(rows.every(r => r.querySelector('.evidence').hidden));
-  #|   }
+  #| if (rows.length) {
   #|   const change = (el,value) => {
   #|     el.value=value;
   #|     el.dispatchEvent(new Event("input",{bubbles:true}));
@@ -81,7 +73,6 @@ let probe =
   #|     check(!row.hidden && !row.querySelector(".evidence").hidden);
   #|     const section = row.querySelector('.evidence section');
   #|     check(section && !row.querySelector('.evidence script'));
-  #|     if (lazy.length) check(all('.evidence script').length === rows.length - 1);
   #|     row.querySelector("button").click();
   #|     check(row.querySelector(".evidence").hidden);
   #|     row.querySelector("button").click();
@@ -97,7 +88,7 @@ let probe =
   #|     check(labels.length===3 && labels.every((s,i)=>getComputedStyle(s).color===getComputedStyle(stages[i]).color));
   #|   });
   #|   check(all("tbody a").every(a=>a.protocol==="file:"));
-  #| } else {check(document.body.innerText.includes("没有异常目标"));}
+  #| }
   #| check(document.documentElement.scrollWidth<=innerWidth);
   #| document.body.dataset.check="passed";
   #|})();

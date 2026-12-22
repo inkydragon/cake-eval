@@ -6,42 +6,8 @@ let interactions : String =
   #|const [source, status] = form.querySelectorAll('select');
   #|const search = form.querySelector('input');
   #|const rows = [...document.querySelectorAll('tbody')];
-  #|function element(tag, text, cls) {
-  #|  const node = document.createElement(tag);
-  #|  if (text) node.textContent = text;
-  #|  if (cls) node.className = cls;
-  #|  return node;
-  #|}
-  #|function detail(s) {
-  #|  const section = element('section');
-  #|  const heading = element('h4');
-  #|  heading.append(element('span', s.title, s.color));
-  #|  if (s.metrics) heading.append(element('code', s.metrics));
-  #|  if (s.log) {
-  #|    const link = element('a', '查看日志 ↗');
-  #|    link.href = s.log;
-  #|    heading.append(link);
-  #|  }
-  #|  section.append(heading);
-  #|  for (const step of s.steps || []) {
-  #|    if (typeof step === 'string') {
-  #|      section.append(element('span', step, 'compact passed'));
-  #|    } else {
-  #|      const sub = element('div', '', 'substage');
-  #|      sub.append(detail(step));
-  #|      section.append(sub);
-  #|    }
-  #|  }
-  #|  if (s.reason) section.append(element('div', s.reason, 'reason'));
-  #|  if (s.text) section.append(element('pre', s.text));
-  #|  return section;
-  #|}
   #|function expand(row, open) {
   #|  const evidence = row.querySelector('.evidence');
-  #|  if (open) {
-  #|    const data = evidence.querySelector('script[type="application/json"]');
-  #|    if (data) data.replaceWith(...JSON.parse(data.textContent).map(detail));
-  #|  }
   #|  row.querySelector('button').setAttribute('aria-expanded', String(open));
   #|  evidence.hidden = !open;
   #|}

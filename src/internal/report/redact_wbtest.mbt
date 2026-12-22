@@ -29,11 +29,11 @@ async test "public projections omit commands, paths and unapproved log links" {
       #|{"source":"community","toolchain":"token=bad","backend":"wasm-gc","started_ms":"1","packages":[{"name":"x","outcome":"build_error","path":"/home/foreign/x","stages":[{"name":"build","status":"failed","command":["--setenv","secret"],"diagnosis":"password=secret","log":"logs/secret.log"}]}]}
     ),
   )
-  let page = render(
-    { ..r.header(run), packages: [r.target(run.packages[0])], },
-    "",
-    full=summarize(run),
-  )
+  let site = publication({
+    ..r.header(run),
+    packages: [r.target(run.packages[0])],
+  })
+  let page = site.targets + site.chunks.join("")
   assert_false(r.rejects(page))
   assert_false(page.contains("secret") || page.contains("/home/foreign"))
 }

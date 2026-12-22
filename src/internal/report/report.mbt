@@ -271,17 +271,10 @@ fn localized(s : Stage) -> Stage? {
 }
 
 ///|
-fn row(
-  p : Package,
-  i : Int32,
-  run : Run,
-  base : String,
-  published~ : Bool = false,
-) -> String {
+fn row(p : Package, i : Int32, run : Run, base : String) -> String {
   let source = run.source
   let mut flow = ""
   let mut details = ""
-  let payload = []
   for stage in p.stages {
     let status = if stage.name == "test" &&
       (p.outcome == "no_tests" || p.outcome == "skipped") {
@@ -324,16 +317,8 @@ fn row(
       flow += flow_step(name, status, hint)
     }
     let visible = { ..stage, status, }
-    if published {
-      payload.push(visible.detail())
-    } else {
-      details += stage_details(visible, base)
-    }
+    details += stage_details(visible, base)
   }
-  if published {
-    details = detail_payload(payload)
-  }
-  let hidden = if published { " hidden" } else { "" }
   let ms = match p.elapsed() {
     Some(n) => "\{n} ms"
     None => "—"
@@ -364,28 +349,24 @@ fn row(
   let scope = if p.scope == Some("module") { "Module" } else { "Package" }
   (
     $|<tbody id="target-\{i}" data-name="\{html(p.name)}" data-origin="\{origin(p,source)}" data-status="\{report_category(p.outcome)}">
-    $|<tr><th scope="row"><button type="button" aria-expanded="\{!published}" aria-controls="details-\{i}">\{display_name(p,source)}</button>
+    $|<tr><th scope="row"><button type="button" aria-expanded="true" aria-controls="details-\{i}">\{display_name(p,source)}</button>
     $|<small class="meta">\{scope}　\{version}</small></th>
     $|<td><div class="flow">\{flow}</div></td><td class="num">\{counts}</td><td class="num">\{ms}</td><td>\{badge(p.outcome)}</td></tr>
-    $|<tr id="details-\{i}" class="evidence"\{hidden}><td colspan="5"><code>\{html(p.path)}</code>\{details}</td></tr></tbody>
+    $|<tr id="details-\{i}" class="evidence"><td colspan="5"><code>\{html(p.path)}</code>\{details}</td></tr></tbody>
   )
 }
 
 ///|
-fn failures(run : Run, published : Bool) -> String {
+fn failures(run : Run) -> String {
   let groups : Map[String, Array[String]] = Map([])
   let order = []
   for i, p in run.packages {
-    if !published && category(p.outcome) != "failed" {
+    if category(p.outcome) != "failed" {
       continue
     }
     let mut key = p.outcome
     let mut stage = "未定位"
-    let mut issue = if published {
-      "展开查看阶段详情"
-    } else {
-      "详见阶段日志"
-    }
+    let mut issue = "详见阶段日志"
     // A final resource check can supersede an earlier command failure.
     for s in p.stages.rev_iter() {
       if s.status == "failed" {
@@ -465,7 +446,7 @@ fn budget_note(run : Run) -> String {
 }
 
 ///|
-fn render(run : Run, base : String, full? : Overview, name? : String) -> String {
+fn render(run : Run, base : String) -> String {
   let stop = match run.termination {
     Some(msg) =>
       "<p class=failed>评测已中止，仅展示已记录目标 · " +
@@ -473,52 +454,13 @@ fn render(run : Run, base : String, full? : Overview, name? : String) -> String 
       "</p>"
     None => ""
   }
-  let title = match name {
-    Some(n) => html(n) + " · 评测报告"
-    None => "评测报告"
-  }
-  let published = full is Some(_)
-  let overview = match full {
-    Some(o) => o
-    None => summarize(run)
-  }
+  let overview = summarize(run)
   let counts = overview.counts
   let issues = run.packages
-    .filter(p => {
-      if published {
-        issue(p)
-      } else {
-        category(p.outcome) == "failed"
-      }
-    })
+    .filter(p => category(p.outcome) == "failed")
     .length()
   let total = overview.total
-  let heading = if published { "异常目标" } else { "全部结果" }
-  let note = if published {
-    let rate = if overview.real > 0 {
-      "真实模块通过 \{overview.real_passed}/\{overview.real}。"
-    } else {
-      ""
-    }
-    let fixtures = if overview.synthetic > 0 {
-      "合成样例 \{overview.synthetic}。"
-    } else {
-      ""
-    }
-    "<p>汇总统计包含全部评测目标，详情仅展示异常目标。\{rate}\{fixtures}</p>"
-  } else {
-    budget_note(run)
-  }
-  let empty = if published && issues == 0 {
-    "本次没有异常目标"
-  } else {
-    "没有匹配的目标，请调整筛选条件。"
-  }
-  let back = if published {
-    "<p class=note><a href=\"../../index.html\">← 报告首页</a></p><noscript>展开阶段详情需要启用 JavaScript。</noscript>"
-  } else {
-    ""
-  }
+  let note = budget_note(run)
   let mut stats = "<div>评测目标<b>\{total}</b></div>"
   let mut bar = ""
   let mut options = ""
@@ -528,14 +470,11 @@ fn render(run : Run, base : String, full? : Overview, name? : String) -> String 
     if n > 0 {
       bar += "<i class=\"\{key}\" style=\"flex:\{n}\"></i>"
     }
-    if published && !run.packages.any(p => report_category(p.outcome) == key) {
-      continue
-    }
     options += "<option value=\"\{key}\">\{label(key)}</option>"
   }
   let rows = []
   for i, p in run.packages {
-    rows.push(row(p, i, run, base, published~))
+    rows.push(row(p, i, run, base))
   }
   let elapsed = match run.elapsed_ms {
     Some(ms) => "评测 \{ms} ms"
@@ -563,20 +502,20 @@ fn render(run : Run, base : String, full? : Overview, name? : String) -> String 
   }
   (
     $|<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    $|<title>CakeEval · \{title}</title><style>\{styles}</style></head><body>
+    $|<title>CakeEval · 评测报告</title><style>\{styles}</style></head><body>
     $|<header><div><strong><i></i>CakeEval</strong><span>MoonBit　/　\{html(run.backend)}</span><time>\{utc(run.started_ms)}</time></div></header>
-    $|<main>\{back}<article class="intro"><div><h1>\{title}</h1><p>\{overview.context}</p></div>
+    $|<main><article class="intro"><div><h1>评测报告</h1><p>\{overview.context}</p></div>
     $|<details class="tool"><summary>\{html(run.toolchain.split("\n").collect()[0].to_owned())}</summary><pre>\{html(run.toolchain)}\{timings}</pre></details></article>
     $|<div class="panel"><aside>\{stats}</aside><div class="bar" aria-hidden="true">\{bar}</div></div>
     $|<div class="note"><span>\{overview.headline}</span><span>\{elapsed}　\{real_time}　\{prep}</span></div>
     $|\{stop}\{note}
     $|<details class="legend"><summary>状态说明</summary><p>资源限制、后端不支持和环境异常单独统计，不计入失败。通过要求至少实际运行一项测试且没有失败。无测试表示总数为 0，全部跳过表示有测试但均未运行。未判定表示证据不足，未运行表示该阶段未执行。测试数中的 — 表示未知。</p></details>
-    $|<h2>失败与受限目标 <small>\{issues}</small></h2><article class="panel failures">\{failures(run,published)}</article>
-    $|<h2>\{heading}</h2><form hidden><input type="search" aria-label="搜索名称" placeholder="搜索模块或包名…" autocomplete="off">
+    $|<h2>失败与受限目标 <small>\{issues}</small></h2><article class="panel failures">\{failures(run)}</article>
+    $|<h2>全部结果</h2><form hidden><input type="search" aria-label="搜索名称" placeholder="搜索模块或包名…" autocomplete="off">
     $|<select aria-label="来源"><option value="">全部来源</option><option value="community">真实模块</option><option value="synthetic">合成样例</option></select>
     $|<select aria-label="结论"><option value="">全部结论</option>\{options}</select><button type="reset">清空</button><output aria-live="polite"></output></form>
     $|<div class="panel table"><table><thead><tr><th>名称 · 点击展开</th><th>执行阶段</th><th>通过 / 失败 / 跳过</th><th>耗时</th><th>结论</th></tr></thead>
-    $|\{rows.join("\n")}</table><p id="empty" hidden>\{empty}</p></div>
+    $|\{rows.join("\n")}</table><p id="empty" hidden>没有匹配的目标，请调整筛选条件。</p></div>
     $|<footer>CakeEval　·　离线报告　/　统计限于本次输入，每行耗时为各阶段命令之和。</footer></main>
     $|<script>\{interactions}</script></body></html>
   )
