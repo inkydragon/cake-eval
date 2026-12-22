@@ -14,21 +14,60 @@ pub async fn run(
 ) -> Run {
   guard !out.trim().is_empty() else { fail("Empty output path") }
   @fs.mkdir(out, recursive=true, allow_existing=true)
-  let stage = out + "/.cake-eval-\{@env.now()}"
-  @fs.mkdir(stage)
-  defer @fs.remove(stage, recursive=true, allow_missing=true)
-  let deadline = if unlimited {
-    None
-  } else {
-    Some(@runner.budget(@policy.DEFAULT_RUN_TIMEOUT_MS))
+  // A rejected rerun must not append diagnostics to a previous batch.
+  guard !@fs.exists(out + "/raw") else {
+    fail("Already exists: " + out + "/raw")
   }
-  let paths = @plan.inputs(input)
-  let batch = start_batch(input, stage, out, paths, deadline, limits~)
-  let run = execute(toolchain~, input~, out=stage, on_package~, batch~, paths~)
-  report(stage + "/results.json", out=stage)
-  publish(stage, out)
-  batch.write("END recorded=\{run.packages.length()}")
-  run
+  let log = out + "/run.log"
+  let mut operation = "initialize"
+  let mut active : Batch? = None
+  let completed = try {
+    let stage = out + "/.cake-eval-\{@env.now()}"
+    @fs.mkdir(stage)
+    defer @runner.cleanup(stage, log, "kind=stage", recursive=true)
+    let deadline = if unlimited {
+      None
+    } else {
+      Some(@runner.budget(@policy.DEFAULT_RUN_TIMEOUT_MS))
+    }
+    let paths = @plan.inputs(input)
+    let batch = start_batch(input, stage, out, paths, deadline, limits~)
+    active = Some(batch)
+    operation = "execute"
+    let result = execute(
+      toolchain~,
+      input~,
+      out=stage,
+      on_package~,
+      batch~,
+      paths~,
+    )
+    operation = "report"
+    report(stage + "/results.json", out=stage)
+    operation = "publish"
+    publish(stage, out)
+    Ok((batch, result))
+  } catch {
+    e => Err(e)
+  }
+  match completed {
+    Err(e) => {
+      let context = if active is Some({ current: Some(t), .. }) {
+        " id=\{t.id} target=\{t.request}"
+      } else {
+        ""
+      }
+      @runner.framework(
+        log,
+        "ERROR operation=\{operation}\{context} error=\{e}",
+      )
+      raise e
+    }
+    Ok((batch, result)) => {
+      batch.write("END recorded=\{result.packages.length()}")
+      result
+    }
+  }
 }
 
 ///|
@@ -167,7 +206,12 @@ async fn execute(
     if scheduled.probe is Some(scenario) {
       let dir = @fs.realpath(out) + "/probe-\{scheduled.id}"
       @fs.mkdir(dir, allow_existing=false)
-      defer @fs.remove(dir, recursive=true)
+      defer @runner.cleanup(
+        dir,
+        batch.log,
+        "kind=probe id=\{scheduled.id} target=\{scheduled.request}",
+        recursive=true,
+      )
       record(
         batch.target(scheduled, dir, meter => {
           @fixtures.registry_probe(moon, scenario, dir, meter)

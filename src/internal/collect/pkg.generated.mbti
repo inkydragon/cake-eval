@@ -8,9 +8,9 @@ import {
 }
 
 // Values
-pub fn session(String) -> Session
+pub fn session(String, log? : String) -> Session
 
-pub fn trial(String, Bool, @model.TargetLimits, evidence~ : String) -> Trial
+pub fn trial(String, Bool, @model.TargetLimits, evidence~ : String, log? : String) -> Trial
 
 // Errors
 
@@ -18,6 +18,7 @@ pub fn trial(String, Bool, @model.TargetLimits, evidence~ : String) -> Trial
 pub struct Session {
   // private fields
 }
+pub async fn Session::discard_partial(Self, String) -> Unit nocancel
 pub fn Session::position(Self) -> Int32
 pub async fn Session::run(Self, @runner.Command, Int32, archive_limit? : Int32) -> @runner.Capture
 pub async fn Session::save_tools(Self, Map[String, String]) -> Unit

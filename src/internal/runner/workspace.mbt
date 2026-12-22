@@ -7,11 +7,11 @@ pub struct Workspace {
 }
 
 ///|
-pub async fn temporary() -> Workspace {
+pub async fn temporary(id~ : Int32 = 0) -> Workspace {
   let root = match @env.get_env_var("CAKE_EVAL_SCRATCH") {
     None => @fs.tmpdir(prefix="cake-eval-work")
     Some(base) => {
-      let path = base + "/target"
+      let path = base + "/target-\{id}"
       @fs.mkdir(path, allow_existing=false)
       path
     }
@@ -25,11 +25,13 @@ pub fn prepared(root : String, app~ : Bool) -> Workspace {
 }
 
 ///|
-pub async fn Workspace::close(self : Workspace) -> Unit nocancel {
+pub async fn Workspace::close(
+  self : Workspace,
+  log~ : String = "",
+  context~ : String = "",
+) -> Unit nocancel {
   if self.owned {
-    @async.protect_from_cancel(() => {
-      @fs.remove(self.root, recursive=true, allow_missing=true)
-    })
+    cleanup(self.root, log, "kind=workspace " + context, recursive=true)
   }
 }
 
@@ -85,19 +87,38 @@ pub async fn mount_for_modules(
   cache : String,
   target_bytes~ : Int64,
 ) -> Int32? {
-  if @env.get_env_var("CAKE_EVAL_SCRATCH") is Some(path) {
-    ignore(scratch_usage(path, max_bytes=target_bytes))
-    return None
-  }
   guard !out.trim().is_empty() && !cache.trim().is_empty() else {
     fail("Empty output or cache path")
   }
   @fs.mkdir(out, recursive=true, allow_existing=true)
+  guard !@fs.exists(out + "/raw") else {
+    fail("Already exists: " + out + "/raw")
+  }
+  let result = Ok(mount_scratch(out, cache, target_bytes)) catch { e => Err(e) }
+  match result {
+    Ok(status) => status
+    Err(e) => {
+      framework(out + "/run.log", "ERROR operation=mount error=\{e}")
+      raise e
+    }
+  }
+}
+
+///|
+async fn mount_scratch(
+  out : String,
+  cache : String,
+  target_bytes : Int64,
+) -> Int32? {
+  if @env.get_env_var("CAKE_EVAL_SCRATCH") is Some(path) {
+    ignore(scratch_usage(path, max_bytes=target_bytes))
+    return None
+  }
   @fs.mkdir(cache, recursive=true, allow_existing=true)
   let cap = disk_limit(available(out).min(available(cache))).min(target_bytes)
   let bytes = mount_bytes(cap, page_bytes())
   let root = @fs.tmpdir(prefix="cake-eval-scratch")
-  defer @fs.remove(root)
+  defer cleanup(root, out + "/run.log", "kind=mount")
   let script =
     #|set -eu
     #|/usr/bin/mount -t tmpfs -o "mode=0700,nosuid,nodev,size=$1" tmpfs "$2"
@@ -123,5 +144,12 @@ pub async fn mount_for_modules(
     ],
     accepted_exit_code=_ => true,
   )
+  // unshare or mount can fail before the child initializes the batch.
+  if result.exit_code != 0 && !@fs.exists(out + "/run.log") {
+    framework(
+      out + "/run.log",
+      "ERROR operation=sandbox_start exit=\{result.exit_code}",
+    )
+  }
   Some(result.exit_code)
 }

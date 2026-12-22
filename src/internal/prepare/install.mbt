@@ -63,7 +63,7 @@ async fn Resolution::ensure(
   let data = download(a, trace~)
   let tmp = path + ".part-\{@env.now()}"
   @fs.write_binary(tmp, data, create_mode=CreateNew)
-  defer @fs.remove(tmp, allow_missing=true)
+  defer trace.session.discard_partial(tmp)
   verify(a, tmp, trace~)
   @fs.rename(tmp, path, replace~)
   "downloaded and verified " + a.spec()

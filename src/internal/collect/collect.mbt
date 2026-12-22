@@ -3,12 +3,21 @@
 /// so overlapping fetches cannot reuse a command file.
 pub struct Session {
   priv dir : String
+  priv log : String
   priv mut next : Int32
 }
 
 ///|
-pub fn session(dir : String) -> Session {
-  { dir, next: 0, }
+pub fn session(dir : String, log~ : String = "") -> Session {
+  { dir, log, next: 0, }
+}
+
+///|
+pub async fn Session::discard_partial(
+  self : Session,
+  path : String,
+) -> Unit nocancel {
+  @runner.cleanup(path, self.log, "kind=download evidence=" + self.dir)
 }
 
 ///|

@@ -95,3 +95,37 @@ test "scratch mount rounds down to host pages and never requests unlimited space
   assert_true((Some(mount_bytes(4095L, 4096L)) catch { _ => None }) is None)
   assert_true((Some(mount_bytes(4096L, 0L)) catch { _ => None }) is None)
 }
+
+///|
+async test "cleanup repairs archive directories without following links" {
+  let root = @fs.tmpdir(prefix="cake-cleanup")
+  defer @fs.remove(root, recursive=true)
+  let log = root + "/run.log"
+  let work = temporary()
+  defer work.close()
+  let src = work.directory() + "/src"
+  let nested = src + "/network"
+  @fs.mkdir(nested, recursive=true)
+  @fs.write_text(nested + "/data", "temporary")
+  @fs.mkdir(root + "/outside")
+  @fs.chmod(root + "/outside", 0o755)
+  @fs.write_text(root + "/outside/keep", "untouched")
+  @fs.symlink(target=root + "/outside", nested + "/.link")
+  @fs.chmod(nested, 0o644)
+  @fs.chmod(src, 0o644)
+  work.close(log~, context="id=0 target=example/network")
+  assert_false(@fs.exists(work.directory()))
+  assert_eq(@fs.read_text(root + "/outside/keep"), "untouched")
+  let mode = host(["/usr/bin/stat", "-c", "%a", root + "/outside"]).run(5000)
+  assert_eq(mode.stdout_text().trim().to_owned(), "755")
+  // Privileged users may remove the tree without retrying.
+  if @fs.exists(log) {
+    let text = @fs.read_text(log)
+    assert_true(
+      text.contains(
+        "FRAMEWORK WARN operation=cleanup kind=workspace id=0 target=example/network",
+      ),
+    )
+    assert_true(text.contains("retry=removed"))
+  }
+}

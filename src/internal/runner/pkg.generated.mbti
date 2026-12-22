@@ -10,11 +10,15 @@ pub async fn available(String) -> Int64
 
 pub fn budget(Int32) -> Budget
 
+pub async fn cleanup(String, String, String, recursive? : Bool) -> Unit nocancel
+
 pub fn disk_limit(Int64) -> Int64
 
 pub fn downloader(Array[String]) -> Command
 
 pub fn elapsed_ms(@bench.Timestamp) -> Int32
+
+pub async fn framework(String, String) -> Unit nocancel
 
 pub fn host(Array[String], cwd? : String, env? : Map[String, String]) -> Command
 
@@ -34,7 +38,7 @@ pub fn registry(String, Array[String]) -> Command
 
 pub async fn scratch_usage(String, max_bytes~ : Int64) -> (Int64, Int64)
 
-pub async fn temporary() -> Workspace
+pub async fn temporary(id? : Int32) -> Workspace
 
 pub async fn usage(Array[String]) -> Int64
 
@@ -73,7 +77,7 @@ pub async fn Command::run(Self, Int32, limit? : Int32) -> Capture
 pub struct Workspace {
   // private fields
 }
-pub async fn Workspace::close(Self) -> Unit nocancel
+pub async fn Workspace::close(Self, log? : String, context? : String) -> Unit nocancel
 pub fn Workspace::directory(Self) -> String
 pub async fn Workspace::extract_member(Self, Int32, String, disk_bytes? : Int64) -> Command
 pub fn Workspace::moon(Self, String, Array[String], tools? : String, disk_bytes? : Int64) -> Command

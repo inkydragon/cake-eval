@@ -8,6 +8,7 @@ priv struct Batch {
   baseline : Int64
   log : String
   mut stop : String?
+  mut current : @plan.Target?
   out : String
   stage : String
 }
@@ -67,6 +68,7 @@ async fn start_batch(
     limit: @runner.disk_limit(available),
     baseline: @runner.usage(roots),
     stop: None,
+    current: None,
   }
   let time = if deadline is Some(_) {
     @policy.DEFAULT_RUN_TIMEOUT_MS.to_string()
@@ -107,6 +109,7 @@ async fn Batch::target(
   external~ : Bool = false,
 ) -> Package {
   let { id, request: name, synthetic, scope, .. } = target
+  self.current = Some(target)
   let evidence = @store.begin(self.out, id, target)
   let start = @bench.monotonic_clock_start()
   let watchdog = self.watchdog()
@@ -116,6 +119,7 @@ async fn Batch::target(
     external,
     { ..self.limits, timeout_ms: left.min(self.limits.timeout_ms), },
     evidence~,
+    log=self.log,
   )
   let stages = meter.stages
   meter.name = name
@@ -142,7 +146,11 @@ async fn Batch::target(
         elapsed_ms: Some((elapsed - used).max(0)),
       }
       meter.snapshot() catch {
-        _ => ()
+        e =>
+          @runner.framework(
+            self.log,
+            "WARN operation=snapshot id=\{id} target=\{name} error=\{e}",
+          )
       }
       Some(o.stage)
     } else {
@@ -173,5 +181,6 @@ async fn Batch::target(
     self.write("STOP command_timeout target=\{name} stage=\{stage}")
   }
   self.write("RESULT target=\{name} outcome=\{pkg.outcome.key()}")
+  self.current = None
   pkg
 }

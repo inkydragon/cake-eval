@@ -26,9 +26,15 @@ async fn run_modules(
     let scheduled = plan.targets[i]
     let bin = @fs.realpath(out) + "/tools-\{scheduled.id}"
     @fs.mkdir(bin)
-    defer @fs.remove(bin, recursive=true)
-    let work = @runner.temporary()
-    defer work.close()
+    let context = "id=\{scheduled.id} target=\{scheduled.request}"
+    defer @runner.cleanup(
+      bin,
+      batch.log,
+      "kind=tools " + context,
+      recursive=true,
+    )
+    let work = @runner.temporary(id=scheduled.id)
+    defer work.close(log=batch.log, context~)
     let mut entry = row
     let pkg = batch.target(
       scheduled,

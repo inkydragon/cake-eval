@@ -46,7 +46,7 @@ async fn Resolution::materialize(
     let data = fetch_bytes(r.asset(version), trace~)
     let tmp = cache + ".part-\{@env.now()}"
     @fs.write_binary(tmp, data, create_mode=CreateNew)
-    defer @fs.remove(tmp, allow_missing=true)
+    defer trace.session.discard_partial(tmp)
     verify(identity, tmp, trace~)
     @fs.rename(tmp, cache, replace=false)
   }

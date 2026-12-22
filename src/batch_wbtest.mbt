@@ -212,3 +212,74 @@ async test "cancellation seals the active preparation step and journal" {
   let events = @fs.read_text(dir + "/raw/targets/0/events.jsonl")
   assert_true(events.contains("start") && events.contains("abort"))
 }
+
+///|
+async test "fatal run errors stay visible without modifying an existing report" {
+  let root = @fs.tmpdir(prefix="cake-fatal")
+  defer @fs.remove(root, recursive=true)
+  let log = root + "/run.log"
+  let failed = try {
+    ignore(run(toolchain=root + "/missing", input=Controlled, out=root))
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(failed)
+  let first = @fs.read_text(log)
+  assert_true(first.contains("FRAMEWORK ERROR operation=execute"))
+  assert_true(first.contains("missing"))
+  assert_false(first.contains("RESULT "))
+  assert_false(first.contains("END recorded="))
+  ignore(run(toolchain=root + "/missing", input=Controlled, out=root)) catch {
+    _ => ()
+  }
+  assert_eq(@fs.read_text(log), first)
+}
+
+///|
+async test "cleanup failure cannot change sealed results or stop the next target" {
+  let root = @fs.tmpdir(prefix="cake-cleanup-batch")
+  defer @fs.remove(root, recursive=true)
+  let batch = start_batch(Controlled, root, root, [], None)
+  let tool = root + "/moon"
+  @fs.write_text(
+    tool,
+    (
+      #|#!/bin/sh
+      #|echo 'Total tests: 1, passed: 1, failed: 0.'
+    ),
+    permission=0o755,
+  )
+  for id in 0..<2 {
+    // A regular file cannot have children, even when the test runs as root.
+    defer (if id == 0 {
+      @runner.cleanup(
+        tool + "/child",
+        batch.log,
+        "kind=workspace id=0\nEND forged",
+        recursive=true,
+      )
+    })
+    let pkg = batch.target(
+      { id, request: "ok", scope: "package", synthetic: true, probe: None, },
+      root,
+      meter => evaluate(tool, local_target(root), meter~),
+    )
+    assert_eq(pkg.outcome.key(), "passed")
+  }
+  assert_true(batch.stop is None)
+  let log = @fs.read_text(batch.log)
+  assert_true(
+    log.contains("FRAMEWORK WARN operation=cleanup kind=workspace id=0"),
+  )
+  assert_true(log.contains("retry=failed"))
+  assert_false(log.contains("STOP "))
+  assert_false(log.contains("\nEND forged"))
+  let replay = root + "/replay"
+  @fs.mkdir(replay + "/logs", recursive=true)
+  @fs.mkdir(replay + "/analysis")
+  for id in 0..<2 {
+    let pkg = materialize(root, replay, id).unwrap()
+    assert_eq(pkg.outcome.key(), "passed")
+  }
+}

@@ -16,11 +16,12 @@ pub fn trial(
   external : Bool,
   limits : @model.TargetLimits,
   evidence~ : String,
+  log~ : String = "",
 ) -> Trial {
   {
     budget: @budget.meter(dir, external, limits),
     stages: [],
-    session: session(evidence),
+    session: session(evidence, log~),
     members: [],
     name: "",
     path: "",
