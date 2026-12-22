@@ -8,8 +8,12 @@ repository = "https://github.com/inkydragon/cake-eval"
 
 license = "MIT OR Apache-2.0"
 
-description = "A MoonBit project for evaluating modules and packages."
+description = "A regression testing tool for the MoonBit ecosystem. Build and test published modules in isolated environments and generate interactive reports."
+
+keywords = [ "testing", "regression", "mooncakes", "sandbox", "cli" ]
 
 source = "src"
 
 preferred_target = "native"
+
+supported_targets = "native"
