@@ -5,7 +5,7 @@ import importlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-STEPS = ["evidence", "registry", "dependencies"]
+STEPS = ["evidence", "registry", "dependencies", "archives"]
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("step", choices=STEPS + ["all"], default="all", nargs="?")
