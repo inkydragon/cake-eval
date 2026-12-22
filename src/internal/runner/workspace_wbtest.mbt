@@ -134,3 +134,30 @@ async test "cleanup repairs archive directories without following links" {
     assert_true(text.contains("retry=removed"))
   }
 }
+
+///|
+#cfg(target="native")
+async test "native restart preserves argument boundaries" {
+  let exe = @fs.realpath("/proc/self/exe")
+  assert_eq(restart_command(["cake-eval", "run", "--out", "目录 a"]), [
+    exe, "run", "--out", "目录 a",
+  ])
+}
+
+///|
+#cfg(target="wasm")
+async test "wasm restart passes the absolute module path before CLI arguments" {
+  let dir = @fs.tmpdir(prefix="cake-eval-restart")
+  defer @fs.remove(dir, recursive=true)
+  let file = dir + "/测 试.wasm"
+  @fs.write_text(file, "")
+  let exe = @fs.realpath("/proc/self/exe")
+  assert_eq(restart_command([file, "run", "--out", "目录 a"]), [
+    exe,
+    @fs.realpath(file),
+    "--",
+    "run",
+    "--out",
+    "目录 a",
+  ])
+}

@@ -16,4 +16,4 @@ source = "src"
 
 preferred_target = "native"
 
-supported_targets = "native"
+supported_targets = "native+wasm"

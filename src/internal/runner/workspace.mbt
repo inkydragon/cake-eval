@@ -105,6 +105,22 @@ pub async fn mount_for_modules(
 }
 
 ///|
+// /proc/self/exe is the CLI on Native and the moonrun host on Wasm.
+#cfg(target="native")
+async fn restart_command(args : Array[String]) -> Array[String] {
+  [@fs.realpath("/proc/self/exe"), ..args[1:]]
+}
+
+///|
+#cfg(target="wasm")
+async fn restart_command(args : Array[String]) -> Array[String] {
+  guard args is [module_path, ..] && !module_path.is_empty() else {
+    fail("Missing Wasm module path for sandbox restart")
+  }
+  [@fs.realpath("/proc/self/exe"), @fs.realpath(module_path), "--", ..args[1:]]
+}
+
+///|
 async fn mount_scratch(
   out : String,
   cache : String,
@@ -125,7 +141,7 @@ async fn mount_scratch(
     #|export CAKE_EVAL_SCRATCH="$2"
     #|shift 2
     #|exec /usr/bin/setpriv --ambient-caps=-all --inh-caps=-all "$@"
-  let args = @env.args()
+  let command = restart_command(@env.args())
   let result = @process.run(
     "/usr/bin/unshare",
     [
@@ -139,8 +155,7 @@ async fn mount_scratch(
       "cake-eval",
       bytes.to_string(),
       root,
-      @fs.realpath("/proc/self/exe"),
-      ..args[1:],
+      ..command,
     ],
     accepted_exit_code=_ => true,
   )
