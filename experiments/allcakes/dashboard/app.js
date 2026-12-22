@@ -366,6 +366,7 @@ function draw(node, spec, mode, log, ratio) {
           ? [0, 0.25, 0.5, 0.75, 0.9, 0.99, 1].map((p) => quant(v, p))
           : [],
       );
+    n = a.filter((r) => keys.some((k) => r[k] != null)).length;
     extraNote =
       data.map((b) => b.length).join(" / ") +
       " 项" +
@@ -389,35 +390,60 @@ function draw(node, spec, mode, log, ratio) {
       }));
     }
     if (mode === 2) {
-      const bins = values.map((v, i) => {
+      // Normalize each kernel density independently. Counts stay in the caption.
+      const shapes = values.map((v, i) => {
         if (!v.length) return [];
-        let lo = q[i][0],
-          w = (q[i][5] - lo || 1) / 32,
-          h = Array(33).fill(0);
-        v.forEach((x) => h[Math.min(32, Math.floor((x - lo) / w))]++);
-        return h.map((z, j) => [i, lo + w * j, z / Math.max(...h)]);
+        const lo = q[i][0],
+          hi = q[i][5],
+          step = (hi - lo || 1) / 80;
+        const bw = Math.max(
+          step,
+          ((0.9 * (q[i][3] - q[i][1])) / 1.34) * v.length ** -0.2,
+        );
+        const density = Array.from({ length: 81 }, (_, j) => {
+          const y = lo + step * j;
+          return [y, sum(v, (x) => Math.exp(-0.5 * ((x - y) / bw) ** 2))];
+        });
+        const max = Math.max(...density.map((d) => d[1]));
+        return density.map(([y, z]) => [y, z / max]);
       });
-      extraNote += " · 镜像直方，P99 以上合入尾箱";
+      extraNote += " · 各组独立归一，绘到 P99，横线为中位数";
       o.series = [
         {
           type: "custom",
-          encode: { x: 0, y: 1 },
-          data: bins.flat(),
+          encode: { x: 0, y: [1, 2] },
+          data: q.flatMap((z, i) => (z.length ? [[i, z[0], z[5], z[2]]] : [])),
           renderItem: (_, api) => {
-            const [x, y] = api.coord([api.value(0), api.value(1)]),
-              w = api.size([1, 0])[0] * 0.4 * api.value(2),
-              b = bins[api.value(0)],
-              h = Math.abs(
-                api.coord([0, b[0][1]])[1] - api.coord([0, b[1][1]])[1],
-              );
+            const i = api.value(0),
+              shape = shapes[i],
+              w = api.size([1, 0])[0] * 0.38;
+            const [cx, cy] = api.coord([i, api.value(3)]);
+            const half = (sign) =>
+              shape.map(([y, z]) => [cx + w * sign * z, api.coord([i, y])[1]]);
             return {
-              type: "rect",
-              shape: { x: x - w, y: y - h, width: w * 2, height: h + 1 },
-              style: { fill: colors[api.value(0)] },
+              type: "group",
+              children: [
+                {
+                  type: "polygon",
+                  shape: { points: half(1).concat(half(-1).reverse()) },
+                  style: { fill: colors[i], opacity: 0.8 },
+                },
+                {
+                  type: "line",
+                  shape: { x1: cx - w / 2, x2: cx + w / 2, y1: cy, y2: cy },
+                  style: { stroke: css("text"), lineWidth: 2 },
+                },
+              ],
             };
           },
         },
       ];
+      o.tooltip.formatter = (p) =>
+        ["安装", "编译", "测试"][p.value[0]] +
+        " · P50 " +
+        fmt(p.value[3]) +
+        " · P99 " +
+        fmt(p.value[2]);
     }
     click(chart, (p) => {
       let i = mode === 2 ? p.value[0] : p.dataIndex;
