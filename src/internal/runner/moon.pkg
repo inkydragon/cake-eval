@@ -1,5 +1,5 @@
 import {
-  "cyhan/cake-eval/internal/policy",
+  "inkydragon/cake-eval/internal/policy",
   "moonbitlang/core/bench",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/async",

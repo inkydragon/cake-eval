@@ -1,11 +1,11 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "cyhan/cake-eval/internal/prepare"
+package "inkydragon/cake-eval/internal/prepare"
 
 import {
-  "cyhan/cake-eval/internal/collect",
-  "cyhan/cake-eval/internal/model",
-  "cyhan/cake-eval/internal/plan",
-  "cyhan/cake-eval/internal/runner",
+  "inkydragon/cake-eval/internal/collect",
+  "inkydragon/cake-eval/internal/model",
+  "inkydragon/cake-eval/internal/plan",
+  "inkydragon/cake-eval/internal/runner",
 }
 
 // Values

@@ -1,6 +1,6 @@
 import {
-  "cyhan/cake-eval/internal/policy",
-  "cyhan/cake-eval/internal/model",
+  "inkydragon/cake-eval/internal/policy",
+  "inkydragon/cake-eval/internal/model",
   "moonbitlang/core/path",
   "moonbitlang/core/json",
   "moonbitlang/core/string",

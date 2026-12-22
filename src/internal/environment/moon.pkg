@@ -1,7 +1,7 @@
 import {
-  "cyhan/cake-eval/internal/policy",
-  "cyhan/cake-eval/internal/model",
-  "cyhan/cake-eval/internal/runner",
+  "inkydragon/cake-eval/internal/policy",
+  "inkydragon/cake-eval/internal/model",
+  "inkydragon/cake-eval/internal/runner",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/path",
 }

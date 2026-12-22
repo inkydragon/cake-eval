@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "cyhan/cake-eval/internal/report"
+package "inkydragon/cake-eval/internal/report"
 
 // Values
 pub const DEFAULT_LOG_MIB : Int32 = 2

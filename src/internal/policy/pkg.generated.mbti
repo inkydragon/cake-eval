@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "cyhan/cake-eval/internal/policy"
+package "inkydragon/cake-eval/internal/policy"
 
 import {
   "moonbitlang/core/json",

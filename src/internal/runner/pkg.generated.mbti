@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "cyhan/cake-eval/internal/runner"
+package "inkydragon/cake-eval/internal/runner"
 
 import {
   "moonbitlang/core/bench",

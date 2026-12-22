@@ -1,4 +1,4 @@
-name = "cyhan/cake-eval"
+name = "inkydragon/cake-eval"
 
 version = "0.4.0-dev"
 

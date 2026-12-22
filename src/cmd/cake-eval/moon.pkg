@@ -1,8 +1,8 @@
 import {
-  "cyhan/cake-eval/internal/policy",
-  "cyhan/cake-eval/internal/report",
-  "cyhan/cake-eval/internal/runner",
-  "cyhan/cake-eval" @eval,
+  "inkydragon/cake-eval/internal/policy",
+  "inkydragon/cake-eval/internal/report",
+  "inkydragon/cake-eval/internal/runner",
+  "inkydragon/cake-eval" @eval,
   "moonbitlang/core/argparse",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
