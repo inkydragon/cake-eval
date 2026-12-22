@@ -1,0 +1,28 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "inkydragon/cake-eval/internal/downloads"
+
+// Values
+pub const TOTAL_LIMIT : Int32 = 100
+
+pub async fn export_ranking(Metric, top~ : Int32?, out~ : String, modules~ : String?) -> Summary
+
+// Errors
+
+// Types and methods
+#derive(Eq)
+pub(all) enum Metric {
+  Weekly
+  Total
+}
+
+pub struct Summary {
+  rows : Int32
+  registry_total : Int32?
+  yanked : Int32
+  test_modules : Int32
+  invalid : Int32
+}
+
+// Type aliases
+
+// Traits

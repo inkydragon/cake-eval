@@ -35,6 +35,6 @@ moon run --target native tests/report.mbtx -- run/top
 moon run --target native tests/cli.mbtx -- "$(command -v moon)" --mvp run/mvp
 ```
 
-`run/top` 是[下载榜示例](../tools/README.md#下载统计)生成的完整评测目录，可替换为已有评测目录。离线比对需要保留原始证据、结果和日志。
+`run/top` 是[下载榜示例](../src/cmd/cake-eval/README.md#下载统计)生成的完整评测目录，可替换为已有评测目录。离线比对需要保留原始证据、结果和日志。
 仅当需要实跑整份真实模块锁时，给重放脚本追加 `--rerun "$(command -v moon)"`。
 该检查要求默认缓存完整。缺失资源可能触发下载，检测到联网命令后验证会失败。

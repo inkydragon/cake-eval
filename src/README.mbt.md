@@ -132,6 +132,7 @@ async test "evaluate a list and rebuild its report" {
 | [budget](internal/budget/README.mbt.md) | 墙钟时限、采样与中止 |
 | [fixtures](internal/fixtures/README.mbt.md) | 受控场景和信任边界 |
 | [prepare](internal/prepare/README.mbt.md) | 真实模块解析、校验与工作区准备 |
+| [downloads](internal/downloads/README.mbt.md) | 下载统计口径与评测名单过滤 |
 | [plan](internal/plan/README.mbt.md) | 目标选择、版本和依赖范围 |
 | [environment](internal/environment/README.mbt.md) | 工具链、主机及可选探测 |
 | [runner](internal/runner/README.mbt.md) | 隔离、网络和工作区权限 |

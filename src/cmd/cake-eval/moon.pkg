@@ -1,4 +1,5 @@
 import {
+  "inkydragon/cake-eval/internal/downloads",
   "inkydragon/cake-eval/internal/policy",
   "inkydragon/cake-eval/internal/report",
   "inkydragon/cake-eval/internal/runner",

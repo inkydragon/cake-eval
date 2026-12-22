@@ -5,6 +5,7 @@
 
 | 目的 | 命令 | 输入 |
 | --- | --- | --- |
+| 导出下载榜和固定版本名单 | [`downloads`](#下载统计) | Mooncakes 在线接口 |
 | 运行评测 | [`run`](#评测本地样本) | 内置样本、[真实模块名单](#评测真实模块)或[模块锁](#锁定重跑) |
 | 用新规则重新判定 | [`analyze`](#离线重分析) | 保留 `raw/` 的评测目录 |
 | 仅重建离线看板 | [`report`](#仅重建页面) | `results.json` |
@@ -38,6 +39,27 @@ moon run --target native src/cmd/cake-eval -- run \
   --suite controlled --toolchain "$(command -v moon)" --out run/controlled
 ```
 
+## 下载统计
+
+`downloads` 通过 curl 查询 Mooncakes。默认将近七天榜单导出到 `run/downloads.csv`。
+加 `--modules` 可同时生成供 `run --modules` 使用的固定版本名单。
+
+```sh
+moon run --target native src/cmd/cake-eval -- downloads \
+  --top 10 --out run/top.csv --modules run/top.json
+```
+
+CSV 保留原始排名。JSON 按相同顺序排除已撤回、标记为 `mooncakes-test` 和名称或版本不合法的模块，不递补。
+下载量按 Module 汇总，版本取查询时的展示版本。若注册表总数与完整榜单行数不同，命令会提示差异，只导出榜单记录。
+累计下载量使用 `--metric total`，最多 100 名。
+
+检查名单后可运行[真实模块评测](#评测真实模块)。
+
+```sh
+moon run --target native src/cmd/cake-eval -- run \
+  --modules run/top.json --toolchain "$(command -v moon)" --out run/top
+```
+
 ## 评测真实模块
 
 真实模块使用[断网构建沙盒](../../internal/runner/README.mbt.md)。需要 Bubblewrap、util-linux（prlimit、unshare、mount、setpriv）、
@@ -63,7 +85,7 @@ moon run --target native src/cmd/cake-eval -- run \
 
 首次解析需要联网，无需执行 `prepare`。CakeEval 解析常规注册表依赖，用 `wasm-gc` 构建和测试。
 每个 Module 汇总自身 Package 的测试，排除依赖的测试。加上 `--include-synthetic` 可在同一份报告中追加九个受控场景，需要回环网络。
-也可以[从下载榜生成名单](../../../tools/README.md#下载统计)。
+也可以[从下载榜生成名单](#下载统计)。
 
 ## 锁定重跑
 
@@ -176,4 +198,4 @@ moon run --target native src/cmd/cake-eval -- run \
 使用自定义缓存时，两条命令需指定相同的 `--cache` 路径。
 清空项目根目录的 `_build` 还会移除默认归档缓存和 CLI。
 
-有关受控场景、固定演示、离线重放和网站交互的自动检查，见[开发验证](../../../tools/README.md#开发验证)。
+有关受控场景、固定演示、离线重放和网站交互的自动检查，见[项目测试](https://github.com/inkydragon/cake-eval/tree/main/tests)。

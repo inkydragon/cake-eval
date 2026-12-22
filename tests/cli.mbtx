@@ -50,10 +50,30 @@ async fn main {
       ],
     ).parse().values
   let moon = args["MOON"][0]
-  for subcommand in [[], ["prepare"], ["run"], ["analyze"], ["report"]] {
+  for
+    subcommand in [
+      [],
+      ["downloads"],
+      ["prepare"],
+      ["run"],
+      ["analyze"],
+      ["report"],
+    ] {
     for flag in ["-h", "--help"] {
       check_cli([..subcommand, flag])
     }
+  }
+  // All invalid downloads requests must fail before contacting Mooncakes.
+  for
+    (args, expected) in [
+      (["--metric", "monthly"], "--metric"),
+      (["--top", "0"], "--top"),
+      (["--metric", "total", "--top", "all"], "Full export"),
+      (["--metric", "total", "--top", "101"], "at most 100"),
+      (["--out", "bad.json"], "--out requires"),
+      (["--modules", "bad.csv"], "--modules requires"),
+    ] {
+    check_cli(["downloads", ..args], error=expected)
   }
   let root = @fs.tmpdir(prefix="cake-eval-cli")
   defer @fs.remove(root, recursive=true)
