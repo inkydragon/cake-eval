@@ -14,19 +14,17 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: ${{ matrix.suite }} / ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+  linux:
+    name: ${{ matrix.suite }} / ubuntu-24.04
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-latest]
         suite: [module, integration]
     steps:
       - uses: actions/checkout@v7
       - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100 # latest channel
       - name: Prepare Linux sandbox
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y bubblewrap
@@ -49,31 +47,49 @@ jobs:
 
       - name: Main module
         if: matrix.suite == 'module'
-        run: |
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            moon test --target native
-          else
-            # The prepare lock test also samples disk usage via GNU timeout and du.
-            moon test --target native src/cmd/cake-eval \
-              src/internal/{analysis,downloads,environment,plan,records,report,store} \
-              src/internal/prepare/discovery_wbtest.mbt
-          fi
+        run: moon test --target native
 
       - name: Downstream API
         if: matrix.suite == 'integration'
         run: |
           moon build --target native
-          if [[ "$RUNNER_OS" == Linux ]]; then
-            moon -C tests/consumer test --target native .
-          else
-            # The linked README examples execute the Linux evaluator.
-            moon -C tests/consumer test --target native consumer_test.mbt
-          fi
+          moon -C tests/consumer test --target native .
 
       - name: CLI, replay and report
-        if: matrix.suite == 'integration' && runner.os == 'Linux'
+        if: matrix.suite == 'integration'
         run: |
           moon run --target native tests/cli.mbtx -- "$(command -v moon)"
           moon run --target native src/cmd/cake-eval -- run --list fixtures/demo.json --toolchain "$(command -v moon)" --out run/demo
           moon run --target native tests/replay.mbtx -- run/demo
           moon run --target native tests/report.mbtx -- run/demo
+
+  portability:
+    name: portability / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100 # latest channel
+      - name: Native build
+        run: moon build --target native
+
+      - name: Portable module tests
+        # The runner and prepare lock tests require Linux or GNU utilities.
+        shell: bash
+        run: |
+          moon test --target native src/cmd/cake-eval \
+            src/internal/{analysis,downloads,environment,plan,records,store} \
+            src/internal/prepare/discovery_wbtest.mbt \
+            src/internal/report/{assets,chunks,metadata,projection,redact,report}_wbtest.mbt
+
+      - name: Report tests requiring symbolic links
+        if: runner.os == 'macOS'
+        shell: bash
+        run: moon test --target native src/internal/report/{export,index}_wbtest.mbt
+
+      - name: Downstream API
+        # The linked README examples execute the Linux evaluator.
+        run: moon -C tests/consumer test --target native consumer_test.mbt

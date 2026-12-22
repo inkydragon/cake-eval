@@ -1,7 +1,6 @@
 ///|
 async test "interleaved writers publish only sealed targets" {
-  let dir = "/tmp/cake-store-\{@env.now()}"
-  @fs.mkdir(dir, allow_existing=false)
+  let dir = @fs.tmpdir(prefix="cake-store")
   defer @fs.remove(dir, recursive=true)
   initialize(dir)
   let a = begin(dir, 0, "a")
