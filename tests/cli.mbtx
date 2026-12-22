@@ -103,6 +103,7 @@ async fn main {
   assert_true(
     missing.exit_code != 0 && missing.stdout_text().contains("run --modules"),
   )
+  check_restart(cli, root)
   check_limits(moon, root)
   check_inputs(moon, root)
   let controlled = check_controlled(moon, root)
@@ -112,6 +113,43 @@ async fn main {
   println(
     "CLI options, input modes, nine controlled outcomes and offline rebuild passed.",
   )
+}
+
+///|
+// Empty input fails after namespace re-entry, before registry access.
+async fn check_restart(cli : String, root : String) -> Unit {
+  let tmp = root + "/临时 目录"
+  @fs.mkdir(tmp)
+  @fs.write_text(root + "/空 名单.json", "[]")
+  for invalid in [false, true] {
+    let out = if invalid { "挂载 失败" } else { "执行 失败" }
+    let args = ["TMPDIR=" + tmp]
+    if invalid {
+      args.push("CAKE_EVAL_SCRATCH=" + root + "/missing")
+    }
+    let r = @process.run(
+      "/usr/bin/env",
+      [
+        ..args, cli, "run", "--modules", "空 名单.json", "--out", out,
+        "--target-disk-mib", "8",
+      ],
+      cwd=root,
+      stdout=Collect,
+      stderr=DuplicateStdout,
+      accepted_exit_code=_ => true,
+    )
+    let log = @fs.read_text(root + "/" + out + "/run.log")
+    assert_eq(r.exit_code, 1)
+    if invalid {
+      assert_true(log.contains("FRAMEWORK ERROR operation=mount"))
+      assert_false(log.contains("START "))
+    } else {
+      assert_true(r.stdout_text().contains("Empty module list"))
+      assert_true(log.contains("target_bytes=8388608"))
+      assert_true(log.contains("FRAMEWORK ERROR operation=execute"))
+    }
+    assert_eq(@fs.readdir(tmp).length(), 0)
+  }
 }
 
 ///|
