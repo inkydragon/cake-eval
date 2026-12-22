@@ -6,6 +6,7 @@ import {
   "inkydragon/cake-eval" @eval,
   "moonbitlang/core/argparse",
   "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
 }

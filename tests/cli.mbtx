@@ -211,15 +211,7 @@ async fn check_inputs(moon : String, root : String) -> Unit {
       error~,
     )
   }
-  check_cli([
-    "run",
-    "--toolchain",
-    moon,
-    "--out",
-    root + "/list",
-    "--list",
-    "fixtures/demo.json",
-  ])
+  check_cli(["run", "--out", root + "/list", "--list", "fixtures/demo.json"])
 }
 
 ///|

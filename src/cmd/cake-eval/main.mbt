@@ -91,8 +91,7 @@ fn command() -> @argparse.Command {
           ),
           OptionArg(
             "toolchain",
-            required=true,
-            about="moon 可执行文件路径",
+            about="被测 moon 可执行文件路径，默认从 PATH 查找",
           ),
           OptionArg(
             "list",
@@ -130,6 +129,25 @@ fn positive_option(name : String, text : String) -> Int32 raise {
     fail("--" + name + " expects a positive integer")
   }
   n
+}
+
+///|
+async fn run_toolchain(options : @argparse.Matches) -> String {
+  if options.values.get("toolchain") is Some([path]) {
+    return path
+  }
+  let found = @process.run(
+    "/bin/sh",
+    ["-c", "command -v moon"],
+    stdout=Collect,
+    accepted_exit_code=_ => true,
+  )
+  guard found.exit_code == 0 else {
+    fail(
+      "PATH 中找不到 moon，请用 --toolchain 指定可执行文件路径",
+    )
+  }
+  found.stdout_text().trim_end(chars="\n").to_owned()
 }
 
 ///|
@@ -219,7 +237,7 @@ async fn cli() -> Unit {
     let run = @eval.run(
       unlimited~,
       limits~,
-      toolchain=options.values["toolchain"][0],
+      toolchain=run_toolchain(options),
       input~,
       out~,
       on_package=pkg => {
