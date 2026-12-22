@@ -3,6 +3,8 @@
 [![CI](https://github.com/inkydragon/cake-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/inkydragon/cake-eval/actions/workflows/ci.yml)
 [![mooncakes.io](https://img.shields.io/badge/MoonCakes.io-inkydragon%2Fcake--eval-D08A1E)](https://mooncakes.io/docs/inkydragon/cake-eval)
 
+[![CakeEval Reports](https://img.shields.io/badge/CakeEval-Reports-63E2C0?logo=githubpages&logoColor=white)](https://inkydragon.github.io/cake-eval-reports/)
+
 CakeEval 用 Mooncakes 上已发布的模块及其测试用例，为 MoonBit 工具链做回归测试。
 在合并修改或发布新版本前，维护者可以用它检查编译器、核心库和构建工具的变化对下游项目的影响。
 
