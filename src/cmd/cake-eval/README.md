@@ -1,7 +1,13 @@
 # CakeEval CLI
 
-在 Linux 或 WSL2 上[安装 CLI](../../../README.md#安装-cli) 后，在可写的工作目录运行以下命令。评测需要 MoonBit 工具链（含 core 和 moonrun）和 GNU coreutils。
-`run` 默认使用 `PATH` 中的 `moon`。可用 `--toolchain /path/to/bin/moon` 指定另一套被测工具链。
+在 Linux 或 WSL2 上安装 CLI 后，在可写的工作目录运行以下命令。评测需要 MoonBit 工具链（含 core 和 moonrun）和 GNU coreutils。
+
+```sh
+moon install inkydragon/cake-eval/cmd/cake-eval
+cake-eval --version
+```
+
+也可以[从源码安装](#从源码安装)。`run` 默认使用 `PATH` 中的 `moon`。可用 `--toolchain /path/to/bin/moon` 指定另一套被测工具链。
 
 | 目的 | 命令 | 输入 |
 | --- | --- | --- |
@@ -93,7 +99,7 @@ cake-eval run --help
 ```
 
 - 单份源码 ZIP 和工具 Wasm 的下载上限均为 32 MiB。源码获取超限查 `install/fetch`，工具下载超限查 `install/tools`。提高工作区预算不会放宽下载限制。
-- 沙盒内的[单文件写入上限](../../README.mbt.md#真实模块的单文件限制)为单目标工作区预算的 60%。工作区未满时也可能触发。
+- 沙盒内单文件写入上限为实际单目标工作区预算的 60%，按字节向下取整。默认 100 MiB 对应 60 MiB。工作区未满时也可能触发。该限制不适用于宿主机上的内置样例。
 - 整批磁盘上限取 10 GiB 与启动时可用空间的 90% 中较小者。涉及多个文件系统时按最小可用空间计算。
 - `target_timeout` 或 `target_disk_limit` 只结束当前目标。`run_timeout` 或 `run_disk_limit` 停止整批评测，原因见 `run.log`。
 
@@ -155,6 +161,15 @@ cake-eval site index --out run/preview
 ```
 
 两个命令只写本地文件。上传或提交网站目录需另行操作。
+
+## 从源码安装
+
+```sh
+git clone https://github.com/inkydragon/cake-eval.git
+cd cake-eval
+moon install ./src/cmd/cake-eval
+cake-eval --help
+```
 
 ## 开发者示例
 

@@ -2,7 +2,7 @@ name = "inkydragon/cake-eval"
 
 version = "0.4.0-rc.1"
 
-readme = "README.md"
+readme = "src/README.mbt.md"
 
 repository = "https://github.com/inkydragon/cake-eval"
 

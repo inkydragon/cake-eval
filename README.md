@@ -8,6 +8,17 @@ CakeEval 使用指定的工具链，在隔离环境中批量编译和测试真�
 
 [浏览在线报告](https://inkydragon.github.io/cake-eval-reports/) · 查看 AllCakes 全量评测与历次下载榜评测结果。
 
+## 安装 CLI
+
+在 Linux 或 WSL2 上安装 MoonBit 工具链和 C 编译器，将 MoonBit 的可执行文件目录（默认 `~/.moon/bin`）加入 `PATH`。
+
+```sh
+moon install inkydragon/cake-eval/cmd/cake-eval
+cake-eval --version
+```
+
+[从下载榜开始第一次评测](src/README.mbt.md#快速开始) · [从源码安装](src/cmd/cake-eval/README.md#从源码安装)
+
 ## 功能
 
 - **批量评测**　按名单测试 Mooncakes 模块，可混用指定版本和自动选择的版本。
@@ -17,43 +28,14 @@ CakeEval 使用指定的工具链，在隔离环境中批量编译和测试真�
 - **离线重分析**　用[已保存的原始证据](src/cmd/cake-eval/README.md#离线重分析)重新判定，无需再跑被测模块。
 - **静态网站**　[发布精简报告](src/cmd/cake-eval/README.md#生成静态报告网站)，保留全量统计、异常目标详情和筛选后的脱敏日志。
 
-## 安装 CLI
-
-在 Linux 或 WSL2 上准备 MoonBit 工具链、C 编译器和 GNU coreutils。将 MoonBit 的可执行文件目录（默认 `~/.moon/bin`）加入 `PATH`，然后从源码安装：
-
-```sh
-git clone https://github.com/inkydragon/cake-eval.git
-cd cake-eval
-moon install ./src/cmd/cake-eval
-cake-eval --version
-cake-eval --help
-```
-
-## 快速开始
-
-安装后可离开源码仓库。在一个可写的工作目录里，按 Mooncakes 近七天下载量取前 10 名，生成固定版本的评测名单。
-下载需要 `curl` 和网络。评测还需要 Bubblewrap、util-linux 等[沙盒依赖](src/cmd/cake-eval/README.md#评测真实模块)，并允许创建非特权用户命名空间。
-
-```sh
-cake-eval downloads --top 10 --modules run/top.json
-cat run/top.json
-cake-eval run --modules run/top.json --out run/top
-```
-
-`run/downloads.csv` 保留原始排名，`run/top.json` 会过滤撤回、测试和格式无效的模块，不递补。
-用浏览器打开 `run/top/index.html` 查看结果。单个模块失败后会继续评测，整批停止原因见 `run/top/run.log`。
-
-默认评测 `PATH` 中的 `moon`，可用 `--toolchain` 指定其他版本。再次运行请更换输出目录。要复用本次解析的版本和依赖，参见[锁定重跑](src/cmd/cake-eval/README.md#锁定重跑)。
-使用 `cake-eval run --help` 查看资源限制和其他参数。
-
 ## 相关文档
 
 - [CLI 使用指南](src/cmd/cake-eval/README.md) · 下载榜、真实模块、锁定重跑和报告重建
-- [MoonBit 可执行示例](src/README.mbt.md) · 开发者使用库 API 评测仓库样例
+- [MoonBit 可执行示例](src/README.mbt.md#moonbit-api) · 开发者使用库 API 评测仓库样例
 - [资源限制与中止](src/cmd/cake-eval/README.md#资源限制与中止) · 时间、磁盘和停止原因
 - [项目架构](docs/architecture.md) · 评测流程、隔离边界与结果发布
 - [版本记录](CHANGELOG.md) · 已发布和开发中的变更
-- [开发计划](https://github.com/inkydragon/cake-eval/blob/dev/TODO.md) · 版本目标、改进项与功能范围
+- [开发计划](TODO.md) · 版本目标、改进项与功能范围
 
 ## 设计参考
 

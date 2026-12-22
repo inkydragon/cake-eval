@@ -26,7 +26,7 @@ flowchart TD
 
 [数据模型](../src/model/README.mbt.md)定义公开的输入和结果类型，由根包重新导出。
 [原始观测](../src/internal/records/raw.mbt)和文件编解码保留在内部包。
-原始证据、模块锁、分析结果和网站格式各自独立演进。各包的参数和假设见[包内索引](../src/README.mbt.md#包内假设索引)。
+原始证据、模块锁、分析结果和网站格式各自独立演进。各包的参数和假设见[包内索引](#包内假设索引)。
 
 ## 目标与执行边界
 
@@ -70,3 +70,22 @@ flowchart TD
 [报告包](../src/internal/report/README.mbt.md)负责统计、展示和发布筛选，不重新判定目标。
 本地报告可直接打开，包含全部目标详情。网站通过 HTTP 按需加载异常目标详情，保留全量汇总。
 原始证据只留在本地，公开前仍需人工检查导出内容。
+
+## 包内假设索引
+
+| 包 | 约束与依据 |
+| --- | --- |
+| [policy](../src/internal/policy/README.mbt.md) | 跨包默认值与预算优先级 |
+| [budget](../src/internal/budget/README.mbt.md) | 墙钟时限、采样与中止 |
+| [fixtures](../src/internal/fixtures/README.mbt.md) | 受控场景和信任边界 |
+| [prepare](../src/internal/prepare/README.mbt.md) | 真实模块解析、校验与工作区准备 |
+| [downloads](../src/internal/downloads/README.mbt.md) | 下载统计口径与评测名单过滤 |
+| [plan](../src/internal/plan/README.mbt.md) | 目标选择、版本和依赖范围 |
+| [environment](../src/internal/environment/README.mbt.md) | 工具链、主机及可选探测 |
+| [runner](../src/internal/runner/README.mbt.md) | 隔离、网络和工作区权限 |
+| [collect](../src/internal/collect/README.mbt.md) | 输出保留、事件及截断 |
+| [store](../src/internal/store/README.mbt.md) | 封存、路径和重放 |
+| [model](../src/model/README.mbt.md) | 公开输入、结果类型和阶段关系 |
+| [records](../src/internal/records/raw.mbt) | 内部观测记录与文件编解码 |
+| [analysis](../src/internal/analysis/README.mbt.md) | 任务归因与证据可信度 |
+| [report](../src/internal/report/README.mbt.md) | 统计、日志和发布边界 |
