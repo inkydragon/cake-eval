@@ -1,6 +1,31 @@
 # CakeEval CLI
 
-在 Linux 或 WSL2 上安装 CLI 后，在可写的工作目录运行以下命令。评测需要 MoonBit 工具链（含 core 和 moonrun）和 GNU coreutils。
+在 Linux 或 WSL2 上评测真实模块需要 MoonBit 工具链（含 core 和 moonrun）。若模块的预构建规则使用 `moonx`，被测工具链还须提供该命令。
+
+在 Ubuntu 上安装系统依赖（不含 MoonBit 工具链）。
+
+```sh
+sudo apt-get update && sudo apt-get install -y \
+  bubblewrap util-linux mount coreutils bash curl ca-certificates unzip findutils sed libc-bin
+```
+
+用运行评测的普通用户检查系统命令、CA 证书和沙盒。若出现 `Operation not permitted`，请检查内核和 AppArmor 是否允许非特权用户命名空间。
+
+```sh
+(
+  set -e
+  for cmd in bwrap prlimit unshare mount setpriv bash curl unzip find sed getconf uname timeout sha256sum du stat; do
+    command -v "$cmd" >/dev/null || { echo "缺少命令 $cmd" >&2; exit 1; }
+  done
+  test -s /etc/ssl/certs/ca-certificates.crt || { echo "缺少 CA 证书" >&2; exit 1; }
+  unshare --user --map-current-user --keep-caps --mount /usr/bin/true
+  bwrap --unshare-all --unshare-user --disable-userns --ro-bind /usr /usr \
+    --symlink usr/lib /lib --symlink usr/lib64 /lib64 /usr/bin/true
+  echo "系统依赖检查通过"
+)
+```
+
+安装 CLI 并检查版本。
 
 ```sh
 moon install inkydragon/cake-eval/cmd/cake-eval
@@ -56,11 +81,7 @@ CSV 保留原始排名。JSON 按相同顺序排除已撤回、标记为 `moonca
 
 ## 评测真实模块
 
-真实模块在断网沙盒中编译和测试。需要 Bubblewrap、util-linux（prlimit、unshare、mount、setpriv）、
-Bash、curl、CA 证书、unzip、find、sed 和 getconf。内核须允许非特权用户命名空间。
-使用 `moonx` 的预构建规则还需要被测工具链提供该命令。
-
-生成周榜 Top 10 的固定版本名单并运行评测。
+在可写的工作目录中生成周榜 Top 10 的固定版本名单并运行评测。
 
 ```sh
 cake-eval downloads --top 10 --modules run/top.json
@@ -69,7 +90,7 @@ cake-eval run --modules run/top.json --out run/top
 
 打开 `run/top/index.html` 查看结果。后续锁定重跑、离线重分析和网站导出示例都复用 `run/top`。
 
-首次解析需要联网，无需执行 `prepare`。CakeEval 解析常规注册表依赖，用 `wasm-gc` 构建和测试。
+首次解析需要联网，无需执行 `prepare`。CakeEval 解析常规注册表依赖后，在断网沙盒中用 `wasm-gc` 构建和测试。
 每个 Module 汇总自身 Package 的测试，排除依赖的测试。仅在可信的 CakeEval 仓库根目录中可加 `--include-synthetic` 追加九个受控场景，需要回环网络。
 
 ### 自定义名单
