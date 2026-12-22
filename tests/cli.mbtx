@@ -30,6 +30,12 @@ async fn check_cli(args : Array[String], error? : String) -> Unit {
     }
   } else if result.exit_code != 0 {
     fail(result.stdout_text())
+  } else if args is ["-h" | "--help"] ||
+    args is ["run" | "downloads", "-h" | "--help"] {
+    assert_true(result.stdout_text().contains("cake-eval downloads --top 10"))
+    assert_true(
+      result.stdout_text().contains("cake-eval run --modules run/top.json"),
+    )
   }
 }
 

@@ -151,8 +151,37 @@ async fn run_toolchain(options : @argparse.Matches) -> String {
 }
 
 ///|
+fn print_help(text : String, args : ArrayView[String]) -> Unit {
+  println(text)
+  match args {
+    ["run", ..]
+    | ["downloads", ..]
+    | ["help", "run" | "downloads"]
+    | ["-h" | "--help"]
+    | ["help"] =>
+      println(
+        (
+          #|
+          #|示例：
+          #|  cake-eval downloads --top 10 --modules run/top.json
+          #|  cake-eval run --modules run/top.json --out run/top
+          #|  cake-eval run --modules run/top/modules.lock.json --out run/replay
+        ),
+      )
+    _ => ()
+  }
+}
+
+///|
 async fn cli() -> Unit {
-  guard command().parse().subcommand is Some((action, options)) else {
+  let argv = @env.args()[1:]
+  let parsed = match command().parse_outcome(argv~) {
+    Help(text) => return print_help(text, argv)
+    Version(text) => return println(text)
+    Failed(e) => raise e
+    Parsed(matches) => matches
+  }
+  guard parsed.subcommand is Some((action, options)) else {
     fail("Missing command")
   }
   if action == "downloads" {
