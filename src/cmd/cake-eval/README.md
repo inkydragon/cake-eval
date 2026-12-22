@@ -47,7 +47,7 @@ cake-eval run --modules run/top.json --out run/top
 
 ## 评测真实模块
 
-真实模块使用[断网构建沙盒](../../internal/runner/README.mbt.md)。需要 Bubblewrap、util-linux（prlimit、unshare、mount、setpriv）、
+真实模块在断网沙盒中编译和测试。需要 Bubblewrap、util-linux（prlimit、unshare、mount、setpriv）、
 Bash、curl、CA 证书、unzip、find、sed 和 getconf。内核须允许非特权用户命名空间。
 使用 `moonx` 的预构建规则还需要被测工具链提供该命令。
 
@@ -69,12 +69,11 @@ cake-eval run --modules run/modules.json --out run/community
 
 首次解析需要联网，无需执行 `prepare`。CakeEval 解析常规注册表依赖，用 `wasm-gc` 构建和测试。
 每个 Module 汇总自身 Package 的测试，排除依赖的测试。仅在可信的 CakeEval 仓库根目录中可加 `--include-synthetic` 追加九个受控场景，需要回环网络。
-也可以[从下载榜生成名单](#下载统计)。
 
 ## 锁定重跑
 
-以下示例复用[下载榜评测](#下载统计)的 `run/top`。真实模块评测生成的 `modules.lock.json` 使用格式 3，记录模块与依赖的精确版本、源码 ZIP 摘要，以及
-[可识别的 moonx 请求](../../internal/prepare/README.mbt.md)对应的版本与 Wasm 摘要。旧锁请从原始名单重新生成。
+以下示例复用下载榜评测生成的 `run/top/modules.lock.json`。格式 3 的锁文件记录模块与依赖的精确版本和源码 ZIP 摘要。
+对于识别出的 `moonx` 工具请求，还会记录工具版本和 Wasm 摘要。旧锁请从原始名单重新生成。
 完成工具扫描且缓存完整时可以离线重跑。缺失的文件需联网下载，工具摘要不符时停止该目标。
 未成功解析的目标请用原始名单重试。
 
@@ -104,7 +103,7 @@ cake-eval run --help
 - `target_timeout` 或 `target_disk_limit` 只结束当前目标。`run_timeout` 或 `run_disk_limit` 停止整批评测，原因见 `run.log`。
 
 `results.json` 中的 `disk_peak_bytes` 是观测峰值。各阶段和步骤的 `record` 记录结束占用 `disk_bytes`、净变化 `disk_delta_bytes` 和日志大小 `log_bytes`。
-详见[预算与采样](../../internal/budget/README.mbt.md)及[评测策略](../../internal/policy/README.mbt.md)。
+字段含义见[数据契约](https://mooncakes.io/docs/inkydragon/cake-eval/model#计量边界)。
 
 ## 离线重分析
 
@@ -128,13 +127,13 @@ cake-eval report --input run/top/results.json --out run/rebuilt
 
 ## 生成静态报告网站
 
-用[下载榜评测](#下载统计)生成的报告，在本地预览发布效果。
+以下示例将 `run/top` 的评测报告导出到 `run/preview`。
 
 ```sh
 cake-eval site export --input run/top --out run/preview --name top
 ```
 
-网站使用 JavaScript 按需读取 JSON，请通过 HTTP 预览。例如从当前工作目录运行以下命令后访问 [本地网站](http://127.0.0.1:8080/)。
+网站使用 JavaScript 按需读取 JSON，请通过 HTTP 预览。例如从当前工作目录运行以下命令后访问 `http://127.0.0.1:8080/`。
 
 ```sh
 python3 -m http.server 8080 --bind 127.0.0.1 --directory run/preview
@@ -185,7 +184,7 @@ cake-eval run --list fixtures/demo.json --out run/demo
 ```
 
 `--package` 和 `--list` 只接受仓库内预设的可信样本。名单中的路径相对名单文件所在目录解析。
-[最小名单](../../../fixtures/demo.json) 有三个目标，[扩展名单](../../../fixtures/extended.json) 还覆盖无测试、全部跳过和测试编译失败。
+`fixtures/demo.json` 有三个目标，`fixtures/extended.json` 还覆盖无测试、全部跳过和测试编译失败。
 运行以下命令可再覆盖获取、依赖解析和安装失败，共九个场景。临时包源需要本机回环网络。
 
 ```sh
@@ -205,4 +204,4 @@ cake-eval run --suite mvp --out run/mvp
 使用自定义缓存时，两条命令需指定相同的 `--cache` 路径。
 清空工作目录的 `_build` 会移除默认归档缓存，不影响通过 `moon install` 安装的 CLI。
 
-有关受控场景、固定演示、离线重放和网站交互的自动检查，见[项目测试](https://github.com/inkydragon/cake-eval/tree/main/tests)。
+有关受控场景、固定演示、离线重放和网站交互的自动检查，见 `tests/README.md`。
