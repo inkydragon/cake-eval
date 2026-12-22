@@ -37,11 +37,6 @@ cake-eval --version
 - [版本记录](CHANGELOG.md) · 已发布和开发中的变更
 - [开发计划](TODO.md) · 版本目标、改进项与功能范围
 
-## 设计参考
-
-CakeEval 受 Julia 生态的 [PkgEval.jl](https://github.com/JuliaCI/PkgEval.jl)
-及其 [每日评测报告](https://pkgeval-reports.julialang.org/) 启发，使用 MoonBit 独立实现。
-
 ## 许可证
 
 可选择按 [MIT](LICENSE-MIT) 或 [Apache-2.0](LICENSE-APACHE) 许可证使用本项目。

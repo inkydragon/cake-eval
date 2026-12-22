@@ -89,3 +89,8 @@ flowchart TD
 | [records](../src/internal/records/raw.mbt) | 内部观测记录与文件编解码 |
 | [analysis](../src/internal/analysis/README.mbt.md) | 任务归因与证据可信度 |
 | [report](../src/internal/report/README.mbt.md) | 统计、日志和发布边界 |
+
+## 设计参考
+
+CakeEval 受 Julia 生态的 [PkgEval.jl](https://github.com/JuliaCI/PkgEval.jl)
+及其 [每日评测报告](https://pkgeval-reports.julialang.org/) 启发，使用 MoonBit 独立实现。
