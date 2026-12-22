@@ -52,8 +52,10 @@ jobs:
           if [[ "$RUNNER_OS" == Linux ]]; then
             moon test --target native
           else
-            # The root and runner suites require Linux namespaces and GNU utilities.
-            moon test --target native src/cmd/cake-eval src/internal/{analysis,downloads,environment,plan,prepare,records,report,store}
+            # The prepare lock test also samples disk usage via GNU timeout and du.
+            moon test --target native src/cmd/cake-eval \
+              src/internal/{analysis,downloads,environment,plan,records,report,store} \
+              src/internal/prepare/discovery_wbtest.mbt
           fi
 
       - name: Downstream API
