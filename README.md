@@ -19,34 +19,37 @@ CakeEval 使用指定的工具链，在隔离环境中批量编译和测试真�
 
 ## 安装 CLI
 
-在 Linux 或 WSL2 上准备 MoonBit 工具链、C 编译器和 GNU coreutils。从源码安装：
+在 Linux 或 WSL2 上准备 MoonBit 工具链、C 编译器和 GNU coreutils。将 MoonBit 的可执行文件目录（默认 `~/.moon/bin`）加入 `PATH`，然后从源码安装：
 
 ```sh
 git clone https://github.com/inkydragon/cake-eval.git
 cd cake-eval
 moon install ./src/cmd/cake-eval
+cake-eval --version
 cake-eval --help
 ```
 
-请将 MoonBit 的可执行文件目录（默认 `~/.moon/bin`）加入 `PATH`。安装后可以在独立工作目录评测真实模块。
-
 ## 快速开始
 
-在 CakeEval 仓库根目录运行内置样例：
+安装后可离开源码仓库。在一个可写的工作目录里，按 Mooncakes 近七天下载量取前 10 名，生成固定版本的评测名单。
+下载需要 `curl` 和网络。评测还需要 Bubblewrap、util-linux 等[沙盒依赖](src/cmd/cake-eval/README.md#评测真实模块)，并允许创建非特权用户命名空间。
 
 ```sh
-moon run --target native src/cmd/cake-eval -- run \
-  --list fixtures/demo.json --toolchain "$(command -v moon)" --out run/demo
+cake-eval downloads --top 10 --modules run/top.json
+cat run/top.json
+cake-eval run --modules run/top.json --out run/top
 ```
 
-用浏览器打开 `run/demo/index.html`。三个样本预期依次为编译失败、通过、测试失败。
+`run/downloads.csv` 保留原始排名，`run/top.json` 会过滤撤回、测试和格式无效的模块，不递补。
+用浏览器打开 `run/top/index.html` 查看结果。单个模块失败后会继续评测，整批停止原因见 `run/top/run.log`。
 
-再次评测请更换输出目录。运行 `moon run --target native src/cmd/cake-eval -- --help` 查看可用命令。
+默认评测 `PATH` 中的 `moon`，可用 `--toolchain` 指定其他版本。再次运行请更换输出目录。要复用本次解析的版本和依赖，参见[锁定重跑](src/cmd/cake-eval/README.md#锁定重跑)。
+使用 `cake-eval run --help` 查看资源限制和其他参数。
 
 ## 相关文档
 
-- [CLI 使用指南](src/cmd/cake-eval/README.md) · 真实模块、固定演示、锁定重跑和报告重建
-- [MoonBit 可执行示例](src/README.mbt.md) · 使用开发中的 API 评测本地样本
+- [CLI 使用指南](src/cmd/cake-eval/README.md) · 下载榜、真实模块、锁定重跑和报告重建
+- [MoonBit 可执行示例](src/README.mbt.md) · 开发者使用库 API 评测仓库样例
 - [资源限制与中止](src/cmd/cake-eval/README.md#资源限制与中止) · 时间、磁盘和停止原因
 - [项目架构](docs/architecture.md) · 评测流程、隔离边界与结果发布
 - [版本记录](CHANGELOG.md) · 已发布和开发中的变更
