@@ -12,7 +12,7 @@ fn site_command() -> @argparse.Command {
       ),
       Command(
         "export",
-        about="导出异常目标详情和脱敏日志，统计保留全部目标。公开前请人工检查。",
+        about="只读本地报告，在独立目录导出异常详情和脱敏日志，保留全部统计。公开前请人工检查。",
         options=[
           OptionArg(
             "input",
@@ -28,7 +28,11 @@ fn site_command() -> @argparse.Command {
           OptionArg(
             "logs",
             default_values=[@report.DEFAULT_LOG_MODE],
-            about="none 不附日志，failed 仅失败阶段，all 异常目标的全部阶段",
+            about="failed 默认省略清单和后端不兼容的失败日志，all 包含异常目标的成功和失败日志，none 不附日志",
+          ),
+          OptionArg(
+            "log-stages",
+            about="仅附指定阶段及子步骤的日志，逗号分隔，默认 install,build,test",
           ),
           OptionArg(
             "max-log-mib",
@@ -37,6 +41,10 @@ fn site_command() -> @argparse.Command {
           ),
         ],
         flags=[
+          FlagArg(
+            "include-incompatible",
+            about="在 failed 模式下也保留模块清单不兼容和后端不支持的日志",
+          ),
           FlagArg(
             "overwrite",
             about="允许替换同一评测时间和任务名的已生成报告",
@@ -64,6 +72,8 @@ async fn site(options : @argparse.Matches) -> Unit {
     out~,
     name=args.values["name"][0],
     logs=args.values["logs"][0],
+    log_stages?=args.values.get("log-stages").map(xs => xs[0]),
+    include_incompatible=args.flags.get("include-incompatible").unwrap_or(false),
     max_log_mib=positive_option("max-log-mib", args.values["max-log-mib"][0]),
     overwrite=args.flags.get("overwrite").unwrap_or(false),
   )

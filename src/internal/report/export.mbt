@@ -4,6 +4,8 @@ priv struct Export {
   dest : String
   redact : Redactor
   mode : String
+  stages : Array[String]
+  excluded_reasons : Array[String]
   limit : Int64
   mut files : Int32
   mut bytes : Int64
@@ -26,10 +28,17 @@ async fn Export::stage(
   clean : Stage,
   i : Int32,
   j : String,
+  parent : String,
 ) -> Stage {
   if raw.steps is Some(items) && clean.steps is Some(children) {
     for k, item in items {
-      children[k] = self.stage(item, children[k], i, j + "-" + k.to_string())
+      children[k] = self.stage(
+        item,
+        children[k],
+        i,
+        j + "-" + k.to_string(),
+        parent,
+      )
     }
   }
   guard raw.log is Some(path) else {
@@ -40,7 +49,12 @@ async fn Export::stage(
     }
     return clean
   }
-  if self.mode == "none" || (self.mode == "failed" && raw.status != "failed") {
+  if self.mode == "none" ||
+    !self.stages.contains(parent) ||
+    (
+      self.mode == "failed" &&
+      (raw.status != "failed" || raw.excluded(self.excluded_reasons))
+    ) {
     return self.omit(clean, "按发布策略省略")
   }
   guard safe_log(path) else { fail("Unsafe log path") }
@@ -80,6 +94,8 @@ async fn export_into(
   name : String,
   mode : String,
   max_mib : Int32,
+  stages : Array[String],
+  include_incompatible : Bool,
 ) -> Unit {
   guard ["none", "failed", "all"].contains(mode) else {
     fail("--logs expects none, failed or all")
@@ -94,6 +110,8 @@ async fn export_into(
     dest,
     redact: redactor(input),
     mode,
+    stages,
+    excluded_reasons: excluded_log_reasons(mode, include_incompatible),
     limit: max_mib.to_int64() * 1048576L,
     files: 0,
     bytes: 0L,
@@ -108,13 +126,21 @@ async fn export_into(
     }
     let target = policy.redact.target(p)
     for j, s in p.stages {
-      target.stages[j] = policy.stage(s, target.stages[j], i, j.to_string())
+      target.stages[j] = policy.stage(
+        s,
+        target.stages[j],
+        i,
+        j.to_string(),
+        s.name,
+      )
     }
     visible.packages.push(target)
   }
   let stats : LogStats = {
     mode,
     max_mib,
+    stages: Some(stages),
+    excluded_reasons: Some(policy.excluded_reasons),
     files: policy.files,
     bytes: policy.bytes.to_double(),
     omitted: policy.omitted,
@@ -217,8 +243,11 @@ pub async fn export_report(
   name~ : String,
   logs~ : String = DEFAULT_LOG_MODE,
   max_log_mib~ : Int32 = DEFAULT_LOG_MIB,
+  log_stages? : String,
+  include_incompatible~ : Bool = false,
   overwrite~ : Bool = false,
 ) -> String {
+  let stages = log_stage_keys(log_stages)
   let src = @fs.realpath(input)
   guard @fs.kind(src + "/results.json", follow_symlink=false) == Regular else {
     fail("Invalid results.json")
@@ -235,7 +264,9 @@ pub async fn export_report(
   let stage = root + "/.export-\{@env.now()}"
   @fs.mkdir(stage)
   defer @fs.remove(stage, recursive=true, allow_missing=true)
-  export_into(src, stage, run, name, logs, max_log_mib)
+  export_into(
+    src, stage, run, name, logs, max_log_mib, stages, include_incompatible,
+  )
   let backup = stage + "-old"
   if replace {
     @fs.rename(dest, backup, replace=false)

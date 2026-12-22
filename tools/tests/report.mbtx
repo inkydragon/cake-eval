@@ -175,6 +175,7 @@ async fn main {
   cli(common, ok=false)
   cli([..common, "--overwrite", "--max-log-mib", "0"], ok=false)
   cli([..common, "--overwrite", "--logs", "invalid"], ok=false)
+  cli([..common, "--overwrite", "--log-stages", "test,unknown"], ok=false)
   cli([
     "export", "--input", src, "--out", out, "--name", "other", "--logs", "none",
   ])
@@ -188,7 +189,13 @@ async fn main {
           "id": String(id),
           "total": Number(n, ..),
           "issues": Number(count, ..),
-          "logs": { "files": Number(files, ..), .. },
+          "logs": {
+            "files": Number(files, ..),
+            "max_mib": Number(limit, ..),
+            "stages": ["install", "build", "test"],
+            "excluded_reasons": ["unsupported_manifest", "unsupported_backend"],
+            ..
+          },
           ..
         },
         { "logs": { "files": Number(0, ..), .. }, .. },
@@ -211,7 +218,7 @@ async fn main {
   assert_eq(page.split("href=\"./logs/").count(), logs.length() + 1)
   for file in logs {
     let path = dir + "/logs/" + file
-    assert_true(@fs.file_size(path) < 1048576L)
+    assert_true(@fs.file_size(path) < limit.to_int64() * 1048576L)
     assert_true(page.contains("href=\"./logs/" + file + "\""))
     let text = @fs.read_text(path)
     assert_false(text.contains("/home/") || text.contains(src))

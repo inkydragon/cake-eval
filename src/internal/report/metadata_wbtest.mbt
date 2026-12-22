@@ -13,6 +13,8 @@ test "metadata separates the exporter version from missing historical evidence" 
   )
   let meta = metadata(run, "top100", summarize(run), {
     mode: "failed",
+    stages: None,
+    excluded_reasons: None,
     max_mib: 1,
     files: 0,
     bytes: 0.0,

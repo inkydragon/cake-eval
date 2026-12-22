@@ -149,11 +149,11 @@ async test "strict byte threshold, unavailable and rejected logs" {
   let src = sample(root)
   let out = root + "/site"
   let path = src + "/logs/test.log"
-  for size in [1048575, 1048576, 1048577] {
+  for size in [2097151, 2097152, 2097153] {
     @fs.write_binary(path, Bytes::make(size, 65))
     let id = export_report(src, out~, name="cap", overwrite=true)
     let meta = read_metadata(out + "/reports/" + id, id)
-    assert_eq(meta.logs.files, if size < 1048576 { 1 } else { 0 })
+    assert_eq(meta.logs.files, if size < 2097152 { 1 } else { 0 })
   }
   @fs.write_text(path, "api_key=private")
   let id = export_report(src, out~, name="cap", overwrite=true)
@@ -263,4 +263,86 @@ async test "an all-successful report has statistics but no details or logs" {
   let text = @fs.read_text(dir + "/index.html")
   assert_false(text.contains("hidden-module") || text.contains("hidden-path"))
   assert_true(text.contains("本次没有异常目标"))
+}
+
+///|
+async test "site filters by structured failure and parent stage without changing evidence" {
+  let root = @fs.tmpdir(prefix="filters")
+  defer @fs.remove(root, recursive=true)
+  let src = sample(root)
+  let out = root + "/site"
+  let input = src + "/results.json"
+  let run = @model.read_run(@fs.read_text(input))
+  let stages = run.packages[1].stages
+  let step : @model.Step = {
+    name: Workspace,
+    status: Failed,
+    record: { ..@model.empty_record(), log: Some("logs/manifest.log"), },
+    reason: Some(@model.reason(UnsupportedManifest)),
+    actions: [],
+  }
+  stages[0] = { ..stages[0], status: Failed, steps: [step], }
+  stages[2] = {
+    ..stages[2],
+    steps: [
+      {
+        ..step,
+        name: Execute,
+        record: @model.empty_record(),
+        reason: Some(@model.reason(UnsupportedBackend)),
+      },
+    ],
+  }
+  let original = @json.ToJson::to_json(run).stringify()
+  @fs.write_text(input, original)
+  @fs.write_text(src + "/logs/manifest.log", "manifest")
+  let id = export_report(src, out~, name="demo")
+  let dir = out + "/reports/" + id
+  let meta = read_metadata(dir, id)
+  assert_eq(meta.logs.files, 0)
+  assert_eq(
+    meta.logs.excluded_reasons,
+    Some(["unsupported_manifest", "unsupported_backend"]),
+  )
+  let page = @fs.read_text(dir + "/index.html")
+  assert_true(
+    page.contains("模块清单不兼容") && page.contains("后端不支持"),
+  )
+  ignore(
+    export_report(
+      src,
+      out~,
+      name="demo",
+      overwrite=true,
+      include_incompatible=true,
+      log_stages="install",
+    ),
+  )
+  let selected = read_metadata(dir, id)
+  assert_eq(selected.logs.stages, Some(["install"]))
+  assert_eq(selected.logs.excluded_reasons, Some([]))
+  assert_eq(@fs.readdir(dir + "/logs"), ["1-0-0.log"])
+  ignore(
+    export_report(
+      src,
+      out~,
+      name="demo",
+      overwrite=true,
+      logs="all",
+      log_stages="test,build",
+    ),
+  )
+  assert_eq(read_metadata(dir, id).logs.files, 2)
+  assert_eq(@fs.read_text(input), original)
+  assert_eq(@fs.read_text(src + "/logs/manifest.log"), "manifest")
+  assert_eq(@fs.read_text(src + "/logs/test.log"), "test")
+  stages[2].steps.push({
+    ..step,
+    name: Collect,
+    record: @model.empty_record(),
+    reason: None,
+  })
+  @fs.write_text(input, @json.ToJson::to_json(run).stringify())
+  ignore(export_report(src, out~, name="demo", overwrite=true))
+  assert_eq(@fs.readdir(dir + "/logs"), ["1-2.log"])
 }

@@ -13,6 +13,9 @@ priv struct Limits {
 #derive(@json.FromJson, @json.ToJson)
 priv struct LogStats {
   mode : String
+  // Earlier format-2 reports do not record these filters.
+  stages : Array[String]?
+  excluded_reasons : Array[String]?
   max_mib : Int32
   files : Int32
   bytes : Double

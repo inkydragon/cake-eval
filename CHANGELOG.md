@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `site` 默认省略模块清单不兼容和后端不支持的日志，单日志上限提高至 2 MiB。可用 `--include-incompatible` 恢复这两类日志，`--log-stages` 限定阶段。发布元数据记录过滤策略。
+
 ## [0.3.0] - 2026-12-22
 
 ### Added
