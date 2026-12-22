@@ -57,7 +57,7 @@ fn interrupted_stage(
 ///|
 async fn main {
   let args = @argparse.Command(
-      "moon run --target native tools/tests/replay.mbtx --",
+      "moon run --target native tests/replay.mbtx --",
       about="离线重分析并逐字节核对结果和日志。需先构建 Native CLI。",
       options=[
         OptionArg(
