@@ -22,6 +22,10 @@
 - results: 分析包实际的空间占用和改进建议
 - report: 允许合并多份结果，生成一份报告（用例：调整资源约束后重跑；二次确认问题）
 - eval: 断点续跑
+- docs: 向 Mooncakes 反馈包文档的相对目录链接问题。
+    `src/README.mbt.md` 中的 `model/` 和 `cmd/cake-eval/` 在 GitHub 可打开目录 README，在 Mooncakes 会被改写为静态资源地址并返回 404。
+    - 公开包之间暂用 `https://mooncakes.io/docs/inkydragon/cake-eval/…` 绝对链接。待上游支持后，在两个站点验证目录跳转和章节锚点，再恢复相对链接。
+- skill: 打包 cli 能力为 Skill, https://mooncakes.io/skills
 
 ### 待评估特性
 
