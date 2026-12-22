@@ -18,10 +18,10 @@ moon install inkydragon/cake-eval/cmd/cake-eval
 cake-eval --version
 ```
 
-也可以用 `moonx` 免安装运行候选版，将 `--version` 换成下文的子命令即可。
+也可以用 `moonx` 免安装运行 CakeEval，将 `--version` 换成下文的子命令即可。
 
 ```sh
-moonx inkydragon/cake-eval/cmd/cake-eval@0.5.0-rc.1 --version
+moonx inkydragon/cake-eval/cmd/cake-eval@0.5.0 --version
 ```
 
 ### 评测周榜 Top 10

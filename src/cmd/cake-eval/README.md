@@ -20,11 +20,11 @@ moon install inkydragon/cake-eval/cmd/cake-eval
 cake-eval --version
 ```
 
-也可以用 `moonx` 直接运行候选版。首次使用会下载 Wasm 文件，后续复用缓存。
+也可以用 `moonx` 直接运行 CakeEval。首次使用会下载 Wasm 文件，后续复用缓存。
 下面两条命令使用同一个版本，评测仍需上述系统依赖。
 
 ```sh
-tool=inkydragon/cake-eval/cmd/cake-eval@0.5.0-rc.1
+tool=inkydragon/cake-eval/cmd/cake-eval@0.5.0
 moonx "$tool" downloads --top 10 --out run/top.csv --modules run/top.json &&
   moonx "$tool" run --modules run/top.json --target-disk-mib 512 --out run/top
 ```

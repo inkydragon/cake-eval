@@ -2,14 +2,20 @@
 
 ## [Unreleased]
 
-- `download` 修复 `curl` 重试时残留的响应内容导致模块归档摘要校验或下载榜解析失败的问题。
-- `docs` 补充用 `moonx` 免安装运行候选版的示例，演示如何生成周榜 Top 10 名单并评测。
+## [0.5.0] - 2026-12-22
 
-## [0.5.0-rc.1] - 2026-12-22
+### Added
 
-- `cli` 新增 Wasm 后端，可通过 `moonrun` 启动并支持 `moonx` 的本地缓存验证。默认后端仍为 Native，被测模块仍使用 `wasm-gc`。
-- `analysis` 修复命令退出与磁盘检查同时发生时，阶段原因可能误报为普通命令失败的问题。
+- `cli` 支持用 `moonx` 免安装运行 CakeEval，也可用 `moonrun` 启动 Wasm 构建。默认后端仍为 Native，被测模块仍使用 `wasm-gc`。
+- `docs` 补充用 `moonx` 生成周榜 Top 10 名单并评测的完整示例。
 - `ci` Linux 回归覆盖 Native 和 Wasm，并断网检查 `moonx` 启动与报告重建。
+
+### Fixed
+
+- `analysis` 修复命令退出与磁盘检查同时发生时，磁盘超限可能被误报为普通命令失败的问题。
+- `download` 修复 `curl` 重试时残留的响应内容导致模块归档摘要校验或下载榜解析失败的问题。
+
+候选版本变更见 [0.5.0-rc.1]。
 
 ## [0.4.0] - 2026-12-22
 
@@ -92,7 +98,8 @@
 - `report` 生成离线 HTML 看板、结构化结果和阶段日志。
 - `tools` 导出 Mooncakes 下载统计并生成评测名单。
 
-[Unreleased]: https://github.com/inkydragon/cake-eval/compare/v0.5.0-rc.1...main
+[Unreleased]: https://github.com/inkydragon/cake-eval/compare/v0.5.0...main
+[0.5.0]: https://github.com/inkydragon/cake-eval/compare/v0.4.0...v0.5.0
 [0.5.0-rc.1]: https://github.com/inkydragon/cake-eval/compare/v0.4.0...v0.5.0-rc.1
 [0.4.0]: https://github.com/inkydragon/cake-eval/compare/v0.3.0...v0.4.0
 [0.4.0-rc.2]: https://github.com/inkydragon/cake-eval/compare/v0.4.0-rc.1...v0.4.0-rc.2
