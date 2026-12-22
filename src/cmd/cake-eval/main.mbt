@@ -61,7 +61,7 @@ fn command() -> @argparse.Command {
           FlagArg(
             "include-synthetic",
             requires=["modules"],
-            about="仅与 --modules 合用，追加合成样例并合并报告",
+            about="仅与 --modules 合用，在 CakeEval 仓库根目录追加合成样例",
           ),
         ],
         options=[
@@ -95,7 +95,7 @@ fn command() -> @argparse.Command {
           ),
           OptionArg(
             "list",
-            about="内置样例路径的 JSON 数组文件，路径相对名单目录",
+            about="仓库样例路径的 JSON 数组文件，路径相对名单目录",
           ),
           OptionArg(
             "cache",
@@ -103,7 +103,7 @@ fn command() -> @argparse.Command {
           ),
           OptionArg(
             "suite",
-            about="controlled 运行合成样例，mvp 运行已 prepare 的固定演示",
+            about="仅限仓库根目录。controlled 运行合成样例，mvp 运行已 prepare 的固定演示",
           ),
           OptionArg(
             "package",
@@ -189,6 +189,11 @@ async fn cli() -> Unit {
         ["mvp"] => Mvp(cache)
         _ => fail("--suite expects controlled or mvp")
       }
+    }
+    if !(input is Modules(_, _, false)) && !@fs.exists("fixtures") {
+      fail(
+        "样例需要 CakeEval 源码。请在可信的 CakeEval 仓库根目录运行，或使用 run --modules <名单.json> 评测真实模块。",
+      )
     }
     let unlimited = match options.values.get("run-timeout") {
       Some(["1h"]) => false

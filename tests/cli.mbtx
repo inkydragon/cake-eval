@@ -77,6 +77,21 @@ async fn main {
   }
   let root = @fs.tmpdir(prefix="cake-eval-cli")
   defer @fs.remove(root, recursive=true)
+  // Installed commands must explain the fixture requirement outside the checkout.
+  let cli = @fs.realpath(
+    "_build/native/debug/build/cmd/cake-eval/cake-eval.exe",
+  )
+  let missing = @process.run(
+    cli,
+    ["run", "--suite", "controlled", "--toolchain", moon, "--out", "demo"],
+    cwd=root,
+    stdout=Collect,
+    stderr=DuplicateStdout,
+    accepted_exit_code=_ => true,
+  )
+  assert_true(
+    missing.exit_code != 0 && missing.stdout_text().contains("run --modules"),
+  )
   check_limits(moon, root)
   check_inputs(moon, root)
   let controlled = check_controlled(moon, root)
