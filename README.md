@@ -6,6 +6,8 @@ CakeEval 用 Mooncakes 上已发布的模块及其测试用例，为 MoonBit 工
 CakeEval 使用指定的工具链，在隔离环境中批量编译和测试真实模块，生成离线 HTML 报告。
 展开目标即可查看各阶段的命令、耗时和日志，区分编译或测试失败、资源超限和后端不支持等情况。
 
+[浏览在线报告](https://inkydragon.github.io/cake-eval-reports/) · 查看 AllCakes 全量评测与历次下载榜评测结果。
+
 ## 功能
 
 - **批量评测**　按名单测试 Mooncakes 模块，可混用指定版本和自动选择的版本。
