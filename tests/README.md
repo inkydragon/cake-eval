@@ -43,20 +43,22 @@ moon run --target native tests/cli.mbtx -- "$(command -v moon)" --mvp run/mvp
 
 ## 本地验证 moonx
 
-以下命令在独立缓存中放入本地构建，检查 `moonx -v` 输出的缓存路径和版本。此检查依赖当前工具链的缓存布局，未覆盖注册表构建和分发。
+在仓库根目录构建 Release Wasm。通过 `with-moonx.sh` 运行任意一条集成命令，
+脚本会选择 `moonx` 入口并创建独立的临时缓存。缓存布局依赖工具链版本。
+Linux CI 断网验证启动、受控评测与报告重建。发布后另用空缓存验证注册表分发。
 
 ```sh
-(
-  set -eu
-  moon build --target wasm --release
-  wasm=_build/wasm/release/build/cmd/cake-eval/cake-eval.wasm
-  version=$(moonrun "$wasm" -- --version)
-  home=$(mktemp -d)
-  trap 'rm -rf "$home"' EXIT
-  export MOON_HOME="$home" MOON_REGISTRY_CACHE="$home/registry/cache"
-  dir="$MOON_REGISTRY_CACHE/assets/inkydragon/cake-eval/$version/cmd/cake-eval"
-  mkdir -p "$dir"
-  cp "$wasm" "$dir/"
-  moonx -v "inkydragon/cake-eval/cmd/cake-eval@$version" --version
-)
+moon build --target wasm --release
+tests/with-moonx.sh moon run --target native tests/cli.mbtx -- "$(command -v moon)"
 ```
+
+## 比较同一模块锁的两次执行
+
+```sh
+moon run --target native tests/replay.mbtx -- run/native --compare run/wasm
+```
+
+两份完整报告都要保留原始证据。先分别重分析并逐字节核对结果和日志，
+再比较模块锁、目标顺序、资源配置、阶段和子步骤状态、原因及测试计数。
+跨次执行允许耗时、路径和磁盘采样值变化。中断阶段可能只写入部分任务事件，
+仅在两次都能核对主日志中的停止记录时跳过该阶段的子步骤比较。
