@@ -22,7 +22,7 @@ PATTERNS = {
     "error": r"\b(?:raise|try|catch|suberror)\b",
     "extern": r"\bextern\b",
     "conditional": r"#cfg\b",
-    "test_blocks": r'(?m)^\s*(?:async\s+)?test\s*(?:\{|")',
+    "test_blocks": r'(?m)^[ \t]*(?:async\s+)?test\s*(?:\{|")',
     "assert": r"\b(?:assert\w*|fail)\s*\(",
     "snapshot": r"\b(?:inspect|debug_inspect|snapshot)\s*\(",
     "random": r"\b(?:quickcheck|arbitrary|random)\b",
@@ -174,7 +174,7 @@ def scan(path):
             elif name.endswith(".mbt.md"):
                 c["doc"] += lines
                 c["doc_blocks"] += len(
-                    re.findall(r"(?m)^\s*```(?:mbt|moonbit)\b", text)
+                    re.findall(r"(?m)^[ \t]*```(?:mbt|moonbit)\b", text)
                 )
             else:
                 k = category(name, text)
@@ -209,7 +209,7 @@ if __name__ == "__main__":
     signal.signal(signal.SIGALRM, timeout)
     for line in sys.stdin:
         i, path, h = json.loads(line)
-        signal.alarm(12)
+        signal.alarm(60)
         try:
             if hashlib.sha256(Path(path).read_bytes()).hexdigest() != h:
                 raise ValueError("checksum")
