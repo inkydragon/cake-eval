@@ -1,6 +1,6 @@
 # CakeEval 开发计划
 
-## 开发中 · v0.4.0
+## 开发中 · v0.5.0
 
 - [ ] report: 更多统计信息子看板：
     - 单目标资源限制和实际占用，支持排序
@@ -8,7 +8,7 @@
 
 ## 版本目标 · v1.0
 
-- [ ] ci: 配置 GitHub Actions
+- [x] ci: 配置 GitHub Actions
 - [ ] test: 完善测试，补充执行隔离、异常中止和结果完整性的回归用例
 - [ ] release: 发布到 mooncakes.io
 - [x] site: 审阅发布产物并在 GitHub Pages 上线 `cake-eval-reports`

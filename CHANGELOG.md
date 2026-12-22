@@ -2,12 +2,15 @@
 
 ## [Unreleased]
 
+## [0.4.0-rc.1] - 2026-12-22
+
 ### Added
 
+- `cli` 新增 `cake-eval downloads`，替代独立下载脚本。默认导出近七天下载榜 CSV，使用 `--top 10 --modules run/top.json` 可同时生成前 10 名中符合条件的模块名单并固定版本。
 - `cli` 新增 `cake-eval --version`，命令帮助提供从下载榜生成名单、评测和锁定重跑的示例。
-- `cli` 新增 `cake-eval downloads`，替代独立下载脚本。默认导出近七天榜单 CSV，`--modules` 可同时生成经评测器校验的固定版本名单。榜单条数与注册表总数不一致时，保留实际榜单并提示差异。
 - `site` 异常目标每页显示 100 项，搜索和筛选覆盖全部目标。点击失败分类中的目标可跨页定位并展开详情。
 - `cli` 新增 `site export --log-stages`，可按安装、编译、测试阶段筛选日志。发布元数据记录生效的筛选策略。
+- `ci` 在 Ubuntu 上运行完整回归测试，在 macOS 和 Windows 上检查 Native 构建、可移植模块和下游 API。完整评测仍需 Linux 或 WSL2。
 
 ### Changed
 
@@ -19,6 +22,8 @@
 
 ### Fixed
 
+- `cli` 缺少 `fixtures/` 时，样例命令会提示切换到可信的 CakeEval 仓库根目录，或使用 `--modules` 评测真实模块。
+- `plan` 统一按 POSIX 规则解析沙盒内的包路径，修复 Windows 路径分隔符导致的误判，并拒绝越出模块根目录的路径。
 - `api` 修复下游模块无法构造评测输入或读取结果字段的问题。根包重新导出公开模型类型，导入根包即可使用输入、结果和策略快照。
 
 ## [0.3.0] - 2026-12-22
@@ -71,7 +76,8 @@
 - `report` 生成离线 HTML 看板、结构化结果和阶段日志。
 - `tools` 导出 Mooncakes 下载统计并生成评测名单。
 
-[Unreleased]: https://github.com/inkydragon/cake-eval/compare/v0.3.0...main
+[Unreleased]: https://github.com/inkydragon/cake-eval/compare/v0.4.0-rc.1...main
+[0.4.0-rc.1]: https://github.com/inkydragon/cake-eval/compare/v0.3.0...v0.4.0-rc.1
 [0.3.0]: https://github.com/inkydragon/cake-eval/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/inkydragon/cake-eval/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/inkydragon/cake-eval/tree/v0.1.0
