@@ -1,44 +1,70 @@
 # CakeEval
 
-CakeEval 用 Mooncakes 上已发布的模块及其测试用例，为 MoonBit 工具链补充回归测试。
+[![CI](https://github.com/inkydragon/cake-eval/actions/workflows/ci.yml/badge.svg)](https://github.com/inkydragon/cake-eval/actions/workflows/ci.yml)
+
+CakeEval 用 Mooncakes 上已发布的模块及其测试用例，为 MoonBit 工具链做回归测试。
 在合并修改或发布新版本前，维护者可以用它检查编译器、核心库和构建工具的变化对下游项目的影响。
 
-CakeEval 使用指定的工具链，在隔离环境中批量编译和测试真实模块，生成离线 HTML 报告。
-展开目标即可查看各阶段的命令、耗时和日志，区分编译或测试失败、资源超限和后端不支持等情况。
+CakeEval 使用指定的工具链，在断网沙盒中批量编译和测试真实模块，当前评测后端为 `wasm-gc`。
+在离线 HTML 报告中展开模块，即可查看安装、编译和测试各阶段的命令、耗时和日志。
 
-[浏览在线报告](https://inkydragon.github.io/cake-eval-reports/) · 查看 AllCakes 全量评测与历次下载榜评测结果。
+[浏览在线报告 (CakeEval Reports)](https://inkydragon.github.io/cake-eval-reports/) · 查看 AllCakes 全量评测与历次下载榜评测结果。
 
-## 安装 CLI
+## 快速开始
 
-在 Linux 或 WSL2 上安装 MoonBit 工具链和 C 编译器，将 MoonBit 的可执行文件目录（默认 `~/.moon/bin`）加入 `PATH`。
+### 安装 CLI
+
+需要 Linux 或 WSL2、MoonBit 工具链、C 编译器和 Bubblewrap。[安装依赖](src/cmd/cake-eval/README.md#安装) · [从源码安装](src/cmd/cake-eval/README.md#从源码安装)
 
 ```sh
 moon install inkydragon/cake-eval/cmd/cake-eval
 cake-eval --version
 ```
 
-[从下载榜开始第一次评测](src/README.mbt.md#快速开始) · [从源码安装](src/cmd/cake-eval/README.md#从源码安装)
+### 评测周榜 Top 10
+
+```sh
+cake-eval downloads --top 10 --out run/top.csv --modules run/top.json &&
+  cake-eval run --modules run/top.json --out run/top
+```
+
+用浏览器打开 `run/top/index.html` 查看报告。
+
 
 ## 功能
 
-- **批量评测**　按名单测试 Mooncakes 模块，可混用指定版本和自动选择的版本。
-- **锁定重跑**　保存模块版本、依赖和归档摘要，便于用不同工具链比较同一批目标。
-- **资源控制**　限制单目标和整批的时间、磁盘占用。单目标超限后继续评测下一项。
-- **结果分析**　在离线看板查看失败阶段，从 JSON 读取测试计数、阶段磁盘占用和日志大小。
-- **离线重分析**　用[已保存的原始证据](src/cmd/cake-eval/README.md#离线重分析)重新判定，无需再跑被测模块。
-- **静态网站**　[发布精简报告](src/cmd/cake-eval/README.md#生成静态报告网站)，保留全量统计、异常目标详情和筛选后的脱敏日志。
+- **名单生成**　查询 [Mooncakes 下载榜](src/cmd/cake-eval/README.md#下载统计)，导出 CSV 和固定版本的评测名单
+- **资源控制**　限制单目标和整批的时间、磁盘占用。单目标超限后继续评测下一项
+- **批量评测**　按名单测试 Mooncakes 模块，可混用指定版本和自动选择的版本
+- **锁定重跑**　[保存模块、依赖及已识别工具的版本和摘要](src/cmd/cake-eval/README.md#锁定重跑)，便于跨工具链复测
+- **结果分析**　在离线看板查看失败阶段和原因，从 JSON 读取测试计数、阶段磁盘占用和日志大小
+- **离线重分析**　用[已保存的原始证据](src/cmd/cake-eval/README.md#离线重分析)重新判定，无需再跑被测模块
+- **静态网站**　[导出精简报告](src/cmd/cake-eval/README.md#生成静态报告网站)，保留全量统计、异常目标详情和筛选后的脱敏日志
+
 
 ## 相关文档
 
-- [CLI 使用指南](src/cmd/cake-eval/README.md) · 下载榜、真实模块、锁定重跑和报告重建
-- [MoonBit 可执行示例](src/README.mbt.md#moonbit-api) · 开发者使用库 API 评测仓库样例
-- [资源限制与中止](src/cmd/cake-eval/README.md#资源限制与中止) · 时间、磁盘和停止原因
 - [项目架构](docs/architecture.md) · 评测流程、隔离边界与结果发布
-- [版本记录](CHANGELOG.md) · 已发布和开发中的变更
 - [开发计划](TODO.md) · 版本目标、改进项与功能范围
+- [版本记录](CHANGELOG.md) · 已发布和开发中的变更
+
+CLI 使用：
+
+- [CLI 使用指南](src/cmd/cake-eval/README.md) · 下载榜、真实模块、锁定重跑和报告重建
+- [资源限制与中止](src/cmd/cake-eval/README.md#资源限制与中止) · 超时、空间不足和停止原因
+
+API 使用：
+
+> CakeEval 的 MoonBit API 仍在快速迭代，**1.0 发布前不保证向后兼容**。
+
+- [MoonBit API 示例](src/README.mbt.md#moonbit-api) · 开发者使用库 API 评测仓库样例
+- [数据契约](src/model/README.mbt.md) · 评测输入、结果字段和资源计量
+
 
 ## 许可证
 
 可选择按 [MIT](LICENSE-MIT) 或 [Apache-2.0](LICENSE-APACHE) 许可证使用本项目。
 
+```text
 SPDX-License-Identifier: MIT OR Apache-2.0
+```
