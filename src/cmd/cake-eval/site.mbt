@@ -2,24 +2,28 @@
 fn site_command() -> @argparse.Command {
   @argparse.Command(
     "site",
-    about="在本地生成静态报告网站，不执行评测、Git 操作或上传。",
+    about="生成格式 3 静态网站，需通过 HTTP 浏览。不执行评测、Git 操作或上传。",
     subcommand_required=true,
     subcommands=[
       Command(
         "index",
-        about="扫描报告元信息并重建网站主页和 JSON 索引。",
+        about="扫描格式 3 报告元信息并重建网站主页和 JSON 索引。",
         options=[OptionArg("out", required=true, about="网站根目录")],
       ),
       Command(
         "export",
-        about="只读本地报告，在独立目录导出异常详情和脱敏日志，保留全部统计。公开前请人工检查。",
+        about="只读本地报告，在独立目录导出异常详情和脱敏日志，保留全部统计。通过 HTTP 浏览，公开前请人工检查。",
         options=[
           OptionArg(
             "input",
             required=true,
             about="完整评测目录，包含 results.json 和 logs/",
           ),
-          OptionArg("out", required=true, about="网站根目录，例如 site"),
+          OptionArg(
+            "out",
+            required=true,
+            about="新目录或已有的格式 3 网站目录",
+          ),
           OptionArg(
             "name",
             required=true,

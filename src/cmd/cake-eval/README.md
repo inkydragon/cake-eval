@@ -133,7 +133,14 @@ moon run --target native src/cmd/cake-eval -- site export \
   --input run/demo --out run/preview --name demo
 ```
 
-打开 `run/preview/index.html`。首页按评测开始时间倒序排列，真实模块通过率不计合成样例。
+网站使用 JavaScript 按需读取 JSON，请通过 HTTP 预览。例如从项目根目录运行以下命令后访问 [本地网站](http://127.0.0.1:8080/)。
+
+```sh
+python3 -m http.server 8080 --bind 127.0.0.1 --directory run/preview
+```
+
+首页按评测开始时间倒序排列，真实模块通过率不计合成样例。搜索和筛选覆盖所有分页。
+本地完整报告仍可直接打开。
 导出只读取已有的本地报告，在独立目录生成网站。保留全部目标的汇总统计，详情仅展示异常目标。
 默认仅附上脱敏前后都小于 2 MiB 的失败日志，模块清单不兼容和后端不支持仍显示诊断，省略独立日志。
 加 `--include-incompatible` 可保留这两类失败日志。加 `--log-stages build,test` 可限定为编译、测试及其子步骤。
@@ -142,7 +149,8 @@ moon run --target native src/cmd/cake-eval -- site export \
 导出会移除原始命令、编译诊断中的源码片段及已知本机路径，无法安全处理的日志会省略。
 第三方输出仍可能包含敏感信息，上传前请人工核对网站目录。
 
-将 `--out` 换成独立的静态网站目录（例如指向报告仓库的 `site/`），可连续导出多次评测。
+首次导出请使用新目录。发布工具仅接受格式 3 网站，旧站单独保留。
+后续可连续导出到同一目录。部署时复制整个网站，包括共享的 `assets/` 和各报告的数据分片。
 相同评测开始时间与任务名会生成相同 ID，确认替换时使用 `--overwrite`。同一网站请勿并发写入。
 手动移除或迁入整份报告目录后，可从元信息重建首页与 `reports.json`。
 

@@ -32,7 +32,7 @@ moon run --target native src/cmd/cake-eval -- run \
 | --- | --- |
 | [tests/cli.mbtx](tests/cli.mbtx) | 检查 CLI 参数、九个受控场景、回环包源和报告重建。需要本机回环网络。 |
 | [tests/replay.mbtx](tests/replay.mbtx) | 默认离线重分析已有批次，逐字节比较结果和日志。 |
-| [tests/report.mbtx](tests/report.mbtx) | 在临时目录验证站点导出、索引和日志。可追加 Chromium 路径，检查本地报告、发布页和首页的交互与布局。 |
+| [tests/report.mbtx](tests/report.mbtx) | 在临时目录验证站点导出、索引和日志。可追加 Chromium 路径，通过文件打开本地报告，通过临时回环 HTTP 服务检查网站分页、详情加载、重试及首页布局。 |
 
 ```sh
 moon build --target native
