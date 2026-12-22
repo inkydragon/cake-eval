@@ -92,6 +92,14 @@ fn Package::target(
 }
 
 ///|
+fn[T : @json.ToJson] nullable(value : T?) -> Json {
+  match value {
+    Some(v) => @json.ToJson::to_json(v)
+    None => Json::null()
+  }
+}
+
+///|
 /// Fixed columns for stages and steps in format 3. Missing measurements
 /// remain null. log_bytes measures the original log, not the published copy.
 fn Stage::record(self : Stage) -> Json {
@@ -103,16 +111,16 @@ fn Stage::record(self : Stage) -> Json {
   [
     self.name,
     self.status,
-    self.elapsed_ms,
-    self.exit_code,
-    self.passed_tasks,
-    self.reason.map(r => r.code),
-    self.reason.bind(r => r.subject),
+    nullable(self.elapsed_ms),
+    nullable(self.exit_code),
+    nullable(self.passed_tasks),
+    nullable(self.reason.map(r => r.code)),
+    nullable(self.reason.bind(r => r.subject)),
     self.diagnosis,
-    log,
-    self.disk_bytes,
-    self.disk_delta_bytes,
-    self.log_bytes,
+    nullable(log),
+    nullable(self.disk_bytes),
+    nullable(self.disk_delta_bytes),
+    nullable(self.log_bytes),
     self.steps.unwrap_or([]).map(t => t.record()),
   ]
 }

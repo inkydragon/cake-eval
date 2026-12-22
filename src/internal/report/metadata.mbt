@@ -13,7 +13,6 @@ priv struct Limits {
 #derive(@json.FromJson, @json.ToJson)
 priv struct LogStats {
   mode : String
-  // Earlier format-2 reports do not record these filters.
   stages : Array[String]?
   excluded_reasons : Array[String]?
   max_mib : Int32
@@ -26,6 +25,15 @@ priv struct LogStats {
 #derive(@json.FromJson, @json.ToJson)
 priv struct Metadata {
   format : Int32
+  detail_chunks : Int32
+  context : String
+  headline : String
+  termination : String?
+  preparation_ms : Int32?
+  archive_ms : Int32?
+  unpack_ms : Int32?
+  bootstrap_ms : Int32?
+  community_ms : Int32?
   id : String
   name : String
   started_ms : String
@@ -82,6 +90,7 @@ fn metadata(
   name : String,
   overview : Overview,
   logs : LogStats,
+  chunks~ : Int32 = 0,
 ) -> Metadata raise {
   let first = run.packages.get(0).bind(p => p.limits)
   let limits = if run.packages.all(p => p.limits == first) {
@@ -90,7 +99,16 @@ fn metadata(
     None
   }
   {
-    format: 2,
+    format: SITE_FORMAT,
+    detail_chunks: chunks,
+    context: overview.context,
+    headline: overview.headline,
+    termination: run.termination,
+    preparation_ms: run.preparation_ms,
+    archive_ms: run.archive_ms,
+    unpack_ms: run.unpack_ms,
+    bootstrap_ms: run.bootstrap_ms,
+    community_ms: run.community_ms,
     id: report_id(name, run.started_ms),
     name,
     started_ms: run.started_ms,

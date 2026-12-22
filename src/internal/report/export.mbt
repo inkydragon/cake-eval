@@ -155,6 +155,9 @@ async fn export_into(
     summary,
     stats,
   )
+  let data_files = publication(visible, common_limits=meta.limits)
+  data_files.write(dest, policy.redact)
+  let meta = { ..meta, detail_chunks: data_files.chunks.length(), }
   let data = @json.ToJson::to_json(meta).stringify(indent=2) + "\n"
   let page = render(visible, "", full=summary, name~)
   if policy.redact.rejects(page) || policy.redact.rejects(data) {
@@ -210,10 +213,14 @@ async fn read_metadata(dir : String, id : String) -> Metadata {
     @fs.kind(dir + "/index.html", follow_symlink=false) == Regular else {
     fail("Invalid report: " + id)
   }
-  let m : Metadata = @json.from_json(
-    @json.parse(@fs.read_text(dir + "/metadata.json")),
-  )
-  guard m.format == 2 && m.id == id && report_id(m.name, m.started_ms) == id else {
+  let data = @json.parse(@fs.read_text(dir + "/metadata.json"))
+  guard data is { "format": 3, .. } else {
+    fail("Unsupported report format. Use a new site directory.")
+  }
+  let m : Metadata = @json.from_json(data)
+  guard m.format == SITE_FORMAT &&
+    m.id == id &&
+    report_id(m.name, m.started_ms) == id else {
     fail("Invalid metadata: " + id)
   }
   m
@@ -221,9 +228,25 @@ async fn read_metadata(dir : String, id : String) -> Metadata {
 
 ///|
 async fn check_replace(dir : String, id : String) -> Unit {
-  ignore(read_metadata(dir, id))
+  let meta = read_metadata(dir, id)
+  guard @fs.kind(dir + "/targets.json", follow_symlink=false) == Regular &&
+    @fs.kind(dir + "/details", follow_symlink=false) == Directory else {
+    fail("Invalid report data")
+  }
+  let files = @fs.readdir(dir + "/details", include_hidden=true)
+  guard files.length() == meta.detail_chunks else {
+    fail("Unmanaged detail files")
+  }
+  for i in 0..<meta.detail_chunks {
+    guard @fs.kind(dir + "/details/" + chunk_name(i), follow_symlink=false) ==
+      Regular else {
+      fail("Invalid detail file")
+    }
+  }
   for f in @fs.readdir(dir, include_hidden=true) {
-    guard ["metadata.json", "index.html", "logs"].contains(f) else {
+    guard ["metadata.json", "index.html", "logs", "targets.json", "details"].contains(
+      f,
+    ) else {
       fail("Unmanaged file in report")
     }
   }

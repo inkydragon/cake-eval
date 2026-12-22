@@ -20,6 +20,24 @@ test "site projection preserves attribution and measurements without command lin
       },
     ),
   )
+  assert_true(
+    p.stages[0].record()
+    is [
+      "build",
+      "failed",
+      Null,
+      Null,
+      Null,
+      Null,
+      Null,
+      "",
+      Null,
+      Null,
+      Number(-5, ..),
+      Null,
+      ..,
+    ],
+  )
   let data = p.detail_record(8).stringify()
   assert_false(data.contains("private"))
   assert_true(data.contains("-5") && data.contains("second"))

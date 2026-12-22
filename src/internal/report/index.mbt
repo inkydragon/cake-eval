@@ -14,6 +14,9 @@ fn validate(m : Metadata) -> Unit raise {
     sum += n.to_int64()
   }
   guard sum == m.total.to_int64() &&
+    m.detail_chunks >= 0 &&
+    m.detail_chunks <= m.issues &&
+    (m.detail_chunks == 0) == (m.issues == 0) &&
     m.issues >= 0 &&
     m.issues <= m.total &&
     m.real_passed >= 0 &&
@@ -141,7 +144,7 @@ async fn save_index(root : String, page : String, data : String) -> Unit {
           (
             file == "reports.json" &&
             @json.parse(old)
-            is { "generator": "CakeEval", "reports": Array(_), .. }
+            is { "generator": "CakeEval", "format": 3, "reports": Array(_), .. }
           ) else {
           fail("Refusing to replace unrelated file: " + file)
         }
@@ -178,7 +181,11 @@ async fn rebuild(root : String) -> Unit {
   }
   // IDs start with a fixed-width UTC timestamp including milliseconds.
   items.sort_by((a, b) => b.id.lexical_compare(a.id))
-  let index : Json = { "generator": "CakeEval", "format": 2, "reports": items }
+  let index : Json = {
+    "generator": "CakeEval",
+    "format": SITE_FORMAT,
+    "reports": items,
+  }
   let data = index.stringify(indent=2) + "\n"
   let page = homepage(items)
   let check = redactor(root)

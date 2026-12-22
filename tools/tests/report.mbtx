@@ -221,7 +221,7 @@ async fn main {
   assert_eq(page.split("<tbody id=").count(), issues + 1)
   assert_false(page.contains("/home/") || page.contains(src))
   for name in @fs.readdir(dir) {
-    assert_true(["index.html", "metadata.json", "logs"].contains(name))
+    assert_true(["index.html", "metadata.json", "logs","targets.json","details"].contains(name))
   }
   let logs = @fs.readdir(dir + "/logs")
   assert_eq(logs.length().to_double(), files)
