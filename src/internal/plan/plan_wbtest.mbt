@@ -89,6 +89,19 @@ test "package selection is scoped to the module and respects source directories"
 }
 
 ///|
+test "sandbox package paths always follow POSIX rules" {
+  assert_eq(sandbox_package_path("", ""), "/work/m0/")
+  assert_eq(sandbox_package_path("src", ".."), "/work/m0")
+  assert_eq(sandbox_package_path("src//.", "a/../b/"), "/work/m0/src/b/")
+  assert_eq(sandbox_package_path("src", "a\\b"), "/work/m0/src/a\\b")
+  for rel in ["../../m1", "../../m0/sub"] {
+    assert_true(
+      (Some(sandbox_package_path("src", rel)) catch { _ => None }) is None,
+    )
+  }
+}
+
+///|
 test "locked archives keep exact versions, digests and independent tool pins" {
   let row = read_modules("[\"moonbitlang/lexer@0.4.5\"]")[0]
   let tools : Array[Tool] = [

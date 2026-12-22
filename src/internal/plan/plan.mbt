@@ -232,6 +232,26 @@ pub fn graph_dependencies(
 }
 
 ///|
+/// Sandbox paths use POSIX separators even on Windows. Resolve components
+/// relative to the module root and reject traversal above it.
+fn sandbox_package_path(source : String, rel : String) -> String raise {
+  let parts : Array[String] = []
+  for part in (source + "/" + rel).split("/") {
+    match part {
+      "" | "." => continue
+      ".." => if parts.pop() is None { fail("Invalid package path") }
+      _ => parts.push(part.to_owned())
+    }
+  }
+  let suffix = if rel.is_empty() || rel.has_suffix("/") { "/" } else { "" }
+  if parts.is_empty() {
+    "/work/m0" + suffix
+  } else {
+    "/work/m0/" + parts.join("/") + suffix
+  }
+}
+
+///|
 /// With several workspace members moon defaults to all members, while "."
 /// selects only the root package. Pass every package in the selected module.
 pub fn root_packages(
@@ -261,13 +281,7 @@ pub fn root_packages(
       v == archive.version else {
       fail("Unexpected workspace member")
     }
-    let dir = @path.Path("/work/m0/" + source.unwrap_or("") + "/" + rel)
-      .normalize()
-      .to_string()
-    guard dir == "/work/m0" || dir.has_prefix("/work/m0/") else {
-      fail("Invalid package path")
-    }
-    paths.push(dir)
+    paths.push(sandbox_package_path(source.unwrap_or(""), rel))
   }
   paths
 }
