@@ -20,6 +20,15 @@ moon install inkydragon/cake-eval/cmd/cake-eval
 cake-eval --version
 ```
 
+也可以用 `moonx` 直接运行候选版。首次使用会下载 Wasm 文件，后续复用缓存。
+下面两条命令使用同一个版本，评测仍需上述系统依赖。
+
+```sh
+tool=inkydragon/cake-eval/cmd/cake-eval@0.5.0-rc.1
+moonx "$tool" downloads --top 10 --out run/top.csv --modules run/top.json &&
+  moonx "$tool" run --modules run/top.json --target-disk-mib 512 --out run/top
+```
+
 **[快速开始](#评测真实模块)** — 评测周榜 Top 10 模块，生成第一份报告。
 
 也可以[从源码安装](#从源码安装)。`run` 默认使用 `PATH` 中的 `moon`。
@@ -261,7 +270,6 @@ moonrun _build/wasm/debug/build/cmd/cake-eval/cake-eval.wasm -- --version
 ```
 
 将 `--version` 换成其他子命令即可。真实评测仍需上述 Linux 系统依赖，被测模块后端仍为 `wasm-gc`。
-通过注册表使用 `moonx` 需要对应版本已提供预构建 Wasm 文件。
 
 ### 评测本地样本
 
