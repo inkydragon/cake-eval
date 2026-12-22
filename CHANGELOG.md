@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [0.4.0] - 待发布
+## [0.4.0] - 2026-12-22
 
 ### 升级提示
 
@@ -83,8 +83,8 @@
 - `report` 生成离线 HTML 看板、结构化结果和阶段日志。
 - `tools` 导出 Mooncakes 下载统计并生成评测名单。
 
-[Unreleased]: https://github.com/inkydragon/cake-eval/compare/v0.4.0-rc.2...main
-[0.4.0]: https://github.com/inkydragon/cake-eval/compare/v0.3.0...main
+[Unreleased]: https://github.com/inkydragon/cake-eval/compare/v0.4.0...main
+[0.4.0]: https://github.com/inkydragon/cake-eval/compare/v0.3.0...v0.4.0
 [0.4.0-rc.2]: https://github.com/inkydragon/cake-eval/compare/v0.4.0-rc.1...v0.4.0-rc.2
 [0.4.0-rc.1]: https://github.com/inkydragon/cake-eval/compare/v0.3.0...v0.4.0-rc.1
 [0.3.0]: https://github.com/inkydragon/cake-eval/compare/v0.2.0...v0.3.0
