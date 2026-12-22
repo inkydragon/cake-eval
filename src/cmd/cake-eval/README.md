@@ -176,7 +176,9 @@ cake-eval site index --out run/preview
 
 两个命令只写本地文件。上传或提交网站目录需另行操作。
 
-## 从源码安装
+## 开发者示例
+
+### 从源码安装
 
 ```sh
 git clone https://github.com/inkydragon/cake-eval.git
@@ -184,8 +186,6 @@ cd cake-eval
 moon install ./src/cmd/cake-eval
 cake-eval --help
 ```
-
-## 开发者示例
 
 以下命令需要在可信的 CakeEval 源码仓库根目录运行。样例会直接在宿主机执行，不能替换为第三方代码。
 未安装 CLI 时，可将 `cake-eval` 替换为 `moon run --target native src/cmd/cake-eval --`。
