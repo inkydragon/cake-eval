@@ -86,6 +86,55 @@ fn Redactor::log(self : Redactor, bytes : Bytes) -> String? {
     Some((_, body)) => "[stdout]\n" + body.to_owned()
     None => raw
   }
+  guard self.diagnostics(body) is Some(clean) else { return None }
+  if !clean.contains("n2::work:") {
+    return Some(clean)
+  }
+  let lines = []
+  for line in clean.split("\n") {
+    if published_task_line(line) is Some(text) {
+      lines.push(text)
+    }
+  }
+  Some(lines.join("\n"))
+}
+
+///|
+/// Match only Moon's known n2 task records after redaction. Preserve unrelated
+/// INFO, partial lines and new event types so diagnostics aren't silently lost.
+fn published_task_line(line : StringView) -> String? {
+  let event = lexmatch line with longest {
+    (
+      re"^([0-9]+-[0-9]+-[0-9]+T[0-9:.]+Z +)?INFO (work\.run:work\.run_with_logger: )?n2::work:[0-9]+: ",
+      after=rest,
+    ) => rest
+    _ => return Some(line.to_owned())
+  }
+  guard event.split_once(" buildid=BuildId(") is Some((action, fields)) else {
+    return Some(line.to_owned())
+  }
+  // Cache hits carry a BuildId but no location.
+  if action == "build up to date, skipping" {
+    return lexmatch fields with longest {
+      (re"^[0-9]+\)( |$)", after=_) => None
+      _ => Some(line.to_owned())
+    }
+  }
+  let location = lexmatch fields with longest {
+    (re"^[0-9]+\) location=", after=rest) =>
+      rest.split(" ").next().unwrap_or("")
+    _ => return Some(line.to_owned())
+  }
+  guard !location.is_empty() else { return Some(line.to_owned()) }
+  match action {
+    "build failed" => Some("[build failed] \{location}")
+    "executing build" | "build succeeded" => None
+    _ => Some(line.to_owned())
+  }
+}
+
+///|
+fn Redactor::diagnostics(self : Redactor, body : String) -> String? {
   // Compiler JSON can contain entire source lines (including literals)
   // in context. Keep the diagnostic and location, never that source excerpt.
   if !body.contains("\"$message_type\"") {
