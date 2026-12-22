@@ -7,12 +7,12 @@ import {
 }
 ---
 
-// Run after moon build --target native from the repository root.
+// Run after building the selected CLI from the repository root.
 
 ///|
 async fn check_cli(args : Array[String], error? : String) -> Unit {
   let result = @process.run(
-    "_build/native/debug/build/cmd/cake-eval/cake-eval.exe",
+    "tests/run-cli.sh",
     args,
     stdout=Collect,
     stderr=DuplicateStdout,
@@ -43,7 +43,7 @@ async fn check_cli(args : Array[String], error? : String) -> Unit {
 async fn main {
   let args = @argparse.Command(
       "moon run --target native tests/cli.mbtx --",
-      about="用内置样例验证参数、评测结果、日志和离线重建。需先构建 Native CLI，允许回环网络。",
+      about="用内置样例验证参数、评测结果、日志和离线重建。需先构建 CLI（CAKE_EVAL_CLI_TARGET=native 或 wasm），允许回环网络。",
       options=[
         OptionArg("mvp", about="额外核对已有的固定 MVP 报告目录"),
       ],
@@ -55,6 +55,13 @@ async fn main {
         ),
       ],
     ).parse().values
+  ignore(
+    @process.run(
+      "tests/run-cli.sh",
+      ["--test-preflight"],
+      accepted_exit_code=code => code == 0,
+    ),
+  )
   let moon = args["MOON"][0]
   for
     subcommand in [
@@ -84,9 +91,7 @@ async fn main {
   let root = @fs.tmpdir(prefix="cake-eval-cli")
   defer @fs.remove(root, recursive=true)
   // Installed commands must explain the fixture requirement outside the checkout.
-  let cli = @fs.realpath(
-    "_build/native/debug/build/cmd/cake-eval/cake-eval.exe",
-  )
+  let cli = @fs.realpath("tests/run-cli.sh")
   let missing = @process.run(
     cli,
     ["run", "--suite", "controlled", "--toolchain", moon, "--out", "demo"],

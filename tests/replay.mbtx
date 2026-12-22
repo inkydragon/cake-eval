@@ -58,7 +58,7 @@ fn interrupted_stage(
 async fn main {
   let args = @argparse.Command(
       "moon run --target native tests/replay.mbtx --",
-      about="离线重分析并逐字节核对结果和日志。需先构建 Native CLI。",
+      about="离线重分析并逐字节核对结果和日志。需先构建 CLI（CAKE_EVAL_CLI_TARGET=native 或 wasm）。",
       options=[
         OptionArg(
           "rerun",
@@ -73,10 +73,17 @@ async fn main {
         ),
       ],
     ).parse().values
+  ignore(
+    @process.run(
+      "tests/run-cli.sh",
+      ["--test-preflight"],
+      accepted_exit_code=code => code == 0,
+    ),
+  )
   let dir = args["REPORT_DIR"][0]
   let tmp = @fs.tmpdir(prefix="cake-eval-replay")
   defer @fs.remove(tmp, recursive=true)
-  let cli = "_build/native/debug/build/cmd/cake-eval/cake-eval.exe"
+  let cli = "tests/run-cli.sh"
   let rebuilt = tmp + "/offline"
   let offline = @process.run(
     cli,
