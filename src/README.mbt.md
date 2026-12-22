@@ -32,6 +32,8 @@ cake-eval downloads --top 10 --out run/top.csv --modules run/top.json &&
 
 ## MoonBit API
 
+> CakeEval 的 MoonBit API 仍在快速迭代，**1.0 发布前不保证向后兼容**。
+
 在 MoonBit 项目中使用评测库时，用 `moon add inkydragon/cake-eval` 添加依赖。仅使用 CLI 时无需此步骤。
 
 `run` 按输入顺序评测目标并生成离线报告，`report` 从已保存的结果重建页面。
