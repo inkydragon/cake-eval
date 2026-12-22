@@ -1,6 +1,6 @@
 ///|
 /// Kept in sync with the module manifest by a test, even for standalone binaries.
-pub const VERSION = "0.4.0-rc.2"
+pub const VERSION = "0.4.0-rc.3"
 
 ///|
 #derive(@json.FromJson, @json.ToJson, Eq)

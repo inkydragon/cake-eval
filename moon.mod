@@ -1,6 +1,6 @@
 name = "inkydragon/cake-eval"
 
-version = "0.4.0-rc.2"
+version = "0.4.0-rc.3"
 
 readme = "src/README.mbt.md"
 
