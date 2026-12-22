@@ -1,6 +1,7 @@
 """Read the historical analyzer's output without reclassifying it."""
 
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -77,6 +78,15 @@ def commands(d, detail, r):
     cmd = []
     codes = Counter()
     artifacts = Counter()
+    symptoms = Counter()
+    paths = []
+    intervals = {}
+    for line in (d / "events.jsonl").read_text().splitlines():
+        event = json.loads(line)
+        if "command" in event and "time_ms" in event:
+            intervals.setdefault(event["command"], {})[event["event"]] = int(
+                event["time_ms"]
+            )
     tasks = Counter()
     for s in detail["stages"]:
         for x in [s, *s["steps"]]:
@@ -128,8 +138,16 @@ def commands(d, detail, r):
                 if not isinstance(v, dict):
                     continue
                 if v.get("$message_type") == "diagnostic":
+                    if v.get("level") == "error":
+                        # Keep error families, not literal payloads or source context.
+                        msg = str(v.get("message", "")).split("\n")[0][:160]
+                        msg = re.sub(r"[`'\"][^`'\"]*[`'\"]|/[^ ]+|\d+", "…", msg)
+                        symptoms[str(v.get("error_code")) + " · " + msg[:72]] += 1
                     codes[str(v.get("level")) + ":" + str(v.get("error_code"))] += 1
                 if v.get("$message_type") == "artifact":
+                    path = str(v.get("path", ""))
+                    if path.startswith("/work/") and len(paths) < 64:
+                        paths.append([i, path[:240]])
                     artifacts[Path(str(v.get("path"))).suffix[:20]] += 1
     r.update(
         commands=len(cmd),
@@ -144,6 +162,9 @@ def commands(d, detail, r):
         events=ev,
         codes=codes,
         artifacts=artifacts,
+        artifact_examples=paths,
+        symptoms=symptoms,
+        timeline=intervals,
         tasks=[[*k, v] for k, v in tasks.items()],
     )
 

@@ -84,6 +84,8 @@ def scan(path):
             0,
         )
     )
+    declarations = {}
+    audit = {}
     ext = Counter()
     lex = Counter(dict.fromkeys(PATTERNS, 0))
     calls = Counter()
@@ -152,6 +154,12 @@ def scan(path):
             if manifest:
                 kind = p.name.split(".")[1]
                 c[kind + ("_json" if name.endswith(".json") else "_new")] += 1
+                if name in ("moon.mod", "moon.mod.json"):
+                    # Literal version declarations only. Not a manifest parser.
+                    for mod, version in re.findall(
+                        r'"([\w.-]+/[\w.-]+)(?:@|"\s*:\s*")([0-9][\w.+-]*)"', text
+                    ):
+                        declarations[mod] = version
                 if kind == "pkg":
                     pkgs.add(str(p.parent))
                 for k, pat in [
@@ -185,7 +193,11 @@ def scan(path):
                     continue
                 code = TOKEN.sub(lambda m: '""' if m[0].startswith('"') else "", text)
                 for key, pat in PATTERNS.items():
-                    lex[key] += len(re.findall(pat, code))
+                    hits = len(re.findall(pat, code))
+                    lex[key] += hits
+                    if hits and key not in audit:
+                        pos = re.search(pat, code).start()
+                        audit[key] = [name[:200], 1 + code.count("\n", 0, pos)]
                 if k == "impl":
                     c["inline"] += len(re.findall(PATTERNS["test_blocks"], code))
                 calls.update(re.findall(r"@(\w+)\.(\w+)\s*\(", code))
@@ -195,6 +207,8 @@ def scan(path):
     return dict(
         counts=dict(c),
         features=dict(lex),
+        first_match=audit,
+        declared_candidates=declarations,
         extensions=ext,
         core_imports=imports,
         core_calls={a + "." + b: n for (a, b), n in calls.items() if a in aliases},

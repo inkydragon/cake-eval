@@ -79,9 +79,10 @@ def run(a):
         [
             dict(
                 codes=list(t["codes"]),
+                symptoms=list(t["symptoms"]),
                 core=list(s.get("core_imports", {})),
                 symbols=list(s.get("core_calls", {})),
-                tasks=list(set(x[1] for x in t["tasks"])),
+                tasks=sorted(set(x[1] for x in t["tasks"])),
             )
             for t, s in zip(details, scans)
         ],

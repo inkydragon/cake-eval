@@ -86,6 +86,8 @@ def run(a):
     edges = []
     cmds = []
     imports = []
+    locks = []
+    findings = []
     versions = defaultdict(Counter)
     diag = Counter()
     tasks = Counter()
@@ -102,6 +104,7 @@ def run(a):
             r.update(s["counts"])
             r.update({"lex_" + k: v for k, v in s["features"].items()})
             r.update(
+                declared=len(s["declared_candidates"]),
                 core=len(s["core_imports"]),
                 calls=sum(s["core_calls"].values()),
                 test_ratio=r["test_lines"] / r["impl"] if r["impl"] else None,
@@ -109,6 +112,17 @@ def run(a):
         r["imports"] = len(g["imports"]) if "imports" in g else None
         for k, v in g["dependencies"].items():
             versions[k][v] += 1
+            locks.append(
+                dict(
+                    id=i,
+                    dependency=k,
+                    version=v,
+                    declared=s.get("declared_candidates", {}).get(k),
+                    direct=k in g["direct"] if "direct" in g else None,
+                )
+            )
+        for symptom, n in x["symptoms"].items():
+            findings.append(dict(id=i, symptom=symptom, occurrences=n))
         for src, dest, kind in g.get("edges", []):
             edges.append(dict(id=i, caller=src, dependency=dest, kind=str(kind)))
         for src, dest, kinds in g.get("imports", []):
@@ -193,6 +207,28 @@ def run(a):
     site = a.root / "site/reports/2026-12-21T162644656Z-allcakes"
     logs = list((site / "logs").glob("*.log"))
     pub = sum(f.stat().st_size for f in logs) if logs else None
+    if logs:
+        # Associate by the exported target's path, not its renumbered site ID.
+        by_name = {r["module"]: r for r in rows}
+        for r in rows:
+            r["published_logs"] = 0
+        seen = set()
+
+        def attachments(v):
+            if isinstance(v, list):
+                for part in v:
+                    yield from attachments(part)
+            elif isinstance(v, str) and v.startswith("logs/"):
+                yield v
+
+        known = {str(p.relative_to(site)): p.stat().st_size for p in logs}
+        for part in (site / "details").glob("*.json"):
+            for item in load(part):
+                for key in attachments(item["stages"]):
+                    if key in known and key not in seen:
+                        by_name[item["path"]]["published_logs"] += known[key]
+                        seen.add(key)
+        assert seen == known.keys()
     stats = dict(
         groups=summary,
         correlations=corr,
@@ -235,6 +271,8 @@ def run(a):
     with sqlite3.connect(d / "allcakes.sqlite") as db:
         keys = table(db, "modules", rows)
         for k, items in [
+            ("locks", locks),
+            ("symptoms", findings),
             ("edges", edges),
             ("imports", imports),
             ("commands", cmds),
