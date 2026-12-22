@@ -1,19 +1,17 @@
 # CakeEval 开发计划
 
-## 下一迭代 · v0.4.0
+## 开发中 · v0.4.0
 
-- [ ] report: 在看板中展示单目标资源限制和实际占用，支持按耗时和磁盘占用排序
-
-## 已完成 · v0.3.0
-
-- [x] run: 使用 512 MiB 单目标工作区限制复测 ge1000。AllCakes 已覆盖原名单中全部 143 个固定版本模块。
+- [ ] report: 更多统计信息子看板：
+    - 单目标资源限制和实际占用，支持排序
+    - 包下载量统计：直方图、累计分布图
 
 ## 版本目标 · v1.0
 
 - [ ] ci: 配置 GitHub Actions
 - [ ] test: 完善测试，补充执行隔离、异常中止和结果完整性的回归用例
 - [ ] release: 发布到 mooncakes.io
-- [ ] site: 审阅发布产物并在 GitHub Pages 上线 `cake-eval-reports`
+- [x] site: 审阅发布产物并在 GitHub Pages 上线 `cake-eval-reports`
 - [ ] report: 支持离线比较两份基线报告
 
 ## 改进项
@@ -24,6 +22,11 @@
 - results: 分析包实际的空间占用和改进建议
 - report: 允许合并多份结果，生成一份报告（用例：调整资源约束后重跑；二次确认问题）
 - eval: 断点续跑
+
+### 待评估特性
+
+- 统计包的代码覆盖率：`moon test --enable-coverage`
+- 包编译产物分析（WASM）
 
 ## 现阶段不做
 
