@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: &ignored_paths
+      - 'docs/**'
+      - '*.md'
+      - 'LICENSE-*'
+  pull_request:
+    paths-ignore: *ignored_paths
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: ${{ matrix.suite }} / ubuntu-24.04
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [module, integration]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100 # latest channel
+      - name: Prepare Linux sandbox
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap
+          # Ubuntu 24.04 restricts unprivileged user namespaces. Allow only
+          # the sandbox helpers on this job's VM, keeping the host policy on.
+          if [[ $(sysctl -n kernel.apparmor_restrict_unprivileged_userns) == 1 ]]; then
+            sudo apparmor_parser -r <<'EOF'
+          abi <abi/4.0>,
+          profile cake-eval-bwrap /usr/bin/bwrap flags=(unconfined) {
+            userns,
+          }
+          profile cake-eval-unshare /usr/bin/unshare flags=(unconfined) {
+            userns,
+          }
+          EOF
+          fi
+          unshare --user --map-current-user --keep-caps --mount /usr/bin/true
+          bwrap --unshare-all --unshare-user --disable-userns --ro-bind /usr /usr \
+            --symlink usr/lib /lib --symlink usr/lib64 /lib64 /usr/bin/true
+
+      - name: Main module
+        if: matrix.suite == 'module'
+        run: moon test --target native
+
+      - name: Downstream API
+        if: matrix.suite == 'integration'
+        run: |
+          moon build --target native
+          moon -C tests/consumer test --target native .
+
+      - name: CLI, replay and report
+        if: matrix.suite == 'integration'
+        run: |
+          moon run --target native tests/cli.mbtx -- "$(command -v moon)"
+          moon run --target native src/cmd/cake-eval -- run --list fixtures/demo.json --toolchain "$(command -v moon)" --out run/demo
+          moon run --target native tests/replay.mbtx -- run/demo
+          moon run --target native tests/report.mbtx -- run/demo
+
+  portability:
+    name: portability / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100 # latest channel
+      - name: Native build
+        run: moon build --target native
+
+      - name: Portable module tests
+        # The runner and prepare lock tests require Linux or GNU utilities.
+        shell: bash
+        run: |
+          moon test --target native src/cmd/cake-eval \
+            src/internal/{analysis,downloads,environment,plan,records,store} \
+            src/internal/prepare/discovery_wbtest.mbt \
+            src/internal/report/{assets,chunks,metadata,projection,redact,report}_wbtest.mbt
+
+      - name: Report tests requiring symbolic links
+        if: runner.os == 'macOS'
+        shell: bash
+        run: moon test --target native src/internal/report/{export,index}_wbtest.mbt
+
+      - name: Downstream API
+        # The linked README examples execute the Linux evaluator.
+        run: moon -C tests/consumer test --target native consumer_test.mbt

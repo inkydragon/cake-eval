@@ -1,0 +1,2 @@
+# Keep frontend sources byte-compatible with the embedded MoonBit strings.
+/src/internal/report/assets/** text eol=lf

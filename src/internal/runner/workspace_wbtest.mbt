@@ -84,7 +84,12 @@ async test "sandbox file cap follows the effective workspace size in bytes" {
   let probe = isolated(isolation(disk_bytes~), [
     "/usr/bin/prlimit", "--fsize", "--noheadings", "--output", "SOFT", "--raw",
   ]).run(5000)
-  assert_eq(probe.exit_code, 0)
+  guard probe.exit_code == 0 else {
+    fail(
+      "Sandbox file limit probe exited \{probe.exit_code}: " +
+      probe.stderr_text(),
+    )
+  }
   assert_eq(probe.stdout_text().trim().to_owned(), "322122547")
 }
 

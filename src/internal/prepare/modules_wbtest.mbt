@@ -2,6 +2,9 @@
 using @plan {read_modules, type ModuleLock}
 
 ///|
+priv suberror StopBeforeFetch
+
+///|
 async test "an interruption after resolution preserves the replayable graph" {
   let dir = @fs.tmpdir(prefix="cake-eval-lock")
   defer @fs.remove(dir, recursive=true)
@@ -39,7 +42,7 @@ async test "an interruption after resolution preserves the replayable graph" {
           partial = item
         } else {
           saved = item
-          fail("stop before fetch")
+          raise StopBeforeFetch
         }
       },
       meter=@collect.trial(
@@ -53,7 +56,8 @@ async test "an interruption after resolution preserves the replayable graph" {
       ),
     ),
   ) catch {
-    _ => ()
+    StopBeforeFetch => ()
+    e => raise e
   }
   let lock : ModuleLock = {
     format: @plan.LOCK_FORMAT,
