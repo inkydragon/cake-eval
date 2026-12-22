@@ -1,0 +1,8 @@
+[project]
+name = "allcakes-observatory"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["scipy>=1.13,<2"]
+
+[dependency-groups]
+dev = ["ruff>=0.9", "playwright>=1.49,<2"]
