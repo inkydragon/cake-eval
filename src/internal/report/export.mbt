@@ -252,7 +252,7 @@ pub async fn export_report(
   guard @fs.kind(src + "/results.json", follow_symlink=false) == Regular else {
     fail("Invalid results.json")
   }
-  let run = decode(@fs.read_text(src + "/results.json"))
+  let run = decode(@fs.read_text(src + "/results.json"), published=true)
   let id = report_id(name, run.started_ms)
   let root = site_root(out, input=src)
   let dest = root + "/reports/" + id

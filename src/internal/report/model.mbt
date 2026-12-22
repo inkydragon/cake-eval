@@ -14,6 +14,7 @@ priv struct Counts {
 priv struct Stage {
   name : String
   status : String
+  passed_tasks : Int32?
   command : Array[String]
   elapsed_ms : Int32?
   reason : FailureReason?
@@ -64,9 +65,18 @@ fn project(
   r : @model.ExecutionRecord,
   reason : @model.FailureReason?,
   tasks : Array[@model.Action],
+  published~ : Bool = false,
   steps? : Array[Stage],
 ) -> Stage {
-  let lines = tasks.map(a => a.raw_id + " · " + label(a.status.key()))
+  let lines = []
+  let mut passed = 0
+  for a in tasks {
+    if published && a.status == Passed {
+      passed += 1
+    } else {
+      lines.push(a.raw_id + " · " + label(a.status.key()))
+    }
+  }
   let diagnosis = if lines.is_empty() {
     r.diagnosis
   } else {
@@ -75,6 +85,11 @@ fn project(
   {
     name,
     status: status.key(),
+    passed_tasks: if passed > 0 {
+      Some(passed)
+    } else {
+      None
+    },
     command: r.command,
     diagnosis,
     log: r.log,
@@ -93,7 +108,7 @@ fn project(
 }
 
 ///|
-fn decode(text : String) -> Run raise {
+fn decode(text : String, published~ : Bool = false) -> Run raise {
   let run = @model.read_run(text)
   let packages : Array[Package] = run.packages.map(p => {
     let stages = p.stages.map(s => {
@@ -103,8 +118,16 @@ fn decode(text : String) -> Run raise {
         s.record,
         s.reason,
         s.actions,
+        published~,
         steps=s.steps.map(t => {
-          project(t.name.key(), t.status, t.record, t.reason, t.actions)
+          project(
+            t.name.key(),
+            t.status,
+            t.record,
+            t.reason,
+            t.actions,
+            published~,
+          )
         }),
       )
     })

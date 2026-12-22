@@ -232,6 +232,9 @@ fn stage_details(stage : Stage, base : String) -> String {
     Some(n) => "\{n} ms"
     None => ""
   }
+  let tasks = stage.passed_tasks
+    .map(n => " · \{n} 项任务通过")
+    .unwrap_or("")
   let reason = match stage.reason {
     Some(r) => {
       let subject = r.subject.map(v => " · " + html(v)).unwrap_or("")
@@ -256,7 +259,7 @@ fn stage_details(stage : Stage, base : String) -> String {
     "<pre>\{html(stage.command.join(" "))}\n\{html(stage.diagnosis)}</pre>"
   }
   (
-    $|<section><h4><span class="\{stage_color(stage.status)}">\{label(stage.name)} · \{label(stage.status)}</span> <code>\{exit}　\{ms}</code> \{log}</h4>\{child}\{reason}\{evidence}</section>
+    $|<section><h4><span class="\{stage_color(stage.status)}">\{label(stage.name)} · \{label(stage.status)}</span> <code>\{exit}　\{ms}\{tasks}</code> \{log}</h4>\{child}\{reason}\{evidence}</section>
   )
 }
 

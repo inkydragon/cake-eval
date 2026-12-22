@@ -174,3 +174,40 @@ test "group failures by cause across commands without changing outcomes" {
   let clean = r.target({ ..p, stages: [stage], })
   assert_false(row(clean, 0, run, "").contains("/home/foreign"))
 }
+
+///|
+test "only published details aggregate successful Moon tasks" {
+  let action : @model.Action = {
+    kind: BuildCore,
+    raw_id: "a@Source@BuildCore:0",
+    package_name: None,
+    target: None,
+    status: Passed,
+    elapsed_ms: None,
+    exit_code: None,
+    diagnosis: None,
+  }
+  let tasks = [
+    action,
+    action,
+    { ..action, status: Failed, raw_id: "broken", },
+    { ..action, status: Unknown, raw_id: "pending", },
+  ]
+  let original = project("build", Failed, @model.empty_record(), None, tasks)
+  assert_true(original.diagnosis.contains(action.raw_id))
+  assert_true(original.passed_tasks is None)
+  let site = project(
+    "build",
+    Failed,
+    @model.empty_record(),
+    None,
+    tasks,
+    published=true,
+  )
+  assert_eq(site.passed_tasks, Some(2))
+  assert_false(site.diagnosis.contains(action.raw_id))
+  assert_true(
+    site.diagnosis.contains("broken") && site.diagnosis.contains("pending"),
+  )
+  assert_true(stage_details(site, "").contains("2 项任务通过"))
+}
