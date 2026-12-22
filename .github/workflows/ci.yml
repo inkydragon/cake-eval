@@ -15,12 +15,15 @@ permissions:
 
 jobs:
   linux:
-    name: ${{ matrix.suite }} / ubuntu-24.04
+    name: ${{ matrix.suite }} / ${{ matrix.target }} / ubuntu-24.04
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         suite: [module, integration]
+        target: [native, wasm]
+    env:
+      CAKE_EVAL_CLI_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v7
       - uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100 # latest channel
@@ -47,21 +50,34 @@ jobs:
 
       - name: Main module
         if: matrix.suite == 'module'
-        run: moon test --target native
+        run: moon test --target "$CAKE_EVAL_CLI_TARGET"
 
       - name: Downstream API
         if: matrix.suite == 'integration'
         run: |
-          moon build --target native
-          moon -C tests/consumer test --target native .
+          moon build --target "$CAKE_EVAL_CLI_TARGET"
+          moon -C tests/consumer test --target "$CAKE_EVAL_CLI_TARGET" .
 
       - name: CLI, replay and report
         if: matrix.suite == 'integration'
         run: |
           moon run --target native tests/cli.mbtx -- "$(command -v moon)"
-          moon run --target native src/cmd/cake-eval -- run --list fixtures/demo.json --toolchain "$(command -v moon)" --out run/demo
+          moon test --target native tests/replay.mbtx
+          tests/run-cli.sh run --list fixtures/demo.json --toolchain "$(command -v moon)" --out run/demo
           moon run --target native tests/replay.mbtx -- run/demo
           moon run --target native tests/report.mbtx -- run/demo
+
+      - name: Offline moonx smoke test
+        if: matrix.suite == 'integration' && matrix.target == 'wasm'
+        run: |
+          moon build --target wasm --release
+          tests/with-moonx.sh unshare --user --map-current-user --net sh -ec '
+            test "$(tests/run-cli.sh --version)" = "$CAKE_EVAL_TEST_VERSION"
+            tests/run-cli.sh --help > /dev/null
+            tests/run-cli.sh run --list fixtures/demo.json --out run/moonx
+            tests/run-cli.sh report --input run/moonx/results.json --out run/rebuilt
+            test -s run/rebuilt/index.html
+          '
 
   portability:
     name: portability / ${{ matrix.os }}
