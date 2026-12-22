@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.4.0-rc.2] - 2026-12-22
+
+### Changed
+
+- `docs` 分离 GitHub 与 Mooncakes 首页，精简模块简介，补充从注册表安装 CLI 的命令和下载榜评测示例。
+
+### Fixed
+
+- `docs` 修复 Mooncakes 包文档中的失效链接，避免跳转到无法正常显示中文的原始 Markdown 文件。
+
 ## [0.4.0-rc.1] - 2026-12-22
 
 ### Added
@@ -76,7 +86,8 @@
 - `report` 生成离线 HTML 看板、结构化结果和阶段日志。
 - `tools` 导出 Mooncakes 下载统计并生成评测名单。
 
-[Unreleased]: https://github.com/inkydragon/cake-eval/compare/v0.4.0-rc.1...main
+[Unreleased]: https://github.com/inkydragon/cake-eval/compare/v0.4.0-rc.2...main
+[0.4.0-rc.2]: https://github.com/inkydragon/cake-eval/compare/v0.4.0-rc.1...v0.4.0-rc.2
 [0.4.0-rc.1]: https://github.com/inkydragon/cake-eval/compare/v0.3.0...v0.4.0-rc.1
 [0.3.0]: https://github.com/inkydragon/cake-eval/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/inkydragon/cake-eval/compare/v0.1.0...v0.2.0
