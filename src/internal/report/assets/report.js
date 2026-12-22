@@ -155,20 +155,116 @@ function overview(m) {
     (m.synthetic ? '合成样例 ' + m.synthetic + '。' : '');
   $('h2 small').textContent = m.issues;
 }
+const PAGE_SIZE = 100;
+function groups(targets) {
+  const grouped = new Map();
+  for (const target of targets) {
+    const key = target.failure?.reason || target.outcome;
+    if (!grouped.has(key)) grouped.set(key, []);
+    grouped.get(key).push(target);
+  }
+  for (const [key, entries] of grouped) {
+    const group = el('details');
+    const title = el('summary', label(key) + ' ');
+    title.append(el('small', entries.length));
+    group.append(title);
+    group.ontoggle = () => {
+      if (!group.open || group.childElementCount > 1) return;
+      for (const target of entries) {
+        const f = target.failure;
+        const link = el('a');
+        link.href = '#target-' + target.id;
+        const name = el('b');
+        name.append(display(target));
+        let message = f?.message || '展开查看阶段详情';
+        if (f?.subject && !message.includes(f.subject)) message = f.subject + ' · ' + message;
+        link.append(name, el('span', failureStage(f)), el('code', message), el('span','↘'));
+        group.append(link);
+      }
+    };
+    $('.failures').append(group);
+  }
+}
 function results(targets, prepared) {
-  $('form').hidden = true;
-  $('.failures').hidden = true;
-  $('h2').hidden = true;
-  $('#empty').hidden = targets.length > 0;
-  $('#empty').textContent = '本次没有异常目标';
-  for (const target of targets) $('table').append(row(target, prepared));
+  if (!targets.length) {
+    $('form').hidden = $('.failures').hidden = $('h2').hidden = true;
+    $('#empty').hidden = false;
+    $('#empty').textContent = '本次没有异常目标';
+    return;
+  }
+  groups(targets);
+  const form = $('form');
+  const [source, status] = form.querySelectorAll('select');
+  const [previous, next] = document.querySelectorAll('nav button');
+  const input = $('input');
+  const table = $('table');
+  for (const [selector, key] of [[source, 'origin'], [status, 'category']]) {
+    for (const value of new Set(targets.map(t => t[key]))) {
+      selector.add(new Option(value === 'synthetic' ? '合成样例' : label(value), value));
+    }
+  }
+  let filtered = targets;
+  let page = 0;
+  function render(number) {
+    page = number;
+    const pages = Math.ceil(filtered.length / PAGE_SIZE);
+    table.querySelectorAll('tbody').forEach(body => body.remove());
+    for (const t of filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)) {
+      table.append(row(t, prepared));
+    }
+    $('form output').textContent = '匹配 ' + filtered.length + ' / ' + targets.length;
+    $('#empty').textContent = '没有匹配的目标，请调整筛选条件。';
+    $('#empty').hidden = filtered.length > 0;
+    $('nav').hidden = pages < 2;
+    $('nav output').textContent = '第 ' + (page + 1) + ' / ' + pages + ' 页';
+    previous.disabled = page === 0;
+    next.disabled = page + 1 >= pages;
+  }
+  function filter() {
+    const q = input.value.trim().toLowerCase();
+    filtered = targets.filter(t => (!source.value || t.origin === source.value) &&
+      (!status.value || t.category === status.value) && t.name.toLowerCase().includes(q));
+    render(0);
+  }
+  function reveal() {
+    const match = /^#target-(\d+)$/.exec(location.hash);
+    if (!match) return;
+    const id = Number(match[1]);
+    let position = filtered.findIndex(t => t.id === id);
+    if (position < 0) {
+      position = targets.findIndex(t => t.id === id);
+      if (position < 0) return;
+      input.value = source.value = status.value = '';
+      filtered = targets;
+    }
+    render(Math.floor(position / PAGE_SIZE));
+    const button = document.getElementById('target-' + id).querySelector('button');
+    button.click();
+    button.focus({preventScroll:true});
+    button.scrollIntoView({block:'center'});
+  }
+  $('.failures').onclick = event => {
+    const link = event.target.closest('a');
+    if (link && link.hash === location.hash) {
+      event.preventDefault();
+      reveal();
+    }
+  };
+  window.addEventListener('hashchange', reveal);
+  previous.onclick = () => { render(page - 1); form.scrollIntoView(); };
+  next.onclick = () => { render(page + 1); form.scrollIntoView(); };
+  form.oninput = filter;
+  form.onsubmit = e => e.preventDefault();
+  form.onreset = () => queueMicrotask(filter);
+  filter();
+  reveal();
 }
 load($('#loading'), async () => {
   const [meta, list] = await Promise.all([read('metadata.json'),read('targets.json')]);
   if (meta.format !== 3 || list.format !== 3 || !Array.isArray(list.targets) ||
       list.targets.length !== meta.issues) throw Error('Invalid report');
   overview(meta);
+  $('#content').hidden = false;
   results(list.targets, meta.preparation_ms != null);
   $('#loading').hidden = true;
-  $('#content').hidden = false;
 });
