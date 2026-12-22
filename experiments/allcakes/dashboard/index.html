@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'"
+    />
+    <title>AllCakes · CakeEval 生态观察</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="echarts.min.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <aside>
+      <strong
+        ><svg width="28" height="28" viewBox="0 0 28 28">
+          <path
+            fill="currentColor"
+            d="m2 8 12-6 12 6-12 6zm0 4 12 6 12-6v4l-12 6-12-6zm0 7 12 6 12-6v3l-12 6-12-6z"
+          /></svg
+        >CakeEval</strong
+      ><small>ALLCAKES / 01</small>
+      <nav></nav>
+      <button id="theme">◐　切换主题</button>
+    </aside>
+    <main>
+      <header>
+        <div>
+          <small>生态观察　 /　 2026.12.22</small>
+          <h1>全量概览</h1>
+        </div>
+        <div class="stamp">
+          wasm-gc　·　CakeEval 0.3.0-dev<br />MoonBit 1.0.0-rc2　 /　 Linux
+        </div>
+      </header>
+      <div class="filters">
+        <input
+          id="q"
+          placeholder="查找 Module 或所有者"
+          aria-label="查找模块"
+        />
+        <select id="range" aria-label="周下载量">
+          <option value="">全部下载量</option>
+          <option value="daily">Daily 30 候选</option>
+          <option value="1000">周下载 ≥ 1,000</option>
+          <option value="300">周下载 ≥ 300</option>
+          <option value="70">周下载 ≥ 70</option>
+          <option value="0">零下载</option>
+          <option value="na">榜外</option>
+        </select>
+        <select id="outcome" aria-label="结论">
+          <option value="">全部结论</option>
+        </select>
+        <select id="phase" aria-label="失败阶段">
+          <option value="">失败阶段</option>
+          <option>install</option>
+          <option>build</option>
+          <option>test</option>
+        </select>
+        <select id="feature" aria-label="语言特性">
+          <option value="">语言特性</option>
+        </select>
+        <input id="dep" placeholder="锁内依赖" aria-label="依赖" />
+        <button id="reset">重置</button>
+      </div>
+      <section id="kpi"></section>
+      <div class="toolbar">
+        <span id="intro"></span
+        ><label><input id="pair" type="checkbox" /> 并排对照</label>
+      </div>
+      <div id="charts"></div>
+      <section id="list">
+        <div class="toolbar">
+          <h2 id="count">目标明细</h2>
+          <button id="clear">取消图选</button
+          ><button id="csv">导出 CSV ↓</button>
+        </div>
+        <small
+          >点图选取 · 散点支持框选 · Shift 点击表头多列排序 ·
+          点击行查看证据</small
+        >
+        <div class="scroll">
+          <table>
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <button id="prev">上页</button><span></span
+          ><button id="next">下页</button>
+        </div>
+      </section>
+      <footer>
+        AllCakes · 历史快照　 /　 A 原始记录　 B 确定性计算　 C
+        词法或不完整证据推断　 D 未采集
+      </footer>
+    </main>
+    <dialog>
+      <button id="close">关闭 ×</button>
+      <article></article>
+    </dialog>
+  </body>
+</html>
