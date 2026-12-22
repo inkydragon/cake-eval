@@ -4,7 +4,7 @@
 固定演示需要先调用 `prepare` 准备缓存。
 
 在项目根目录运行以下命令。示例使用开发中的 MoonBit API，只执行仓库内的受控样本。
-每个测试结束时删除临时报告。要保留看板，请用 [CLI 示例](../README.md#快速开始)。
+每个测试结束时删除临时报告。要保留看板，请用 [CLI 本地样例](cmd/cake-eval/README.md#评测本地样本)。
 
 ```sh
 moon test --target native src/README.mbt.md
