@@ -17,10 +17,22 @@ CakeEval 使用指定的工具链，在隔离环境中批量编译和测试真�
 - **离线重分析**　用[已保存的原始证据](src/cmd/cake-eval/README.md#离线重分析)重新判定，无需再跑被测模块。
 - **静态网站**　[发布精简报告](src/cmd/cake-eval/README.md#生成静态报告网站)，保留全量统计、异常目标详情和筛选后的脱敏日志。
 
+## 安装 CLI
+
+在 Linux 或 WSL2 上准备 MoonBit 工具链、C 编译器和 GNU coreutils。从源码安装：
+
+```sh
+git clone https://github.com/inkydragon/cake-eval.git
+cd cake-eval
+moon install ./src/cmd/cake-eval
+cake-eval --help
+```
+
+请将 MoonBit 的可执行文件目录（默认 `~/.moon/bin`）加入 `PATH`。安装后可以在独立工作目录评测真实模块。
+
 ## 快速开始
 
-在 Linux 或 WSL2 的项目根目录，用内置样例跑一次评测。
-需要 MoonBit 工具链、C 编译器和 GNU coreutils。
+在 CakeEval 仓库根目录运行内置样例：
 
 ```sh
 moon run --target native src/cmd/cake-eval -- run \
