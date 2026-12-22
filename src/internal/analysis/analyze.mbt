@@ -333,9 +333,10 @@ pub fn analyze(
       stop.limit is Some(cap) &&
       cap == t.limits.disk_bytes &&
       t.observations.last()
-      is Some({ stage, exit_code: Some(exit), disk_bytes: Some(size), .. }) &&
+      is Some({ stage, exit_code: Some(exit), disk_bytes, .. }) &&
       exit != 0 &&
-      size >= cap {
+      // Cancellation can interrupt the stage snapshot after recording its exit.
+      disk_bytes.unwrap_or(stop.observed.unwrap_or(0L)) >= cap {
       Some(stage)
     } else {
       stop.stage

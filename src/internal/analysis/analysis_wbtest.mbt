@@ -410,6 +410,11 @@ test "target disk stop after a failed command requires a matching final sample" 
   let s = analyze(t, [e]).stages[2]
   assert_true(s.reason is Some({ code: TargetDiskLimit, .. }))
   assert_true(s.steps is [{ name: Compile, reason: None, .. }])
+  let missing = { ..o, disk_bytes: None, }
+  let interrupted = analyze({ ..t, observations: [missing], }, [e])
+  assert_true(
+    interrupted.stages[2].reason is Some({ code: TargetDiskLimit, .. }),
+  )
   for obs in [{ ..o, disk_bytes: Some(99L), }, { ..o, exit_code: Some(0), }] {
     let s = analyze({ ..t, observations: [obs], }, [e]).stages[2]
     assert_false(s.reason is Some({ code: TargetDiskLimit, .. }))
