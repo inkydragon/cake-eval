@@ -1,7 +1,9 @@
 ///|
 async test "exporter version matches the MoonBit manifest" {
   let manifest = @fs.read_text("moon.mod")
-  assert_true(manifest.split("\n").any(s => s == "version = \"\{VERSION}\""))
+  assert_true(
+    manifest.split("\n").any(s => s.trim_end() == "version = \"\{VERSION}\""),
+  )
 }
 
 ///|
