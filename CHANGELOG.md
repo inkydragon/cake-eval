@@ -2,8 +2,16 @@
 
 ## [Unreleased]
 
-- `site` 网站升级到格式 3，需使用新目录并通过 HTTP 浏览。首页和报告共享静态资源，异常目标分页显示，详情按需加载。本地完整报告仍可直接打开。
-- `site` 默认省略模块清单不兼容和后端不支持的日志，单日志上限提高至 2 MiB。可用 `--include-incompatible` 恢复这两类日志，`--log-stages` 限定阶段。发布元数据记录过滤策略。发布日志中的 Moon 构建任务事件仅保留失败项及其位置。
+### Added
+
+- `site` 异常目标每页显示 100 项，搜索和筛选覆盖全部目标。点击失败分类中的目标可跨页定位并展开详情。
+- `cli` 新增 `site export --log-stages`，可按安装、编译、测试阶段筛选日志。发布元数据记录生效的筛选策略。
+
+### Changed
+
+- `site` 发布工具仅支持格式 3。请使用新目录导出，部署时包含共享资源和 JSON 分片。浏览网站需启用 JavaScript 并通过 HTTP 访问，本地完整报告仍可直接打开。
+- `site` 详情按需加载，按阶段汇总成功任务，精简成功子步骤。发布日志中的 Moon 构建任务事件仅保留失败项及其位置。
+- `site` 单份日志的大小上限从 1 MiB 提高到 2 MiB。默认保留模块清单不兼容和后端不支持的诊断，省略独立日志。可用 `--include-incompatible` 恢复这两类日志。
 
 ## [0.3.0] - 2026-12-22
 
@@ -55,7 +63,7 @@
 - `report` 生成离线 HTML 看板、结构化结果和阶段日志。
 - `tools` 导出 Mooncakes 下载统计并生成评测名单。
 
-[Unreleased]: https://github.com/inkydragon/cake-eval/compare/v0.3.0...dev
+[Unreleased]: https://github.com/inkydragon/cake-eval/compare/v0.3.0...main
 [0.3.0]: https://github.com/inkydragon/cake-eval/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/inkydragon/cake-eval/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/inkydragon/cake-eval/tree/v0.1.0
