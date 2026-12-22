@@ -223,59 +223,15 @@ fn stage_color(status : String) -> String {
 }
 
 ///|
-fn Stage::compact_step(self : Stage) -> String? {
-  guard self.status == "passed" &&
-    self.diagnosis.is_empty() &&
-    self.reason is None &&
-    self.log is None &&
-    self.steps.unwrap_or([]).is_empty() &&
-    self.exit_code.unwrap_or(0) == 0 else {
-    return None
-  }
-  let parts = [label(self.name) + " · 通过"]
-  if self.elapsed_ms is Some(ms) {
-    parts.push("\{ms} ms")
-  }
-  if self.passed_tasks is Some(n) {
-    parts.push("\{n} 项任务通过")
-  }
-  Some(parts.join(" · "))
-}
-
-///|
-fn stage_details(
-  stage : Stage,
-  base : String,
-  published~ : Bool = false,
-) -> String {
-  let exit = match stage.exit_code {
-    Some(code) => "exit \{code}"
-    None => ""
-  }
-  let ms = match stage.elapsed_ms {
-    Some(n) => "\{n} ms"
-    None => ""
-  }
-  let tasks = stage.passed_tasks
-    .map(n => " · \{n} 项任务通过")
+fn stage_details(stage : Stage, base : String) -> String {
+  let reason = stage
+    .cause()
+    .map(v => "<div class=\"reason\">" + html(v) + "</div>")
     .unwrap_or("")
-  let reason = match stage.reason {
-    Some(r) => {
-      let subject = r.subject.map(v => " · " + html(v)).unwrap_or("")
-      "<div class=\"reason\">原因 · \{label(r.code)}\{subject}</div>"
-    }
-    None => ""
-  }
   let child = stage.steps
     .unwrap_or([])
     .map(item => {
-      if published && item.compact_step() is Some(text) {
-        "<span class=\"compact passed\">" + html(text) + "</span>"
-      } else {
-        "<div class=\"substage\">" +
-        stage_details(item, base, published~) +
-        "</div>"
-      }
+      "<div class=\"substage\">" + stage_details(item, base) + "</div>"
     })
     .join("")
   let log = if stage.log is Some(path) && safe_log(path) {
@@ -289,7 +245,7 @@ fn stage_details(
     "<pre>\{html(stage.command.join(" "))}\n\{html(stage.diagnosis)}</pre>"
   }
   (
-    $|<section><h4><span class="\{stage_color(stage.status)}">\{label(stage.name)} · \{label(stage.status)}</span> <code>\{exit}　\{ms}\{tasks}</code> \{log}</h4>\{child}\{reason}\{evidence}</section>
+    $|<section><h4><span class="\{stage_color(stage.status)}">\{stage.caption()}</span> <code>\{stage.metrics()}</code> \{log}</h4>\{child}\{reason}\{evidence}</section>
   )
 }
 
@@ -325,6 +281,7 @@ fn row(
   let source = run.source
   let mut flow = ""
   let mut details = ""
+  let payload = []
   for stage in p.stages {
     let status = if stage.name == "test" &&
       (p.outcome == "no_tests" || p.outcome == "skipped") {
@@ -366,8 +323,17 @@ fn row(
       }
       flow += flow_step(name, status, hint)
     }
-    details += stage_details({ ..stage, status, }, base, published~)
+    let visible = { ..stage, status, }
+    if published {
+      payload.push(visible.detail())
+    } else {
+      details += stage_details(visible, base)
+    }
   }
+  if published {
+    details = detail_payload(payload)
+  }
+  let hidden = if published { " hidden" } else { "" }
   let ms = match p.elapsed() {
     Some(n) => "\{n} ms"
     None => "—"
@@ -398,10 +364,10 @@ fn row(
   let scope = if p.scope == Some("module") { "Module" } else { "Package" }
   (
     $|<tbody id="target-\{i}" data-name="\{html(p.name)}" data-origin="\{origin(p,source)}" data-status="\{report_category(p.outcome)}">
-    $|<tr><th scope="row"><button type="button" aria-expanded="true" aria-controls="details-\{i}">\{display_name(p,source)}</button>
+    $|<tr><th scope="row"><button type="button" aria-expanded="\{!published}" aria-controls="details-\{i}">\{display_name(p,source)}</button>
     $|<small class="meta">\{scope}　\{version}</small></th>
     $|<td><div class="flow">\{flow}</div></td><td class="num">\{counts}</td><td class="num">\{ms}</td><td>\{badge(p.outcome)}</td></tr>
-    $|<tr id="details-\{i}" class="evidence"><td colspan="5"><code>\{html(p.path)}</code>\{details}</td></tr></tbody>
+    $|<tr id="details-\{i}" class="evidence"\{hidden}><td colspan="5"><code>\{html(p.path)}</code>\{details}</td></tr></tbody>
   )
 }
 
@@ -549,7 +515,7 @@ fn render(run : Run, base : String, full? : Overview, name? : String) -> String 
     "没有匹配的目标，请调整筛选条件。"
   }
   let back = if published {
-    "<p class=note><a href=\"../../index.html\">← 报告首页</a></p>"
+    "<p class=note><a href=\"../../index.html\">← 报告首页</a></p><noscript>展开阶段详情需要启用 JavaScript。</noscript>"
   } else {
     ""
   }

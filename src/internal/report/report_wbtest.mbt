@@ -235,7 +235,38 @@ test "compact successful steps never hide diagnostics or log links" {
     step,
   ])
   assert_false(stage_details(parent, "").contains("compact passed"))
+  assert_true(parent.detail().stringify().contains("获取 · 通过 · 7 ms"))
+}
+
+///|
+test "published detail data cannot close its script or expose commands" {
+  let message = "</script><img src=x onerror=alert(1)> & 中文"
+  let stage = project(
+    "test",
+    Failed,
+    {
+      ..@model.empty_record(),
+      command: ["private-command"],
+      diagnosis: message,
+      log: Some("logs/../outside"),
+    },
+    None,
+    [],
+  )
+  let data = detail_payload([stage.detail()])
+  assert_eq(data.split("</script>").count(), 2)
+  assert_false(
+    data.contains("<img") ||
+    data.contains("private-command") ||
+    data.contains("outside"),
+  )
+  let json = data
+    .strip_prefix("<script type=\"application/json\">")
+    .unwrap()
+    .strip_suffix("</script>")
+    .unwrap()
   assert_true(
-    stage_details(parent, "", published=true).contains("compact passed"),
+    @json.parse(json.to_owned()) is [{ "text": String(text), .. }] &&
+    text == message,
   )
 }
