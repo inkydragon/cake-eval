@@ -77,3 +77,25 @@ dev_build(
   input: "assets/report.css",
   output: "report_styles.generated.mbt",
 )
+
+rule(
+  name: "common_script",
+  command: "moon tool embed --text --name common_script -i $input -o $output",
+)
+
+dev_build(
+  rule: "common_script",
+  input: "assets/common.js",
+  output: "common_script.generated.mbt",
+)
+
+rule(
+  name: "report_script",
+  command: "moon tool embed --text --name report_script -i $input -o $output",
+)
+
+dev_build(
+  rule: "report_script",
+  input: "assets/report.js",
+  output: "report_script.generated.mbt",
+)

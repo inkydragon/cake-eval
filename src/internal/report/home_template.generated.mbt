@@ -8,6 +8,7 @@ let home_template : String =
   #|<title>CakeEval Reports</title>
   #|<link rel="stylesheet" href="assets/v1/common.css">
   #|<link rel="stylesheet" href="assets/v1/index.css">
+  #|<script defer src="assets/v1/common.js"></script>
   #|<script defer src="assets/v1/index.js"></script>
   #|</head><body>
   #|<header><div><strong><i></i>CakeEval Reports</strong><a href="https://github.com/inkydragon/cake-eval">GitHub ↗</a></div></header>

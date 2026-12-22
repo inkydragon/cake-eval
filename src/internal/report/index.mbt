@@ -192,7 +192,15 @@ async fn rebuild(root : String) -> Unit {
   if check.rejects(data) || check.rejects(page) {
     fail("Unsafe site metadata")
   }
-  save_index(root, page, data)
+  let installed = install_assets(root)
+  save_index(root, page, data) catch {
+    e => {
+      if installed {
+        @fs.remove(root + "/assets/v1", recursive=true)
+      }
+      fail(e.to_string())
+    }
+  }
 }
 
 ///|

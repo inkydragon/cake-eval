@@ -121,9 +121,10 @@ async test "export with site symlink, filtering, collision and replacement" {
   assert_eq(meta.logs.files, 1)
   assert_eq(meta.logs.bytes, 4.0)
   let html = @fs.read_text(dir + "/index.html")
-  assert_true(html.contains("demo · 评测报告"))
-  assert_true(html.contains("&lt;error&gt;") && html.contains("logs/1-2.log"))
-  assert_false(html.contains("hidden-ok"))
+  assert_true(html.contains("../../assets/v1/report.js"))
+  let data = @fs.read_text(dir + "/details/000.json")
+  assert_true(data.contains("<error>") && data.contains("logs/1-2.log"))
+  assert_false(data.contains("hidden-ok") || html.contains("<error>"))
   assert_true(
     (Some(export_report(src, out~, name="demo")) catch { _ => None }) is None,
   )
@@ -157,7 +158,7 @@ async test "strict byte threshold, unavailable and rejected logs" {
   }
   @fs.write_text(path, "api_key=private")
   let id = export_report(src, out~, name="cap", overwrite=true)
-  let page = out + "/reports/" + id + "/index.html"
+  let page = out + "/reports/" + id + "/details/000.json"
   assert_true(@fs.read_text(page).contains("未通过脱敏"))
   @fs.remove(path)
   ignore(export_report(src, out~, name="cap", overwrite=true))
@@ -260,9 +261,9 @@ async test "an all-successful report has statistics but no details or logs" {
   assert_eq(meta.issues, 0)
   assert_eq(meta.real_passed, 1)
   assert_eq(meta.logs.files, 0)
-  let text = @fs.read_text(dir + "/index.html")
+  let text = @fs.read_text(dir + "/targets.json")
   assert_false(text.contains("hidden-module") || text.contains("hidden-path"))
-  assert_true(text.contains("本次没有异常目标"))
+  assert_true(@json.parse(text) is { "targets": [], .. })
 }
 
 ///|
@@ -304,9 +305,10 @@ async test "site filters by structured failure and parent stage without changing
     meta.logs.excluded_reasons,
     Some(["unsupported_manifest", "unsupported_backend"]),
   )
-  let page = @fs.read_text(dir + "/index.html")
+  let page = @fs.read_text(dir + "/details/000.json")
   assert_true(
-    page.contains("模块清单不兼容") && page.contains("后端不支持"),
+    page.contains("unsupported_manifest") &&
+    page.contains("unsupported_backend"),
   )
   ignore(
     export_report(

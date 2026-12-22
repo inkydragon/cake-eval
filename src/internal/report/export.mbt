@@ -159,7 +159,7 @@ async fn export_into(
   data_files.write(dest, policy.redact)
   let meta = { ..meta, detail_chunks: data_files.chunks.length(), }
   let data = @json.ToJson::to_json(meta).stringify(indent=2) + "\n"
-  let page = render(visible, "", full=summary, name~)
+  let page = report_template
   if policy.redact.rejects(page) || policy.redact.rejects(data) {
     fail("Publication contains local paths or sensitive data")
   }

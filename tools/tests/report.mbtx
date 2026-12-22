@@ -218,18 +218,36 @@ async fn main {
   assert_eq(count, issues.to_double())
   let dir = out + "/reports/" + id
   let page = @fs.read_text(dir + "/index.html")
-  assert_eq(page.split("<tbody id=").count(), issues + 1)
+  let targets = @fs.read_text(dir + "/targets.json")
+  guard @json.parse(targets) is { "format": 3, "targets": Array(items), .. } else {
+    fail("Invalid targets")
+  }
+  assert_eq(items.length(), issues)
+  let chunks = []
+  for name in @fs.readdir(dir + "/details") {
+    let data = @fs.read_text(dir + "/details/" + name)
+    assert_true(@json.parse(data) is Array(_))
+    chunks.push(data)
+  }
+  let records = chunks.join("")
+  for text in [targets, records] {
+    assert_false(text.contains("/home/") || text.contains(src))
+  }
   assert_false(page.contains("/home/") || page.contains(src))
   for name in @fs.readdir(dir) {
-    assert_true(["index.html", "metadata.json", "logs","targets.json","details"].contains(name))
+    assert_true(
+      ["index.html", "metadata.json", "logs", "targets.json", "details"].contains(
+        name,
+      ),
+    )
   }
   let logs = @fs.readdir(dir + "/logs")
   assert_eq(logs.length().to_double(), files)
-  assert_eq(page.split("\"log\":\"./logs/").count(), logs.length() + 1)
+  assert_eq(records.split("\"logs/").count(), logs.length() + 1)
   for file in logs {
     let path = dir + "/logs/" + file
     assert_true(@fs.file_size(path) < limit.to_int64() * 1048576L)
-    assert_true(page.contains("\"log\":\"./logs/" + file + "\""))
+    assert_true(records.contains("\"logs/" + file + "\""))
     let text = @fs.read_text(path)
     assert_false(text.contains("/home/") || text.contains(src))
   }

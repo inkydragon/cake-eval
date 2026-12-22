@@ -8,6 +8,7 @@ let report_template : String =
   #|<title>CakeEval · 评测报告</title>
   #|<link rel="stylesheet" href="../../assets/v1/common.css">
   #|<link rel="stylesheet" href="../../assets/v1/report.css">
+  #|<script defer src="../../assets/v1/common.js"></script>
   #|<script defer src="../../assets/v1/report.js"></script>
   #|</head><body>
   #|<header><div><strong><i></i>CakeEval</strong><span id="backend"></span><time></time></div></header>

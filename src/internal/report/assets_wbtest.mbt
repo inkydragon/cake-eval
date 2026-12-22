@@ -6,6 +6,8 @@ async test "CLI embeds the frontend sources verbatim" {
       ("report.html", report_template),
       ("report.css", report_styles),
       ("common.css", styles),
+      ("common.js", common_script),
+      ("report.js", report_script),
       ("index.css", home_styles),
       ("local.js", interactions),
     ] {
