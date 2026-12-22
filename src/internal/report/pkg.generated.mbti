@@ -6,7 +6,7 @@ pub const DEFAULT_LOG_MIB : Int32 = 1
 
 pub const DEFAULT_LOG_MODE : String = "failed"
 
-pub const VERSION : String = "0.3.0-dev"
+pub const VERSION : String = "0.3.0"
 
 pub async fn export_report(String, out~ : String, name~ : String, logs? : String, max_log_mib? : Int32, overwrite? : Bool) -> String
 
