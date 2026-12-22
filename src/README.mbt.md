@@ -23,7 +23,7 @@ moon test --target native src/README.mbt.md
 用 `steps[].actions` 查看任务。预构建的计时只覆盖已计时的生成器，包含在父命令时间内。
 
 `record` 保存命令、耗时、诊断和资源观测。日志只记录在拥有它的层级。
-详见[结果契约](../docs/evaluation-stages.md)。
+详见[数据契约](internal/model/README.mbt.md)和[判定规则](internal/analysis/README.mbt.md)。
 
 ## 选择工具链
 

@@ -32,12 +32,12 @@ flowchart LR
 
 [规划](../src/internal/plan/plan.mbt)确定目标顺序和锁约束。运行前写出 `plan.json` 和
 `environment.json`。环境原始探测与命令输出分开存储，判定不访问当前机器。
-[原始数据](../src/internal/model/raw.mbt)独立版本为 1。每个目标有独立目录和完成标记。
+每个目标的[原始数据](../src/internal/model/raw.mbt)都有独立目录和完成标记。
 硬中断后可对已封存的目标[离线重分析](../src/analyze.mbt)，保留顺序并标记不完整，不会自动续跑。
 
-[分析](../src/internal/analysis/README.mbt.md)按[阶段契约](evaluation-stages.md)生成每个目标的
-`analysis/<id>.json`。报告包只读取分析结果，发布时额外读取允许公开的日志。
-结果和网站元信息采用格式 2，模块锁采用格式 3。各自独立演进。
+[分析](../src/internal/analysis/README.mbt.md)按[数据契约](../src/internal/model/README.mbt.md)将每个目标的观测归入安装、编译和测试三个阶段，生成
+`analysis/<id>.json`。[报告包](../src/internal/report/README.mbt.md)只读取分析结果，发布时额外读取允许公开的日志。
+原始数据、模块锁、分析结果和网站的格式版本独立演进。
 
 ## 评测流程与结果边界
 

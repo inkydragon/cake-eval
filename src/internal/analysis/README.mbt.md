@@ -1,7 +1,19 @@
 # 从命令证据判定结果
 
 `analyze` 只接收封存的目标观测和按操作排序的输出。文件读取、工具探测和进程执行均在包外。
-[阶段契约](../../../docs/evaluation-stages.md)列出合法组合。
+
+## 从证据定位失败
+
+按触发操作的命令确定[父阶段与子步骤](../model/README.mbt.md)。安装时准备工具失败归入 `install/tools`。
+同一个工具由生成规则调用时，依据调用命令归入 `build/prebuild` 或 `test/prebuild`。
+没有可靠证据时只标父阶段，例如无法细分的测试规划错误。
+
+以[预构建失败用例](analysis_wbtest.mbt) 中的 `/bin/sh: 1: node: not found` 为例。
+若 `moon test` 非零退出且失败任务指向预构建，`stages[2].steps` 中的 `prebuild` 步骤保存任务证据。
+[日志匹配](reason.mbt)给出 `reason.code = missing_tool`、`source = log_pattern` 和 `subject = node`。
+单凭这行输出无法确认预构建失败，也无法推断测试用例已经执行。
+
+任务中的 Package 可能属于依赖。它能帮助定位失败位置，但不能据此判定责任归属或认定依赖的测试已运行。
 
 ## Moon 任务如何映射
 
