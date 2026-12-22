@@ -63,6 +63,10 @@ async test "evaluate one package with custom limits" {
     unlimited=true,
   )
   assert_true(run.termination is None)
+  let policy : @eval.PolicySnapshot = run.environment.unwrap().policy.unwrap()
+  assert_eq(policy.resources.target_disk_bytes, limits.disk_bytes)
+  assert_eq(policy.execution.backend, run.backend)
+  assert_true(policy.capture.max_stream_bytes > 0L)
   assert_eq(run.packages.length(), 1)
   let pkg = run.packages[0]
   assert_eq(pkg.outcome.key(), "passed")

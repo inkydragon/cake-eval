@@ -26,7 +26,15 @@ moon run --target native src/cmd/cake-eval -- run \
 
 ## 开发验证
 
-先构建 Native CLI。验证脚本使用临时目录，结束后清理，已有报告和网站保持不变。
+[独立下游模块](tests/consumer/)通过局部 `moon.work` 引用当前仓库，只导入 CakeEval 根包。
+它通过符号链接复用库的文档测试和受控样例，检查跨模块构造输入、读取结果和离线重分析。
+从仓库根目录单独运行，不需要先发布。
+
+```sh
+moon -C tools/tests/consumer test --target native .
+```
+
+以下验证脚本需要先构建 Native CLI。脚本使用临时目录，结束后清理，已有报告和网站保持不变。
 
 | 工具 | 用途 |
 | --- | --- |
