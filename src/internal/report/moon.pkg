@@ -11,3 +11,69 @@ import {
 import {
   "moonbitlang/core/async",
 } for "wbtest"
+
+rule(
+  name: "styles",
+  command: "moon tool embed --text --name styles -i $input -o $output",
+)
+
+dev_build(
+  rule: "styles",
+  input: "assets/common.css",
+  output: "styles.generated.mbt",
+)
+
+rule(
+  name: "home_styles",
+  command: "moon tool embed --text --name home_styles -i $input -o $output",
+)
+
+dev_build(
+  rule: "home_styles",
+  input: "assets/index.css",
+  output: "home_styles.generated.mbt",
+)
+
+rule(
+  name: "interactions",
+  command: "moon tool embed --text --name interactions -i $input -o $output",
+)
+
+dev_build(
+  rule: "interactions",
+  input: "assets/local.js",
+  output: "interactions.generated.mbt",
+)
+
+rule(
+  name: "report_template",
+  command: "moon tool embed --text --name report_template -i $input -o $output",
+)
+
+dev_build(
+  rule: "report_template",
+  input: "assets/report.html",
+  output: "report_template.generated.mbt",
+)
+
+rule(
+  name: "home_template",
+  command: "moon tool embed --text --name home_template -i $input -o $output",
+)
+
+dev_build(
+  rule: "home_template",
+  input: "assets/home.html",
+  output: "home_template.generated.mbt",
+)
+
+rule(
+  name: "report_styles",
+  command: "moon tool embed --text --name report_styles -i $input -o $output",
+)
+
+dev_build(
+  rule: "report_styles",
+  input: "assets/report.css",
+  output: "report_styles.generated.mbt",
+)

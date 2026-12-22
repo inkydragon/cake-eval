@@ -1,0 +1,6 @@
+nav{display:flex;align-items:center;justify-content:center;gap:1rem;margin-top:1rem}
+nav output{margin:0}
+button:disabled{opacity:.45;cursor:default}
+.evidence button,#loading button{margin-left:1em}
+.evidence .substage{padding-left:1em;border-left:2px solid var(--line)}
+.evidence .reason{margin:6px 0;overflow-wrap:anywhere}
