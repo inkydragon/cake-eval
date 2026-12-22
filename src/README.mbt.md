@@ -2,35 +2,37 @@
 
 CakeEval 用指定的 MoonBit 工具链在隔离环境中编译和测试 Mooncakes 模块，帮助维护者发现下游回归。每次评测都会生成可离线查看的 HTML 报告。
 
-[浏览在线报告](https://inkydragon.github.io/cake-eval-reports/) · [CLI 使用指南](https://mooncakes.io/docs/inkydragon/cake-eval/cmd/cake-eval) · [数据契约](https://mooncakes.io/docs/inkydragon/cake-eval/model)
+[浏览在线报告 (CakeEval Reports)](https://inkydragon.github.io/cake-eval-reports/)
 
-## 安装 CLI
+## 快速开始
+
+从 Mooncakes 近七天下载榜选取前 10 名，生成第一份离线评测报告。
+
+### 安装 CLI
 
 完整评测需要 Linux 或 WSL2。请安装 MoonBit 工具链和 C 编译器，并将 MoonBit 的可执行文件目录（默认 `~/.moon/bin`）加入 `PATH`。
+Bubblewrap 等系统依赖及检查命令见 [CLI 使用指南](https://mooncakes.io/docs/inkydragon/cake-eval/cmd/cake-eval)。
 
 ```sh
 moon install inkydragon/cake-eval/cmd/cake-eval
 cake-eval --version
 ```
 
-`moon add` 用于在 MoonBit 项目中引入评测库。使用命令行工具只需上面的 `moon install`。
+### 评测周榜 Top 10
 
-## 快速开始
-
-评测真实模块需要 Bubblewrap 等工具，完整依赖见 CLI 使用指南的「评测真实模块」。
-在可写目录中获取近七天下载榜前 10 名，查看筛选后的固定版本名单，再运行评测。
+在可写目录中生成固定版本名单并运行评测。筛选后的名单保存在 `run/top.json`。
 
 ```sh
-cake-eval downloads --top 10 --modules run/top.json
-cat run/top.json
-cake-eval run --modules run/top.json --out run/top
+cake-eval downloads --top 10 --out run/top.csv --modules run/top.json &&
+  cake-eval run --modules run/top.json --out run/top
 ```
 
-用浏览器打开 `run/top/index.html`。单个模块失败后评测会继续，整批停止原因见 `run/top/run.log`。
-再次运行请换一个输出目录。要重跑相同版本，用 `run/top/modules.lock.json` 作为 `--modules` 的输入。
-使用 `cake-eval run --help` 查看资源限制和工具链选项。
+用浏览器打开 `run/top/index.html` 查看报告。
+单个模块失败后评测会继续，整批停止原因见 `run/top/run.log`。
 
 ## MoonBit API
+
+在 MoonBit 项目中使用评测库时，用 `moon add inkydragon/cake-eval` 添加依赖。仅使用 CLI 时无需此步骤。
 
 `run` 按输入顺序评测目标并生成离线报告，`report` 从已保存的结果重建页面。
 固定演示需要先调用 `prepare` 准备缓存。
@@ -49,7 +51,7 @@ moon test --target native src/README.mbt.md
 用 `steps[].actions` 查看任务。预构建的计时只覆盖已计时的生成器，包含在父命令时间内。
 
 `record` 保存命令、耗时、诊断和资源观测。日志只记录在拥有它的层级。
-字段含义见「数据契约」，判定规则见仓库中的 `src/internal/analysis/README.mbt.md`。
+字段含义见[数据契约](https://mooncakes.io/docs/inkydragon/cake-eval/model)，判定规则见仓库中的 `src/internal/analysis/README.mbt.md`。
 
 ### 选择工具链
 
