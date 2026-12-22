@@ -1,7 +1,7 @@
 // Read-only projection of results.json. The evaluator owns its wire format.
 
 ///|
-#derive(@json.FromJson)
+#derive(@json.FromJson, @json.ToJson)
 priv struct Counts {
   passed : Int32
   failed : Int32
@@ -14,6 +14,9 @@ priv struct Counts {
 priv struct Stage {
   name : String
   status : String
+  disk_bytes : Double?
+  disk_delta_bytes : Double?
+  log_bytes : Double?
   passed_tasks : Int32?
   command : Array[String]
   elapsed_ms : Int32?
@@ -27,6 +30,7 @@ priv struct Stage {
 ///|
 #derive(@json.FromJson)
 priv struct Package {
+  disk_peak_bytes : Double?
   limits : Limits?
   // Older results did not record provenance or evaluation scope per row.
   synthetic : Bool?
@@ -85,6 +89,9 @@ fn project(
   {
     name,
     status: status.key(),
+    disk_bytes: r.disk_bytes.map(v => v.to_double()),
+    disk_delta_bytes: r.disk_delta_bytes.map(v => v.to_double()),
+    log_bytes: r.log_bytes.map(v => v.to_double()),
     passed_tasks: if passed > 0 {
       Some(passed)
     } else {
@@ -149,6 +156,7 @@ fn decode(text : String, published~ : Bool = false) -> Run raise {
       scope: p.scope,
       version: p.version,
       outcome: p.outcome.key(),
+      disk_peak_bytes: p.disk_peak_bytes.map(v => v.to_double()),
       limits: p.limits.map(l => {
         timeout_ms: l.timeout_ms,
         disk_bytes: l.disk_bytes.to_double(),
