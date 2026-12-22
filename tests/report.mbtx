@@ -261,11 +261,9 @@ async fn main {
       ],
     ).parse().values
   ignore(
-    @process.run(
-      "tests/run-cli.sh",
-      ["--test-preflight"],
-      accepted_exit_code=code => code == 0,
-    ),
+    @process.run("tests/run-cli.sh", ["--test-preflight"], accepted_exit_code=code => {
+      code == 0
+    }),
   )
   let src = @fs.realpath(args["REPORT_DIR"][0])
   let input = src + "/results.json"

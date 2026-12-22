@@ -61,6 +61,10 @@ async fn main {
       about="离线重分析并逐字节核对结果和日志。需先构建 CLI（CAKE_EVAL_CLI_TARGET=native、wasm 或 moonx）。",
       options=[
         OptionArg(
+          "compare",
+          about="对比同一模块锁的另一份评测目录，不重新执行目标",
+        ),
+        OptionArg(
           "rerun",
           about="指定 moon 路径，额外用默认缓存实跑整份真实模块锁。缺少缓存时可能联网。",
         ),
@@ -74,48 +78,24 @@ async fn main {
       ],
     ).parse().values
   ignore(
-    @process.run(
-      "tests/run-cli.sh",
-      ["--test-preflight"],
-      accepted_exit_code=code => code == 0,
-    ),
+    @process.run("tests/run-cli.sh", ["--test-preflight"], accepted_exit_code=code => {
+      code == 0
+    }),
   )
   let dir = args["REPORT_DIR"][0]
   let tmp = @fs.tmpdir(prefix="cake-eval-replay")
   defer @fs.remove(tmp, recursive=true)
   let cli = "tests/run-cli.sh"
-  let rebuilt = tmp + "/offline"
-  let offline = @process.run(
-    cli,
-    ["analyze", "--input", dir, "--out", rebuilt],
-    stdout=Collect,
-    stderr=DuplicateStdout,
-  )
-  guard offline.exit_code == 0 else { fail(offline.stdout_text()) }
-  let original = @fs.read_text(dir + "/results.json")
-  guard original == @fs.read_text(rebuilt + "/results.json") else {
-    fail("Offline results differ")
+  let original = verify_offline(cli, dir, tmp + "/offline")
+  if args.get("compare") is Some([other]) {
+    guard args.get("rerun") is None else { fail("Choose --compare or --rerun") }
+    let candidate = verify_offline(cli, other, tmp + "/candidate")
+    compare_locked(dir, original, other, candidate)
+    return
   }
-  let logs = @fs.readdir(rebuilt + "/logs")
-  assert_eq(logs.length(), @fs.readdir(dir + "/logs").length())
-  for log in logs {
-    let path = "/logs/" + log
-    guard @fs.kind(dir + path, follow_symlink=false) == Regular &&
-      @fs.read_binary(dir + path) == @fs.read_binary(rebuilt + path) else {
-      fail("Different log: " + log)
-    }
-  }
-  println("Offline results and \{logs.length()} logs match")
   guard args.get("rerun") is Some([moon]) else { return }
   let out = tmp + "/rerun"
-  let lock = @fs.read_text(dir + "/modules.lock.json")
-  guard @json.parse(lock) is { "format": 3, "modules": Array(entries), .. } &&
-    @json.parse(original)
-    is { "source": "community", "packages": Array(original), .. } &&
-    !entries.is_empty() &&
-    entries.length() == original.length() else {
-    fail("Expected a module-only run and its lock")
-  }
+  ignore(locked_targets(@fs.read_text(dir + "/modules.lock.json"), original))
   guard @json.parse(@fs.read_text(dir + "/environment.json"))
     is {
       "limits": {
@@ -146,12 +126,34 @@ async fn main {
     stderr=DuplicateStdout,
   )
   guard r.exit_code == 0 else { fail(r.stdout_text()) }
+  compare_locked(
+    dir,
+    original,
+    out,
+    @fs.read_text(out + "/results.json"),
+    cached=true,
+  )
+}
+
+///|
+async fn compare_locked(
+  dir : String,
+  baseline : String,
+  out : String,
+  candidate : String,
+  cached~ : Bool = false,
+) -> Unit {
+  let lock = @fs.read_text(dir + "/modules.lock.json")
+  let (entries, original) = locked_targets(lock, baseline)
+  guard @json.parse(baseline) is Object(left) &&
+    @json.parse(candidate) is Object(right) &&
+    left.get("termination") == right.get("termination") else {
+    fail("Different batch termination")
+  }
   assert_eq(@fs.read_text(out + "/modules.lock.json"), lock)
   let run_log = @fs.read_text(out + "/run.log")
-  guard @json.parse(@fs.read_text(out + "/results.json"))
-    is { "source": "community", "packages": Array(rows), .. } else {
-    fail("Missing module run")
-  }
+  let baseline_log = @fs.read_text(dir + "/run.log")
+  let (_, rows) = locked_targets(lock, candidate)
   assert_eq(rows.length(), original.length())
   for i, before in original {
     guard rows[i]
@@ -167,33 +169,47 @@ async fn main {
       before is { "stages": Array(prior), .. } else {
       fail("Incorrect provenance or order")
     }
-    for field in ["name", "version", "path", "tests", "outcome"] {
-      assert_true(field_of(before, field) == field_of(rows[i], field))
+    for field in ["name", "version", "path", "tests", "outcome", "limits"] {
+      guard field_of(before, field) == field_of(rows[i], field) else {
+        fail("Different " + field + " for " + request)
+      }
     }
     let commands = out + "/raw/targets/\{i}/commands/"
     for file in @fs.readdir(commands) {
       if file.has_suffix(".json") {
         guard @json.parse(@fs.read_text(commands + file))
           is { "context": String(context), .. } &&
-          !context.contains("--share-net") else {
+          (!cached || !context.contains("--share-net")) else {
           fail("Expected cached rerun for " + request + " · " + file)
         }
       }
     }
     assert_eq(stages.length(), prior.length())
     for j, stage in stages {
-      assert_true(field_of(stage, "name") == field_of(prior[j], "name"))
-      assert_true(field_of(stage, "status") == field_of(prior[j], "status"))
-      if stage is { "status": "not_run", .. } {
+      compare_phase(prior[j], stage, request)
+      // A stopped child may emit only a prefix of its tasks. Compare the
+      // stage and require both STOP records before omitting partial steps.
+      let outcome = field_of(before, "outcome")
+      let stopped = interrupted_stage(prior, j, outcome, request, baseline_log)
+      assert_eq(
+        stopped,
+        interrupted_stage(stages, j, outcome, request, run_log),
+      )
+      if stopped {
         continue
       }
-      if interrupted_stage(
-          stages,
-          j,
-          field_of(rows[i], "outcome"),
-          request,
-          run_log,
-        ) {
+      // Initial resolution and cached installation may use different steps.
+      if !cached || !(stage is { "name": "install", .. }) {
+        guard prior[j] is { "steps": Array(a), .. } &&
+          stage is { "steps": Array(b), .. } else {
+          fail("Missing steps")
+        }
+        assert_eq(a.length(), b.length())
+        for k, step in a {
+          compare_phase(step, b[k], request)
+        }
+      }
+      if stage is { "status": "not_run", .. } {
         continue
       }
       let owners = if stage is { "name": "install", "steps": Array(steps), .. } &&
@@ -213,7 +229,7 @@ async fn main {
     }
   }
   println(
-    "Verified cached lock, stages, logs and counts for \{entries.length()} modules",
+    "Verified lock, stages, logs and counts for \{entries.length()} modules",
   )
 }
 
@@ -253,4 +269,81 @@ test "only a confirmed interrupted stage may lack evidence" {
       "124 STOP " + timeout,
     ),
   )
+}
+
+///|
+async fn verify_offline(cli : String, dir : String, rebuilt : String) -> String {
+  let offline = @process.run(
+    cli,
+    ["analyze", "--input", dir, "--out", rebuilt],
+    stdout=Collect,
+    stderr=DuplicateStdout,
+  )
+  guard offline.exit_code == 0 else { fail(offline.stdout_text()) }
+  let original = @fs.read_text(dir + "/results.json")
+  guard original == @fs.read_text(rebuilt + "/results.json") else {
+    fail("Offline results differ")
+  }
+  let logs = @fs.readdir(rebuilt + "/logs")
+  assert_eq(logs.length(), @fs.readdir(dir + "/logs").length())
+  for log in logs {
+    let path = "/logs/" + log
+    guard @fs.kind(dir + path, follow_symlink=false) == Regular &&
+      @fs.read_binary(dir + path) == @fs.read_binary(rebuilt + path) else {
+      fail("Different log: " + log)
+    }
+  }
+  println("Offline results and \{logs.length()} logs match")
+  original
+}
+
+///|
+fn compare_phase(before : Json, after : Json, request : String) -> Unit raise {
+  guard before is Object(left) && after is Object(right) else {
+    fail("Invalid phase for " + request)
+  }
+  for key in ["name", "status", "reason"] {
+    guard left.get(key) == right.get(key) else {
+      fail("Different phase " + key + " for " + request)
+    }
+  }
+}
+
+///|
+fn locked_targets(
+  lock : String,
+  report : String,
+) -> (Array[Json], Array[Json]) raise {
+  guard @json.parse(lock) is { "format": 3, "modules": Array(entries), .. } &&
+    @json.parse(report)
+    is { "source": "community", "packages": Array(rows), .. } &&
+    !entries.is_empty() &&
+    entries.length() == rows.length() else {
+    fail("Expected a module-only run and its lock")
+  }
+  (entries, rows)
+}
+
+///|
+test "phase comparison detects status and reason changes but ignores timing" {
+  let phase : Json = { "name": "test", "status": "failed", "reason": "timeout" }
+  compare_phase(
+    phase,
+    { "name": "test", "status": "failed", "reason": "timeout", "elapsed_ms": 3 },
+    "sample",
+  )
+  for
+    other in (
+      [
+        { "name": "test", "status": "failed", "reason": "assertion" },
+        { "name": "test", "status": "passed" },
+      ] : Array[Json]) {
+    let rejected = try {
+      compare_phase(phase, other, "sample")
+      false
+    } catch {
+      _ => true
+    }
+    assert_true(rejected)
+  }
 }

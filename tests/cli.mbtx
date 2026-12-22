@@ -56,11 +56,9 @@ async fn main {
       ],
     ).parse().values
   ignore(
-    @process.run(
-      "tests/run-cli.sh",
-      ["--test-preflight"],
-      accepted_exit_code=code => code == 0,
-    ),
+    @process.run("tests/run-cli.sh", ["--test-preflight"], accepted_exit_code=code => {
+      code == 0
+    }),
   )
   let moon = args["MOON"][0]
   for
@@ -130,8 +128,8 @@ async fn check_restart(cli : String, root : String) -> Unit {
     let r = @process.run(
       "/usr/bin/env",
       [
-        ..args, cli, "run", "--modules", "空 名单.json", "--out", out,
-        "--target-disk-mib", "8",
+        ..args, cli, "run", "--modules", "空 名单.json", "--out", out, "--target-disk-mib",
+        "8",
       ],
       cwd=root,
       stdout=Collect,
