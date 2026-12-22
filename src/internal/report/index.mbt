@@ -51,10 +51,7 @@ async fn save_index(root : String, page : String, data : String) -> Unit {
           fail("Invalid index destination")
         }
         let old = @fs.read_text(dest)
-        guard (
-            file == "index.html" &&
-            old.contains("<title>CakeEval Reports</title>")
-          ) ||
+        guard (file == "index.html" && old == home_template) ||
           (
             file == "reports.json" &&
             @json.parse(old)

@@ -196,6 +196,15 @@ async fn site_root(out : String, input? : String) -> String {
       fail("Site and input must be separate directories")
     }
   }
+  // Fail before staging a report in a website with a different wire format.
+  let index = root + "/reports.json"
+  if @fs.exists(index) {
+    guard @fs.kind(index, follow_symlink=false) == Regular &&
+      @json.parse(@fs.read_text(index))
+      is { "generator": "CakeEval", "format": 3, "reports": Array(_), .. } else {
+      fail("Unsupported site index. Use a new site directory for format 3.")
+    }
+  }
   let reports = root + "/reports"
   if !@fs.exists(reports) {
     @fs.mkdir(reports)
@@ -229,9 +238,18 @@ async fn read_metadata(dir : String, id : String) -> Metadata {
 ///|
 async fn check_replace(dir : String, id : String) -> Unit {
   let meta = read_metadata(dir, id)
+  validate(meta)
+  guard @fs.read_text(dir + "/index.html") == report_template else {
+    fail("Refusing to replace a modified report page")
+  }
   guard @fs.kind(dir + "/targets.json", follow_symlink=false) == Regular &&
     @fs.kind(dir + "/details", follow_symlink=false) == Directory else {
     fail("Invalid report data")
+  }
+  guard @json.parse(@fs.read_text(dir + "/targets.json"))
+    is { "format": 3, "targets": Array(rows), .. } &&
+    rows.length() == meta.issues else {
+    fail("Invalid target list")
   }
   let files = @fs.readdir(dir + "/details", include_hidden=true)
   guard files.length() == meta.detail_chunks else {

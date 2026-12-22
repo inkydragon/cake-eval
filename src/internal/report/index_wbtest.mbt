@@ -89,3 +89,72 @@ async test "bad metadata rolls back export and preserves the last valid index" {
   assert_eq(@fs.read_text(out + "/reports.json"), index)
   assert_eq(@fs.read_text(out + "/index.html"), "unrelated")
 }
+
+///|
+async test "refuse legacy websites and keep original reports and index intact" {
+  let root = @fs.tmpdir(prefix="legacy")
+  defer @fs.remove(root, recursive=true)
+  let src = sample(root)
+  let out = root + "/site"
+  let old = out + "/reports/old"
+  @fs.mkdir(old, recursive=true)
+  @fs.write_text(old + "/index.html", "old")
+  @fs.write_text(out + "/index.html", "<title>CakeEval Reports</title>")
+  for format in [1, 2, 4] {
+    let data = "{\"format\":\{format}}"
+    @fs.write_text(old + "/metadata.json", data)
+    assert_true((Some(site_index(out~)) catch { _ => None }) is None)
+    assert_true(
+      (Some(export_report(src, out~, name="new")) catch { _ => None }) is None,
+    )
+    assert_eq(@fs.read_text(old + "/metadata.json"), data)
+    assert_eq(@fs.readdir(out + "/reports"), ["old"])
+    assert_false(@fs.exists(out + "/assets"))
+    assert_eq(
+      @fs.read_text(out + "/index.html"),
+      "<title>CakeEval Reports</title>",
+    )
+  }
+}
+
+///|
+async test "changed assets and unmanaged detail files prevent overwrite" {
+  let root = @fs.tmpdir(prefix="immutable")
+  defer @fs.remove(root, recursive=true)
+  let src = sample(root)
+  let out = root + "/site"
+  let id = export_report(src, out~, name="first")
+  let dir = out + "/reports/" + id
+  let asset = out + "/assets/v1/report.js"
+  let original = @fs.read_text(dir + "/metadata.json")
+  let index = @fs.read_text(out + "/reports.json")
+  @fs.write_text(asset, "changed")
+  assert_true(
+    (Some(export_report(src, out~, name="first", logs="none", overwrite=true)) catch {
+      _ => None
+    })
+    is None,
+  )
+  assert_eq(@fs.read_text(dir + "/metadata.json"), original)
+  assert_eq(@fs.read_text(out + "/reports.json"), index)
+  assert_eq(@fs.read_text(asset), "changed")
+  @fs.write_text(asset, report_script)
+  let extra = dir + "/details/extra.json"
+  @fs.write_text(extra, "unmanaged")
+  assert_true(
+    (Some(export_report(src, out~, name="first", overwrite=true)) catch {
+      _ => None
+    })
+    is None,
+  )
+  assert_eq(@fs.read_text(extra), "unmanaged")
+  @fs.remove(extra)
+  @fs.remove(dir + "/details/000.json")
+  @fs.symlink(target=src + "/results.json", dir + "/details/000.json")
+  assert_true(
+    (Some(export_report(src, out~, name="first", overwrite=true)) catch {
+      _ => None
+    })
+    is None,
+  )
+}

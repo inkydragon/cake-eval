@@ -1,6 +1,9 @@
 ---
 import {
   "moonbitlang/core/argparse",
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/http",
+  "moonbitlang/core/async/socket",
   "moonbitlang/core/async/fs",
   "moonbitlang/core/async/process",
   "moonbitlang/core/json",
@@ -110,17 +113,126 @@ async fn browser(bin : String, dir : String) -> Unit {
     create_mode=CreateNew,
   )
   defer @fs.remove(file)
+  check_browser(bin, "file://" + file)
+}
+
+///|
+let http_probe =
+  #|<script>
+  #|let requests = 0;
+  #|const fetchData = window.fetch;
+  #|window.fetch = async path => {
+  #|  if (path.startsWith('details/') && ++requests === 1) throw Error('simulate missing chunk');
+  #|  return fetchData(path);
+  #|};
+  #|window.addEventListener('load', async () => {
+  #|  const q = s => document.querySelector(s);
+  #|  const count = s => document.querySelectorAll(s).length;
+  #|  const check = b => { if (!b) throw Error('browser check'); };
+  #|  async function wait(selector) {
+  #|    for (let i=0; i<200; i++) {
+  #|      if (q(selector)) return q(selector);
+  #|      await new Promise(resolve => setTimeout(resolve, 20));
+  #|    }
+  #|    throw Error(selector);
+  #|  }
+  #|  try {
+  #|    check(getComputedStyle(document.body).colorScheme === 'dark');
+  #|    if (q('#reports')) {
+  #|      await wait('.latest');
+  #|      check(count('article a') === 2 && count('.history') === 1 && !requests);
+  #|    } else {
+  #|      await wait('#content:not([hidden])');
+  #|      check(!requests && !count('.failures a') && count('tbody') <= 100);
+  #|      if (count('tbody')) {
+  #|        if (!q('nav').hidden) {
+  #|          q('nav button:last-child').click();
+  #|          check(q('#target-100'));
+  #|          q('nav button').click();
+  #|        }
+  #|        q('input').value = 'no-match-000-test';
+  #|        q('input').dispatchEvent(new Event('input',{bubbles:true}));
+  #|        check(!count('tbody'));
+  #|        q('.failures summary').click();
+  #|        (await wait('.failures a')).click();
+  #|        (await wait('.evidence button')).click();
+  #|        await wait('.evidence section');
+  #|        check(requests === 2 && !q('input').value);
+  #|        const toggle = q('button[aria-expanded=true]');
+  #|        toggle.click(); toggle.click();
+  #|        check(requests === 2 && q('.flow .step').dataset.status);
+  #|        check([...document.querySelectorAll('tbody a')].every(a => a.origin === location.origin));
+  #|      } else check(!q('#empty').hidden);
+  #|    }
+  #|    check(document.documentElement.scrollWidth <= innerWidth);
+  #|    document.body.dataset.check = 'passed';
+  #|  } catch(e) { document.body.dataset.check = e.message; }
+  #|});
+  #|</script>
+
+///|
+/// Serve only generated site files on an ephemeral loopback port. Probes
+/// are injected in memory, without changing the website under test.
+async fn http_browser(bin : String, root : String, id : String) -> Unit {
+  @async.with_task_group() <| group => {
+    let server = @http.Server(@socket.Addr::parse("127.0.0.1:0"))
+    group.spawn_bg(no_wait=true) <| () => {
+      server.run_forever(allow_failure=true) <| ((req, conn) => {
+        let path = root + req.path
+        if req.path.contains("..") ||
+          !@fs.exists(path) ||
+          @fs.kind(path, follow_symlink=false) != Regular {
+          conn.send_response(404, "Not Found")
+          return
+        }
+        let mime = if path.has_suffix(".css") {
+          "text/css"
+        } else if path.has_suffix(".js") {
+          "text/javascript"
+        } else if path.has_suffix(".html") {
+          "text/html"
+        } else {
+          "application/json"
+        }
+        let text = @fs.read_text(path)
+        conn.send_response(
+          200,
+          "OK",
+          extra_headers=Map([
+            (
+              @http.CaseInsensitiveString("Content-Type"),
+              mime + "; charset=utf-8",
+            ),
+          ]),
+        )
+        conn.text.write(
+          if mime == "text/html" {
+            text.replace(old="</head>", new=http_probe + "</head>")
+          } else {
+            text
+          },
+        )
+      })
+    }
+    let base = "http://127.0.0.1:\{server.local_addr().port}"
+    check_browser(bin, base + "/index.html")
+    check_browser(bin, base + "/reports/" + id + "/index.html")
+  }
+}
+
+///|
+async fn check_browser(bin : String, url : String) -> Unit {
   for size in ["1280,960", "947,889", "390,844"] {
     let result = @process.run(
       bin,
       [
         "--headless",
         "--disable-background-networking",
-        "--host-resolver-rules=MAP * ~NOTFOUND",
+        "--host-resolver-rules=EXCLUDE 127.0.0.1,MAP * ~NOTFOUND",
         "--window-size=" + size,
-        "--virtual-time-budget=1000",
+        "--virtual-time-budget=8000",
         "--dump-dom",
-        "file://" + file,
+        url,
       ],
       stdout=Collect,
       stderr=Collect,
@@ -128,10 +240,10 @@ async fn browser(bin : String, dir : String) -> Unit {
     guard result.exit_code == 0 &&
       result.stdout_text().contains("<body data-check=\"passed\">") else {
       fail(
-        "Offline browser check failed at " +
+        "Browser check failed at " +
         size +
         " in " +
-        dir +
+        url +
         "\n" +
         result.stderr_text(),
       )
@@ -256,8 +368,7 @@ async fn main {
     @fs.mkdir(preview)
     @fs.write_text(preview + "/index.html", @fs.read_text(src + "/index.html"))
     browser(bin, preview)
-    browser(bin, out)
-    browser(bin, dir)
+    http_browser(bin, out, id)
   }
   assert_eq(original, @fs.read_text(input))
   println(
