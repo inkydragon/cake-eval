@@ -211,3 +211,31 @@ test "only published details aggregate successful Moon tasks" {
   )
   assert_true(stage_details(site, "").contains("2 项任务通过"))
 }
+
+///|
+test "compact successful steps never hide diagnostics or log links" {
+  let step = project(
+    "fetch",
+    Passed,
+    { ..@model.empty_record(), elapsed_ms: Some(7), },
+    None,
+    [],
+  )
+  assert_eq(step.compact_step(), Some("获取 · 通过 · 7 ms"))
+  for
+    full in [
+      { ..step, log: Some("logs/fetch.log"), },
+      { ..step, diagnosis: "warning", },
+      { ..step, status: "failed", },
+      { ..step, exit_code: Some(1), },
+    ] {
+    assert_true(full.compact_step() is None)
+  }
+  let parent = project("install", Passed, @model.empty_record(), None, [], steps=[
+    step,
+  ])
+  assert_false(stage_details(parent, "").contains("compact passed"))
+  assert_true(
+    stage_details(parent, "", published=true).contains("compact passed"),
+  )
+}

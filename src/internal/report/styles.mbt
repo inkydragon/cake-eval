@@ -68,6 +68,7 @@ let styles =
   #|.step+.step::before{content:"";position:absolute;right:calc(100% + 3px);top:50%;width:6px;border-top:1px solid #63738a}
   #|.step:focus-visible{outline:1px solid currentColor;outline-offset:2px}
   #|.step:hover::after,:where(.table:not(:has(.step:hover))) .step:focus-visible::after{content:attr(data-status);position:absolute;z-index:2;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);background:#080d15;border:1px solid #405069;box-shadow:0 3px 10px #0005;border-radius:5px;padding:4px 8px;font-size:12px;pointer-events:none}
+  #|.compact{display:inline-block;font-size:13px;margin:2px 16px 2px 0}
   #|.evidence{background:#111722}
   #|.evidence td{padding:18px 24px}
   #|.tag,.chip{border-radius:5px;font:600 12px/1.5 system-ui,sans-serif;display:inline-block;padding:3px 8px;background:color-mix(in srgb,currentColor 10%,transparent)}

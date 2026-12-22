@@ -55,6 +55,10 @@ async fn Export::stage(
       self.mode == "failed" &&
       (raw.status != "failed" || raw.excluded(self.excluded_reasons))
     ) {
+    if raw.status == "passed" {
+      self.omitted += 1
+      return clean
+    }
     return self.omit(clean, "按发布策略省略")
   }
   guard safe_log(path) else { fail("Unsafe log path") }

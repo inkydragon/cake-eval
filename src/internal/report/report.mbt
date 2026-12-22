@@ -223,7 +223,31 @@ fn stage_color(status : String) -> String {
 }
 
 ///|
-fn stage_details(stage : Stage, base : String) -> String {
+fn Stage::compact_step(self : Stage) -> String? {
+  guard self.status == "passed" &&
+    self.diagnosis.is_empty() &&
+    self.reason is None &&
+    self.log is None &&
+    self.steps.unwrap_or([]).is_empty() &&
+    self.exit_code.unwrap_or(0) == 0 else {
+    return None
+  }
+  let parts = [label(self.name) + " · 通过"]
+  if self.elapsed_ms is Some(ms) {
+    parts.push("\{ms} ms")
+  }
+  if self.passed_tasks is Some(n) {
+    parts.push("\{n} 项任务通过")
+  }
+  Some(parts.join(" · "))
+}
+
+///|
+fn stage_details(
+  stage : Stage,
+  base : String,
+  published~ : Bool = false,
+) -> String {
   let exit = match stage.exit_code {
     Some(code) => "exit \{code}"
     None => ""
@@ -245,7 +269,13 @@ fn stage_details(stage : Stage, base : String) -> String {
   let child = stage.steps
     .unwrap_or([])
     .map(item => {
-      "<div class=\"substage\">" + stage_details(item, base) + "</div>"
+      if published && item.compact_step() is Some(text) {
+        "<span class=\"compact passed\">" + html(text) + "</span>"
+      } else {
+        "<div class=\"substage\">" +
+        stage_details(item, base, published~) +
+        "</div>"
+      }
     })
     .join("")
   let log = if stage.log is Some(path) && safe_log(path) {
@@ -285,7 +315,13 @@ fn localized(s : Stage) -> Stage? {
 }
 
 ///|
-fn row(p : Package, i : Int32, run : Run, base : String) -> String {
+fn row(
+  p : Package,
+  i : Int32,
+  run : Run,
+  base : String,
+  published~ : Bool = false,
+) -> String {
   let source = run.source
   let mut flow = ""
   let mut details = ""
@@ -330,7 +366,7 @@ fn row(p : Package, i : Int32, run : Run, base : String) -> String {
       }
       flow += flow_step(name, status, hint)
     }
-    details += stage_details({ ..stage, status, }, base)
+    details += stage_details({ ..stage, status, }, base, published~)
   }
   let ms = match p.elapsed() {
     Some(n) => "\{n} ms"
@@ -533,7 +569,7 @@ fn render(run : Run, base : String, full? : Overview, name? : String) -> String 
   }
   let rows = []
   for i, p in run.packages {
-    rows.push(row(p, i, run, base))
+    rows.push(row(p, i, run, base, published~))
   }
   let elapsed = match run.elapsed_ms {
     Some(ms) => "评测 \{ms} ms"
