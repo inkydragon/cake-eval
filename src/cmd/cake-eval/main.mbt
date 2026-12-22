@@ -8,6 +8,7 @@ const DEMO_CACHE = "_build/community"
 fn command() -> @argparse.Command {
   @argparse.Command(
     "cake-eval",
+    version=@report.VERSION,
     about="评测 MoonBit 模块或包，生成离线看板。用 cake-eval <命令> --help 查看参数。",
     subcommand_required=true,
     subcommands=[
