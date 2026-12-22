@@ -1,6 +1,6 @@
 name = "cyhan/cake-eval"
 
-version = "0.3.0"
+version = "0.4.0-dev"
 
 readme = "README.md"
 
