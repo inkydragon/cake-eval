@@ -2,43 +2,36 @@
 
 ## [Unreleased]
 
-## [0.4.0-rc.3] - 2026-12-22
+## [0.4.0] - 待发布
 
-仅更新版本号，功能与 rc.2 相同。
+### 升级提示
 
-## [0.4.0-rc.2] - 2026-12-22
-
-### Changed
-
-- `docs` 分离 GitHub 与 Mooncakes 首页，精简模块简介，补充从注册表安装 CLI 的命令和下载榜评测示例。
-
-### Fixed
-
-- `docs` 修复 Mooncakes 包文档中的失效链接，避免跳转到无法正常显示中文的原始 Markdown 文件。
-
-## [0.4.0-rc.1] - 2026-12-22
+- `module` 模块名由 `cyhan/cake-eval` 改为 `inkydragon/cake-eval`。请同步更新 `moon.mod` 依赖和 `moon.pkg` 导入路径。
+- `site` 静态网站仅支持格式 3。请导出到新目录，连同共享资源和 JSON 分片一起部署。浏览网站需要 HTTP 和 JavaScript，本地完整报告仍可直接打开。
 
 ### Added
 
-- `cli` 新增 `cake-eval downloads`，替代独立下载脚本。默认导出近七天下载榜 CSV，使用 `--top 10 --modules run/top.json` 可同时生成前 10 名中符合条件的模块名单并固定版本。
-- `cli` 新增 `cake-eval --version`，命令帮助提供从下载榜生成名单、评测和锁定重跑的示例。
-- `site` 异常目标每页显示 100 项，搜索和筛选覆盖全部目标。点击失败分类中的目标可跨页定位并展开详情。
-- `cli` 新增 `site export --log-stages`，可按安装、编译、测试阶段筛选日志。发布元数据记录生效的筛选策略。
-- `ci` 在 Ubuntu 上运行完整回归测试，在 macOS 和 Windows 上检查 Native 构建、可移植模块和下游 API。完整评测仍需 Linux 或 WSL2。
+- `cli` 新增 `cake-eval downloads`，替代独立下载脚本。默认导出近七天下载榜 CSV，加 `--top 10 --modules run/top.json` 可从前 10 名生成固定版本评测名单。
+- `cli` 新增 `cake-eval --version`，命令帮助提供生成名单、评测和锁定重跑的示例。
+- `site` 异常目标每页显示 100 项，支持跨页搜索、筛选和从失败分类跳转到目标详情。
+- `site` 新增 `site export --log-stages`，可按安装、编译、测试阶段筛选日志。报告元数据记录生效的筛选策略。
+- `ci` Ubuntu 运行完整回归测试，macOS 和 Windows 检查 Native 构建、可移植模块和下游 API。完整评测仍需 Linux 或 WSL2。
 
 ### Changed
 
-- `cli` 运行 `cake-eval run` 时默认从 `PATH` 查找 `moon`，仍可通过 `--toolchain` 指定被测工具链。
-- `module` 模块名从 `cyhan/cake-eval` 改为 `inkydragon/cake-eval`。下游项目需同步更新 `moon.mod` 的依赖和 `moon.pkg` 的导入路径。
-- `site` 发布工具仅支持格式 3。请使用新目录导出，部署时包含共享资源和 JSON 分片。浏览网站需启用 JavaScript 并通过 HTTP 访问，本地完整报告仍可直接打开。
-- `site` 详情按需加载，按阶段汇总成功任务，精简成功子步骤。发布日志中的 Moon 构建任务事件仅保留失败项及其位置。
-- `site` 单份日志的大小上限从 1 MiB 提高到 2 MiB。默认保留模块清单不兼容和后端不支持的诊断，省略独立日志。可用 `--include-incompatible` 恢复这两类日志。
+- `cli` `cake-eval run` 默认从 `PATH` 查找 `moon`，仍可用 `--toolchain` 指定被测工具链。
+- `site` 按需加载详情，按阶段汇总成功任务。导出日志中的 Moon 构建任务事件仅保留失败项及其位置。
+- `site` 单份日志默认上限从 1 MiB 提高到 2 MiB。清单不兼容和后端不支持默认只显示诊断，可用 `--include-incompatible` 附带日志。
+- `docs` GitHub 和 Mooncakes 首页提供周榜 Top 10 快速开始。CLI 指南补充 Ubuntu 依赖安装、沙盒检查和评测成本估算。
 
 ### Fixed
 
-- `cli` 缺少 `fixtures/` 时，样例命令会提示切换到可信的 CakeEval 仓库根目录，或使用 `--modules` 评测真实模块。
-- `plan` 统一按 POSIX 规则解析沙盒内的包路径，修复 Windows 路径分隔符导致的误判，并拒绝越出模块根目录的路径。
-- `api` 修复下游模块无法构造评测输入或读取结果字段的问题。根包重新导出公开模型类型，导入根包即可使用输入、结果和策略快照。
+- `api` 根包重新导出公开模型类型，修复下游模块无法构造评测输入或读取结果字段的问题。
+- `plan` 按 POSIX 规则解析沙盒内的包路径，修复 Windows 路径分隔符导致的误判，并拒绝越出模块根目录的路径。
+- `cli` 缺少 `fixtures/` 时，样例命令会提示切换到可信的仓库根目录，或改用 `--modules` 评测真实模块。
+- `docs` 修复 Mooncakes 包文档中的失效链接，避免跳转到中文显示异常的原始 Markdown 文件。
+
+候选版本变更见 [0.4.0-rc.1] 和 [0.4.0-rc.2]。
 
 ## [0.3.0] - 2026-12-22
 
@@ -90,8 +83,8 @@
 - `report` 生成离线 HTML 看板、结构化结果和阶段日志。
 - `tools` 导出 Mooncakes 下载统计并生成评测名单。
 
-[Unreleased]: https://github.com/inkydragon/cake-eval/compare/v0.4.0-rc.3...main
-[0.4.0-rc.3]: https://github.com/inkydragon/cake-eval/compare/v0.4.0-rc.2...v0.4.0-rc.3
+[Unreleased]: https://github.com/inkydragon/cake-eval/compare/v0.4.0-rc.2...main
+[0.4.0]: https://github.com/inkydragon/cake-eval/compare/v0.3.0...main
 [0.4.0-rc.2]: https://github.com/inkydragon/cake-eval/compare/v0.4.0-rc.1...v0.4.0-rc.2
 [0.4.0-rc.1]: https://github.com/inkydragon/cake-eval/compare/v0.3.0...v0.4.0-rc.1
 [0.3.0]: https://github.com/inkydragon/cake-eval/compare/v0.2.0...v0.3.0
