@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `cli` 新增 Wasm 后端，可通过 `moonrun` 启动并支持 `moonx` 的本地缓存验证。默认后端仍为 Native，被测模块仍使用 `wasm-gc`。
+
 ## [0.4.0] - 2026-12-22
 
 ### 升级提示

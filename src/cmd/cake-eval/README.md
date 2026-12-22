@@ -251,6 +251,18 @@ cake-eval --help
 
 未安装 CLI 时，可将 `cake-eval` 替换为 `moon run --target native src/cmd/cake-eval --`。
 
+### 本地试用 Wasm CLI
+
+默认使用 Native。要验证 `moonx` 所需的 Wasm 构建，可直接运行本地文件。
+
+```sh
+moon build --target wasm
+moonrun _build/wasm/debug/build/cmd/cake-eval/cake-eval.wasm -- --version
+```
+
+将 `--version` 换成其他子命令即可。真实评测仍需上述 Linux 系统依赖，被测模块后端仍为 `wasm-gc`。
+通过注册表使用 `moonx` 需要对应版本已提供预构建 Wasm 文件。
+
 ### 评测本地样本
 
 以下样本和固定演示需要在可信的 CakeEval 源码仓库根目录运行。

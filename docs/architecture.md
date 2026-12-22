@@ -4,7 +4,7 @@ CakeEval 将评测分为执行、判定和报告三个环节。执行留下原�
 因此，修改判定规则后可以离线重分析，修改展示方式后可以直接重建报告。
 
 `inkydragon/cake-eval` 是一个 MoonBit Module。[CLI](../src/cmd/cake-eval/README.md) 和
-[评测库](../src/README.mbt.md) 运行在 Native 上，当前被测后端为 `wasm-gc`。
+[评测库](../src/README.mbt.md) 默认运行在 Native 上，也支持通过 `moonrun` 运行 Wasm，当前被测后端为 `wasm-gc`。
 库的根包协调批次，CLI 负责参数和运行环境设置，网站命令直接调用报告包。
 
 ## 数据流
