@@ -11,6 +11,11 @@ fi
 case "$target" in
   native) set -- "$base.exe" "$@" ;;
   wasm) set -- moonrun "$base.wasm" -- "$@" ;;
-  *) echo "Expected CAKE_EVAL_CLI_TARGET=native or wasm, got '$target'" >&2; exit 2 ;;
+  moonx)
+    : "${CAKE_EVAL_TEST_HOME:?Run via tests/with-moonx.sh}" "${CAKE_EVAL_TEST_VERSION:?Missing version}"
+    export MOON_HOME="$CAKE_EVAL_TEST_HOME" MOON_REGISTRY_CACHE="$CAKE_EVAL_TEST_HOME/registry/cache"
+    set -- moonx "inkydragon/cake-eval/cmd/cake-eval@$CAKE_EVAL_TEST_VERSION" "$@"
+    ;;
+  *) echo "Expected CAKE_EVAL_CLI_TARGET=native, wasm or moonx, got '$target'" >&2; exit 2 ;;
 esac
 exec "$@"

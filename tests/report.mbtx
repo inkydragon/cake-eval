@@ -246,7 +246,7 @@ async fn check_browser(bin : String, url : String) -> Unit {
 async fn main {
   let args = @argparse.Command(
       "moon run --target native tests/report.mbtx --",
-      about="构建 CLI（CAKE_EVAL_CLI_TARGET=native 或 wasm）后，使用已有评测目录验证本地报告、临时发布、索引与离线浏览。",
+      about="构建 CLI（CAKE_EVAL_CLI_TARGET=native、wasm 或 moonx）后，使用已有评测目录验证本地报告、临时发布、索引与离线浏览。",
       positionals=[
         PositionArg(
           "REPORT_DIR",

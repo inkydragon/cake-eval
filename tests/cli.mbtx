@@ -43,7 +43,7 @@ async fn check_cli(args : Array[String], error? : String) -> Unit {
 async fn main {
   let args = @argparse.Command(
       "moon run --target native tests/cli.mbtx --",
-      about="用内置样例验证参数、评测结果、日志和离线重建。需先构建 CLI（CAKE_EVAL_CLI_TARGET=native 或 wasm），允许回环网络。",
+      about="用内置样例验证参数、评测结果、日志和离线重建。需先构建 CLI（CAKE_EVAL_CLI_TARGET=native、wasm 或 moonx），允许回环网络。",
       options=[
         OptionArg("mvp", about="额外核对已有的固定 MVP 报告目录"),
       ],
