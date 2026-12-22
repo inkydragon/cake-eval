@@ -246,11 +246,14 @@ function draw(node, spec, mode, log, ratio) {
     };
     chart.getZr().on("click", (e) => {
       let pos = [e.offsetX, e.offsetY];
-      if (chart.containPixel("grid", pos))
+      if (chart.containPixel({ gridIndex: 0 }, pos))
         select(
           a.slice(
             0,
-            Math.max(1, Math.round(chart.convertFromPixel("grid", pos)[0])),
+            Math.max(
+              1,
+              Math.round(chart.convertFromPixel({ gridIndex: 0 }, pos)[0]),
+            ),
           ),
         );
     });
@@ -426,6 +429,7 @@ function draw(node, spec, mode, log, ratio) {
     use(a.filter((r) => r[key] != null && r[y] != null));
     let zeros = a.filter((r) => r[key] <= 0 || r[y] <= 0).length;
     if (log) a = a.filter((r) => r[key] > 0 && r[y] > 0);
+    n = a.length;
     extraNote = "纵轴 " + title(y) + (log ? " · 隐藏非正值 " + zeros : "");
     o.xAxis = axis(log ? "log" : "value", title(key));
     o.yAxis = axis(log ? "log" : "value");
@@ -487,11 +491,25 @@ function draw(node, spec, mode, log, ratio) {
       ];
       click(chart, (p) => cells[p.dataIndex][1]);
     }
+    if (y === "test_lines" && points.length && o.series.length) {
+      const lo = Math.min(...points.map((p) => p[0])),
+        hi = Math.max(...points.map((p) => p[0]));
+      o.series[0].markLine = {
+        symbol: "none",
+        silent: true,
+        label: { show: false },
+        data: [0.5, 1, 2].map((m) => [
+          { coord: [lo, m * lo] },
+          { coord: [hi, m * hi] },
+        ]),
+      };
+    }
     if (y === "peak" && o.series.length)
       o.series[0].markLine = {
         symbol: "none",
         data: [{ yAxis: 512 }],
         label: { show: false },
+        silent: true,
       };
     o.tooltip.formatter = (p) =>
       (mode ? p.value[2] + " 项" : all[p.value[2]].name) +
@@ -599,14 +617,42 @@ function render() {
     if (["scatter", "coverage", "hist"].includes(spec[1]))
       toggle("l", log ? "对数" : "线性");
     if (["failure", "cat", "flow", "multi", "weight"].includes(spec[1]))
-      toggle("r", ratio ? "占比" : "数量");
+      toggle("r", ratio !== (spec[1] === "weight") ? "占比" : "数量");
     const group = el("div", fig, null, pair ? "dual" : "");
+    const sources = {
+      coverage: "下载榜",
+      failure: "阶段记录",
+      scatter: "关联指标",
+      stages: "阶段记录",
+      versions: "锁文件",
+      network: "锁文件",
+      flow: "结果文件",
+      quality: "证据清点",
+      budget: "阶段 × 扫描",
+      sets: "榜单 × 结果",
+      limits: "采样峰值",
+    };
+    const origin =
+      sources[spec[1]] ||
+      [
+        "结果 × 下载榜",
+        "注册表快照",
+        "结果与命令",
+        "阶段记录",
+        "阶段与日志",
+        "归档扫描",
+        "源码 × 测试",
+        "锁与依赖图",
+        "词法与清单",
+        "历史结果",
+        "证据清点",
+      ][tab];
     for (let j of pair ? [mode, (mode + 1) % types.length] : [mode]) {
       const cell = el("div", group);
       if (pair) el("small", cell, types[j]);
       const node = el("div", cell, null, "plot");
       let caption = draw(node, spec, j, log, ratio);
-      el("figcaption", cell, caption);
+      el("figcaption", cell, origin + " · " + caption);
       const b = el("button", head, pair ? types[j] + " ↓" : "PNG");
       b.title = "保存图形";
       b.onclick = () => {
@@ -758,7 +804,16 @@ async function detail(r) {
       "命令 · 编号、阶段、步骤、程序、ms、退出码、留存字节、截断",
       x.evidence.commands,
     ],
-    ["构建任务与产物", x.evidence],
+    ["错误症状", x.evidence.symptoms],
+    [
+      "任务及产物路径样例",
+      {
+        tasks: x.evidence.tasks,
+        artifacts: x.evidence.artifacts,
+        paths: x.evidence.artifact_examples,
+      },
+    ],
+    ["命令事件 · 时间戳 ms", x.evidence.timeline],
     ["全部指标", t],
   ]) {
     const item = el("details", a);
@@ -781,7 +836,6 @@ async function metrics() {
 }
 async function activate(t) {
   let code = ++epoch;
-  tab = t;
   put("tab", t);
   document
     .querySelectorAll("nav button")
@@ -790,6 +844,7 @@ async function activate(t) {
   if ([2, 7, 8].includes(t)) patterns ??= await read("patterns");
   if (t === 7) relations ??= await read("relations");
   if (code !== epoch) return;
+  tab = t;
   filter();
 }
 function filter() {
@@ -875,7 +930,3 @@ async function init() {
   window.onresize = () => charts.forEach((c) => c.resize());
   await activate(basePages[+params.get("tab")] ? +params.get("tab") : 0);
 }
-init().catch((e) => {
-  $("#intro").textContent = "数据加载失败 · " + e.message;
-  console.error(e);
-});
