@@ -9,6 +9,7 @@ async test "CLI embeds the frontend sources verbatim" {
       ("common.js", common_script),
       ("report.js", report_script),
       ("index.css", home_styles),
+      ("index.js", home_script),
       ("local.js", interactions),
     ] {
     assert_eq(

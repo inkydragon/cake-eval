@@ -14,6 +14,7 @@ async fn install_assets(root : String) -> Bool {
     ("report.css", report_styles),
     ("report.js", report_script),
     ("index.css", home_styles),
+    ("index.js", home_script),
   ]
   if @fs.exists(dest) {
     guard @fs.kind(dest, follow_symlink=false) == Directory else {

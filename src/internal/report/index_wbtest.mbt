@@ -5,8 +5,10 @@ async test "rebuild a deterministic newest-first index, including partial and em
   let src = sample(root)
   let out = root + "/site"
   site_index(out~)
-  let home = out + "/index.html"
-  assert_true(@fs.read_text(home).contains("暂无评测报告"))
+  let home = out + "/reports.json"
+  assert_true(
+    @json.parse(@fs.read_text(home)) is { "format": 3, "reports": [], .. },
+  )
   let a = export_report(src, out~, name="a")
   let b = export_report(src, out~, name="before-latest")
   @fs.write_text(
@@ -25,8 +27,18 @@ async test "rebuild a deterministic newest-first index, including partial and em
   )
   let c = export_report(src, out~, name="c")
   let page = @fs.read_text(home)
-  assert_true(page.contains("已中止") && page.contains("&lt;x&gt;"))
-  assert_true(page.contains("50.0%") && page.contains("无真实模块"))
+  assert_true(
+    @json.parse(page)
+    is {
+      "reports": [
+        { "complete": false, "toolchain": "<x>", "real": 0, .. },
+        { "real_passed": 1, "real": 2, .. },
+        _,
+      ],
+      ..
+    },
+  )
+  assert_eq(@fs.read_text(out + "/index.html"), home_template)
   assert_true(
     page.find(c).unwrap() < page.find(b).unwrap() &&
     page.find(b).unwrap() < page.find(a).unwrap(),

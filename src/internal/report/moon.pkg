@@ -99,3 +99,14 @@ dev_build(
   input: "assets/report.js",
   output: "report_script.generated.mbt",
 )
+
+rule(
+  name: "home_script",
+  command: "moon tool embed --text --name home_script -i $input -o $output",
+)
+
+dev_build(
+  rule: "home_script",
+  input: "assets/index.js",
+  output: "home_script.generated.mbt",
+)
