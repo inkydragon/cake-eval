@@ -2,14 +2,28 @@
 
 ## [Unreleased]
 
-- `site` 新增 `site export` 和 `site index`，支持导出异常详情、按阶段和大小筛选日志、脱敏并生成静态报告首页。
-- `results` 按安装、编译、测试组织步骤、任务和原因。结果和网站元信息升级到格式 2。
-- `prepare` 真实名单按清单准备 moonx 发布资产，支持同一工作区使用多个版本。模块锁升级到格式 3，旧锁需从原始名单重新生成。
-- `cli` 逐目标封存原始证据，新增 `analyze` 离线重分析，保留原批次的环境与评测参数。每次评测需使用新的输出目录。
+## [0.3.0] - 2026-12-22
 
+### Added
+
+- `cli` 新增 `analyze`，可用原始证据离线重分析。批次中断后仍可恢复已封存目标的结果。
+- `cli` 新增 `--target-timeout`（秒）和 `--target-disk-mib`（MiB）。MoonBit API 可用 `target_limits()` 设置 `run` 的 `limits` 参数。
+- `results` 记录工具链与环境快照、实际生效的预算、工作区占用峰值，以及各阶段的累计占用、净增量和日志大小。
+- `site` 新增 `site export` 和 `site index`，生成静态报告和历史首页。发布版保留全量汇总和异常详情，默认仅附上脱敏前后均小于 1 MiB 的失败阶段日志。
+
+### Changed
+
+- `results` 评测结果和网站元数据升级到格式 2。安装、编译、测试下分列子步骤、Moon 任务和失败原因，编译和测试均可定位预构建失败。MoonBit API 的阶段、状态和结论改用枚举。
+- `prepare` 真实名单自动识别清单中显式声明的 `moonx` 工具，锁定发布版 Wasm 的版本和摘要，支持同一工作区使用多个版本。模块锁升级到格式 3，旧锁需从原始名单重新生成。
+- `cli` 每次评测需使用新的输出目录。保留 `raw/` 才能离线重分析。
 - `cli` 内置样本和本地名单从 `examples/` 移至 `fixtures/`，使用 `--package` 或 `--list` 时请更新路径。
-- `cli` 新增 `--target-timeout`（秒）和 `--target-disk-mib`（MiB），统一设置每个目标的时限和工作区容量。
-- `results` 记录实际生效的预算、磁盘占用观测峰值，以及各阶段的累计占用、净增量和日志大小。
+- `runner` 沙盒内单文件写入上限改为单目标工作区预算的 60%。
+
+### Fixed
+
+- `runner` 临时目录清理失败时记录告警并继续评测，保留原目标结论。框架告警和致命错误写入 `run.log`。
+- `analysis` 识别依赖图和 `extern` 声明导致的后端不兼容，区分目标模块与依赖模块的清单错误。
+- `analysis` 日志截断时为后续任务失败事件预留空间，资源超限时保留中断的安装步骤和终止原因。
 
 ## [0.2.0] - 2026-12-20
 
@@ -38,6 +52,7 @@
 - `report` 生成离线 HTML 看板、结构化结果和阶段日志。
 - `tools` 导出 Mooncakes 下载统计并生成评测名单。
 
-[Unreleased]: https://github.com/inkydragon/cake-eval/compare/v0.2.0...dev
+[Unreleased]: https://github.com/inkydragon/cake-eval/compare/v0.3.0...dev
+[0.3.0]: https://github.com/inkydragon/cake-eval/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/inkydragon/cake-eval/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/inkydragon/cake-eval/tree/v0.1.0
