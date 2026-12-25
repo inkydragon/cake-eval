@@ -12,6 +12,9 @@ pub async fn download(archive : Archive, trace? : Trace) -> Bytes {
 
 ///|
 fn transfer(path : String, report_status~ : Bool = false) -> @runner.Command {
+  // Mooncakes requires the SemVer '+' to be escaped in download paths.
+  // Keep the original version in locks, cache identities and moonx arguments.
+  let url = @policy.DOWNLOAD_ROOT + path.replace_all(old="+", new="%2B")
   @runner.downloader(
     [
       "/usr/bin/curl",
@@ -31,7 +34,7 @@ fn transfer(path : String, report_status~ : Bool = false) -> @runner.Command {
       } else {
         []
       },
-      @policy.DOWNLOAD_ROOT + path,
+      url,
     ],
   )
 }
