@@ -6,6 +6,9 @@
 
 ## 问题报告
 
+1. 依赖版本缺失
+   - moonbitlang/moon · [HTTP 注册表错误未准确指出缺失版本](dependency/moon.md)（草稿）
+   - moonbitlang/mooncakes.io · [已发布的 parser 和 cmark 引用不可用的依赖版本](dependency/mooncakes.md)（草稿）
 1. [Module 清单兼容性](manifest/README.md) · [已迁移模块](manifest/README.md#已迁移模块)
    - bikallem/blit#1 · [blit](manifest/blit.md)
    - kawaz/grapheme.mbt#1 · [grapheme](manifest/grapheme.md)
