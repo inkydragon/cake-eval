@@ -1,5 +1,11 @@
 # CakeEval 上游问题索引
 
+## 功能请求（FR）
+
+1. [Mooncakes 模块维护状态与迁移信息](fr/module-lifecycle.md)（草稿）
+
+## 问题报告
+
 1. [Module 清单兼容性](manifest/README.md) · [已迁移模块](manifest/README.md#已迁移模块)
    - bikallem/blit#1 · [blit](manifest/blit.md)
    - kawaz/grapheme.mbt#1 · [grapheme](manifest/grapheme.md)

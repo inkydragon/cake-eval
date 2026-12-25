@@ -2,7 +2,9 @@
 
 ## 开发中 · v0.5.0
 
-- 永久忽略已经存档、废弃的包：https://github.com/mizchi/zlib.mbt
+- [ ] planner: 根据[模块维护状态与迁移信息](bugs/fr/module-lifecycle.md)筛选评测目标
+    - 永久排除已归档、废弃的模块，如 [mizchi/zlib](https://github.com/mizchi/zlib.mbt)
+    - 跳过已迁移的旧模块，如 [Milky2018/html](https://mooncakes.io/docs/Milky2018/html)，保留 [moonbit-community/html](https://mooncakes.io/docs/moonbit-community/html)
 - [ ] report: 更多统计信息子看板：
     - 单目标资源限制和实际占用，支持排序
     - 包下载量统计：直方图、累计分布图
