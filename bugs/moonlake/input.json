@@ -1,0 +1,52 @@
+{
+  "probes": {
+    "seed": {
+      "append": "engine/property_test.mbt",
+      "filter": "fixed 77083"
+    }
+  },
+  "requested": "superbigcup325/moonlake@0.6.4",
+  "selected": {
+    "name": "superbigcup325/moonlake",
+    "version": "0.6.4",
+    "checksum": "e360065a61cb4c3dd977925d6dbe4f4f3be225134aa4428f78abf3e8e7bedbb6"
+  },
+  "dependencies": [
+    {
+      "name": "moonbitlang/quickcheck",
+      "version": "0.15.0",
+      "checksum": "9cfdef8960ca99531130489d6fdb2f81a1b34de8830ed2f478d0cf9903647e68"
+    },
+    {
+      "name": "moonbitlang/x",
+      "version": "0.5.6",
+      "checksum": "76e14604debf264a07b788be96ae83f797cc21230e56ac5c9dc819a5877ac725"
+    },
+    {
+      "name": "superbigcup325/colenc",
+      "version": "0.1.3",
+      "checksum": "9dc5b38f01929f62a8d2c6d7868553114cf7bd3c78e7742c4fa83732a90c5d44"
+    }
+  ],
+  "tools": [],
+  "test": [
+    "/moon/bin/moon",
+    "test",
+    "engine/property_test.mbt",
+    "--filter",
+    "property: eval_vec agrees with eval_scalar on random expressions",
+    "--frozen",
+    "--target",
+    "wasm-gc"
+  ],
+  "build": [
+    "/moon/bin/moon",
+    "build",
+    "/work/m0/engine",
+    "--frozen",
+    "--target",
+    "wasm-gc",
+    "--output-json"
+  ],
+  "evidence": "run/allcakes-20261222-002555-iwzI/batches/012/report/raw/targets/28"
+}
