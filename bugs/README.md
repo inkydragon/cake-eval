@@ -1,5 +1,8 @@
 # CakeEval 上游问题索引
 
+1. [Module 清单兼容性](manifest/README.md) · [已迁移模块](manifest/README.md#已迁移模块)
+   - bikallem/blit#1 · [blit](manifest/blit.md)
+   - kawaz/grapheme.mbt#1 · [grapheme](manifest/grapheme.md)
 1. `panic` 测试不再将 `raise` 视为通过 · [moonbitlang/moon#2707](https://github.com/moonbitlang/moon/pull/2707)
    - marianoguerra/tailwindcss-moonbit#1 · [tailwindcss](panic-raise/tailwindcss.md)
    - moonbit-community/pandas#21 · [pandas](panic-raise/pandas.md)
