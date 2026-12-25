@@ -1,5 +1,11 @@
 # CakeEval 上游问题索引
 
+1. `Byte` 显示格式变更导致快照测试失败 · [moonbitlang/core#4795](https://github.com/moonbitlang/core/pull/4795)
+   - horideicom/jww_parser.mbt#7 · [jww_parser](byte-display/jww-parser.md)
+   - cghyyrrt/moonbit-pcap#1 · [moonbit-pcap](byte-display/moonbit-pcap.md)
+   - geniuszby/pagelens#1 · [pagelens](byte-display/pagelens.md)
+   - mizchi/zlib.mbt · [zlib](byte-display/zlib.md)（仓库已归档，未上报）
+1. moonbitlang/mooncakes.io#214 · [版本号含 `+` 时 Download zip 返回 404](mooncakes.io/download-zip.md)
 1. moonbitlang/moonbit-docs#1449 · [JS 后端错误编译枚举构造器中的连续随机数调用](eval-order/bug.md)
 1. superbigcup325/moonlake#58 · [QuickCheck 种子 37 触发向量与标量求值一致性测试失败](moonlake/bug.md)
 1. moonbitlang/moonbit-docs#1448 · [扩展枚举使用 `%unsafe_obj_block_tag` 触发编译器内部错误](command/ice.md)
