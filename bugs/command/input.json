@@ -1,0 +1,46 @@
+{
+  "default_mode": "ice",
+  "probes": {
+    "ice": { "standalone": true }
+  },
+  "requested": "Yoorkin/command@0.4.0",
+  "selected": {
+    "name": "Yoorkin/command",
+    "version": "0.4.0",
+    "checksum": "96bf69f6c4c4f66689dce322f0b92026facd066de7a90940170bbead8f145ecf"
+  },
+  "dependencies": [
+    {
+      "name": "Yoorkin/slotmap",
+      "version": "0.2.4",
+      "checksum": "da467920ae8a772a80942ffac5a7b27894038b81c46b695713db5b67598750c4"
+    }
+  ],
+  "tools": [],
+  "build": [
+    "/moon/bin/moon",
+    "build",
+    "/work/m0/command_with_manual_tag",
+    "/work/m0/command_with_manual_tag/example_http",
+    "/work/m0/command_with_unsafe_tag",
+    "/work/m0/command_with_unsafe_tag/example_http",
+    "--frozen",
+    "--target",
+    "wasm-gc",
+    "--output-json"
+  ],
+  "test": [
+    "/moon/bin/moon",
+    "test",
+    "/work/m0/command_with_manual_tag",
+    "/work/m0/command_with_manual_tag/example_http",
+    "/work/m0/command_with_unsafe_tag",
+    "/work/m0/command_with_unsafe_tag/example_http",
+    "--frozen",
+    "--target",
+    "wasm-gc",
+    "--output-json",
+    "--test-failure-json"
+  ],
+  "evidence": "run/allcakes-20261222-002555-iwzI/batches/018/report/raw/targets/94"
+}
