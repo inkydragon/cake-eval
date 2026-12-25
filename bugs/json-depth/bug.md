@@ -49,17 +49,42 @@ If Core is retiring this limit, could the deprecation warning and API documentat
 
 Stack-safe parsing protects the parser itself. Applications may also need to bound the depth of values passed to later processing. For example, one caller now reports `WrongType` for a 33-level input where its test expects `ResourceLimit`.
 
-CakeEval reproduced one failing test in each of eight published modules. The limit column shows the value each caller passed to `max_nesting_depth`.
+CakeEval reproduced one failing test in each of eight published modules. Module links open the original AllCakes results. The limit column shows the value each caller passed to `max_nesting_depth`.
 
 | Module | Limit | Test location | Observed behavior |
 | --- | ---: | --- | --- |
-| `LMK-ai-nb/tideweave@0.2.5` | 24 | `boundary_wbtest.mbt:139` | 30 nested arrays accepted |
-| `xingsiyi/processlens@0.3.0` | 32 | `sequence/codec_event_wbtest.mbt:223` | 33 levels no longer yield the expected JSON diagnostic |
-| `haol-05/moon-octagon@0.2.0` | 32 | `oracle_wbtest.mbt:218` | 40 levels no longer yield the JSON error code |
-| `Ksuserkqy/moonpasskey_lab@0.1.0` | 32 | `analysis/analysis_test.mbt:215` | 33 levels yield `WrongType` instead of `ResourceLimit` |
-| `cn-cheems/moongraft@0.1.0` | 64 | `json_merge_test.mbt:42` | Merge accepts 65 nested arrays |
-| `jhshuai/moonplanwatch@0.5.0` | 64 | `planwatch_test.mbt:870` | A plan with 64 nested object/array wrappers passes validation |
-| `HhWw96/moonmmdb@0.9.5` | 128 | `src/workflow/workflow_wbtest.mbt:48` | 129 nested arrays accepted |
-| `shen-E/oas-auth-diff@0.14.0` | 128 | `openapi/input_test.mbt:8` | 130 levels reach OpenAPI root type validation |
+| [`LMK-ai-nb/tideweave@0.2.5`][target-709] | 24 | `boundary_wbtest.mbt:139` | 30 nested arrays accepted |
+| [`xingsiyi/processlens@0.3.0`][target-905] | 32 | `sequence/codec_event_wbtest.mbt:223` | 33 levels no longer yield the expected JSON diagnostic |
+| [`haol-05/moon-octagon@0.2.0`][target-951] | 32 | `oracle_wbtest.mbt:218` | 40 levels no longer yield the JSON error code |
+| [`Ksuserkqy/moonpasskey_lab@0.1.0`][target-1167] | 32 | `analysis/analysis_test.mbt:215` | 33 levels yield `WrongType` instead of `ResourceLimit` |
+| [`cn-cheems/moongraft@0.1.0`][target-936] | 64 | `json_merge_test.mbt:42` | Merge accepts 65 nested arrays |
+| [`jhshuai/moonplanwatch@0.5.0`][target-844] | 64 | `planwatch_test.mbt:870` | The test expects rejection, but a plan with 64 nested object/array wrappers passes validation |
+| [`HhWw96/moonmmdb@0.9.5`][target-655] | 128 | `src/workflow/workflow_wbtest.mbt:48` | 129 nested arrays accepted |
+| [`shen-E/oas-auth-diff@0.14.0`][target-1562] | 128 | `openapi/input_test.mbt:8` | 130 levels reach OpenAPI root type validation |
+
+**Additional downstream impact**
+
+Seven other modules passed their existing test suites. The public AllCakes report lists only failures, so these modules have no report links. We probed each function below with the number `0` wrapped in arrays at three depths (1, the configured limit, and one beyond it). The table shows the last case.
+
+| Module | Function | Limit | Input depth | Observed result |
+| --- | --- | ---: | ---: | --- |
+| `LMK-ai-nb/tripfrontier@0.1.0` | `document` | 24 | 25 | Returned successfully |
+| `f4ah6o/dsh@0.1.28` | `parse_json` | 32 | 33 | Returned successfully |
+| `WeiR-h/moonmatbridge@0.1.12` | `bounded_parse` | 64 | 65 | Returned successfully |
+| `Novanke/swarmcrate@0.14.4` | `parse_batch_manifest` | 8 | 9 | `expected JSON object` |
+| `Novanke/benchkitmap@0.2.3` | `parse_manifest` | 12 | 13 | `manifest must be an object` |
+| `Novanke/quireloom@0.2.0` | `parse_job` | 32 | 33 | `expected an object` |
+| `CYang-dep/moonosc@0.2.0` | `parse_json` | 136 | 137 | `JSON schema version` |
+
+In all seven cases, JSON parsing accepted the extra level. The first three probes checked only the parsing helper. The other four callers rejected the array during subsequent validation. For example, `swarmcrate` documents a maximum depth of 8, yet a 9-level array reached the root object check.
+
+[target-709]: https://cyhan.dev/cake-eval-reports/reports/2026-12-21T162644656Z-allcakes/index.html#target-709
+[target-905]: https://cyhan.dev/cake-eval-reports/reports/2026-12-21T162644656Z-allcakes/index.html#target-905
+[target-951]: https://cyhan.dev/cake-eval-reports/reports/2026-12-21T162644656Z-allcakes/index.html#target-951
+[target-1167]: https://cyhan.dev/cake-eval-reports/reports/2026-12-21T162644656Z-allcakes/index.html#target-1167
+[target-936]: https://cyhan.dev/cake-eval-reports/reports/2026-12-21T162644656Z-allcakes/index.html#target-936
+[target-844]: https://cyhan.dev/cake-eval-reports/reports/2026-12-21T162644656Z-allcakes/index.html#target-844
+[target-655]: https://cyhan.dev/cake-eval-reports/reports/2026-12-21T162644656Z-allcakes/index.html#target-655
+[target-1562]: https://cyhan.dev/cake-eval-reports/reports/2026-12-21T162644656Z-allcakes/index.html#target-1562
 
 > Found by [CakeEval](https://github.com/inkydragon/cake-eval)
