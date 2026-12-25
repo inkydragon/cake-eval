@@ -23,12 +23,15 @@ parser.add_argument(
     nargs="?",
     help="case name, original (requires cached archives), or all",
 )
+parser.add_argument(
+    "--release", action="store_true", help="use release mode for standalone probes"
+)
 opts = parser.parse_args()
 case = opts.case
 dest = ROOT / case
 meta = json.loads((dest / "input.json").read_text())
 probes = meta.get("probes", {})
-modes = (*probes, "original")
+modes = tuple(probes) + (("original",) if "selected" in meta else ())
 if opts.mode is None:
     opts.mode = meta.get("default_mode", "all")
 if opts.mode not in (*modes, "all"):
@@ -41,6 +44,8 @@ def output(*cmd):
 
 def run(target, mode):
     out = dest / "logs" / target
+    if opts.release:
+        out = out / "release"
     out.mkdir(parents=True, exist_ok=True)
     versions = [
         datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -153,11 +158,12 @@ def run(target, mode):
         )
         lines.append("cat /case.mbt")
         if standalone:
+            release = " --release" if opts.release else ""
             lines += [
-                "echo 'name = \"repro/ice\"' > moon.mod",
+                f"echo 'name = \"repro/{mode}\"' > moon.mod",
                 "touch moon.pkg",
                 f"cp /case.mbt {shlex.quote(mode)}.mbt",
-                f"moon test --target {target} --frozen",
+                f"moon test --target {target} --frozen{release}",
             ]
         else:
             path = shlex.quote(probes[mode]["append"])
@@ -185,5 +191,7 @@ def run(target, mode):
 
 targets = TARGETS if opts.target == "all" else (opts.target,)
 modes = modes if opts.mode == "all" else (opts.mode,)
+if opts.release and any(not probes.get(m, {}).get("standalone") for m in modes):
+    parser.error("--release requires a standalone probe")
 codes = [run(t, m) for t in targets for m in modes]
 sys.exit(next((code for code in codes if code), 0))

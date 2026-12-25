@@ -1,0 +1,4 @@
+{
+  "default_mode": "order",
+  "probes": { "order": { "standalone": true } }
+}
