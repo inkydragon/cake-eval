@@ -1,5 +1,11 @@
 # CakeEval 上游问题索引
 
+1. `panic` 测试不再将 `raise` 视为通过 · [moonbitlang/moon#2707](https://github.com/moonbitlang/moon/pull/2707)
+   - marianoguerra/tailwindcss-moonbit#1 · [tailwindcss](panic-raise/tailwindcss.md)
+   - moonbit-community/pandas#21 · [pandas](panic-raise/pandas.md)
+   - myc1234567/moon_metric_lab#1 · [moon_metric_lab](panic-raise/moon-metric-lab.md)
+   - 001-Elsa/moonlimit#1 · [moonlimit](panic-raise/moonlimit.md)
+1. moonbitlang/core#5373 · [`@json.parse` 接受超过显式嵌套深度限制的输入](json-depth/bug.md)
 1. `Byte` 显示格式变更导致快照测试失败 · [moonbitlang/core#4795](https://github.com/moonbitlang/core/pull/4795)
    - horideicom/jww_parser.mbt#7 · [jww_parser](byte-display/jww-parser.md)
    - cghyyrrt/moonbit-pcap#1 · [moonbit-pcap](byte-display/moonbit-pcap.md)
