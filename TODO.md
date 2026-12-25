@@ -2,6 +2,10 @@
 
 ## 开发中 · v0.5.0
 
+- [ ] site: 改进评测报告的链接和导航
+    - 给包名链接指定版本，例如 `oboard/moonbit-eval@0.8.26`
+    - 失败与受限目标 这个子分类，每一类需要允许用锚点引用
+    - 评测报告顶部引用 CakeEval 项目和报告存放项目
 - [ ] planner: 根据[模块维护状态与迁移信息](bugs/fr/module-lifecycle.md)筛选评测目标
     - 永久排除已归档、废弃的模块，如 [mizchi/zlib](https://github.com/mizchi/zlib.mbt)
     - 跳过已迁移的旧模块，如 [Milky2018/html](https://mooncakes.io/docs/Milky2018/html)，保留 [moonbit-community/html](https://mooncakes.io/docs/moonbit-community/html)
