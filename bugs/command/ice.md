@@ -75,3 +75,5 @@ This is a bug in the compiler.
 ...
 Error: Machine_error(kind=unsupported; who="Machine_of_clam_lower.lower_runtime_get_constructor_tag"; message="large enum constructor tags are not lowered"; function="@_M0FP25repro3ice27____test__6963652e6d6274__0")
 ```
+
+> Found by [CakeEval](https://github.com/inkydragon/cake-eval)

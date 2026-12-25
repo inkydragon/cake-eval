@@ -57,3 +57,5 @@ Total tests: 1, passed: 0, failed: 1.
 - moonc and core 1.0.0-rc2+ca74ebe6d
 - superbigcup325/moonlake 0.6.4
 - moonbitlang/quickcheck 0.15.0, moonbitlang/x 0.5.6, superbigcup325/colenc 0.1.3
+
+> Found by [CakeEval](https://github.com/inkydragon/cake-eval)
