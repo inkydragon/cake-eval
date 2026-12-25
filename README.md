@@ -13,6 +13,8 @@ CakeEval 使用指定的工具链，在断网沙盒中批量编译和测试真�
 
 [浏览在线报告 (CakeEval Reports)](https://inkydragon.github.io/cake-eval-reports/) · 查看 AllCakes 全量评测与历次下载榜评测结果。
 
+[查看已向上游报告的问题](bugs/README.md#问题报告) · 查阅 CakeEval 发现的问题、复现步骤和对应的 GitHub Issue。
+
 ## 快速开始
 
 ### 安装 CLI
